@@ -23,6 +23,19 @@ const commands = {
     await configs.$loaded;
     return { device: configs.syncDeviceInfo, devices: configs.syncDevices, flag: configs.obsoleteSendTabsDataRemoved };
   },
+  // reverts states changed by tests of sync features
+  async resetSync({ name }) {
+    await configs.$loaded;
+    for (const key of ['syncEnabled', 'syncUnsendableUrlPattern', 'syncSentTabsNotificationTimeout', 'syncReceivedMessages', 'baseIndent']) {
+      configs.$reset(key);
+    }
+    configs.syncDeviceInfo = JSON.parse(JSON.stringify({ ...configs.syncDeviceInfo, name }));
+    await commands.closeTabs();
+    for (const identity of await browser.contextualIdentities.query({})) {
+      if (['alpha', 'beta', 'only-a'].includes(identity.name))
+        await browser.contextualIdentities.remove(identity.cookieStoreId);
+    }
+  },
   async send({ urls, to, tree, pad }) {
     if (pad) // long URLs are built here, to keep the command itself small
       urls = urls.map(url => `${url}?${'x'.repeat(pad)}`);

@@ -23,6 +23,12 @@ Scenarios for manual tests are in `scenario.md`.
   * On Linux, Firefox installed on the system is used.
   * The path can be specified with the environment variable `FIREFOX`.
 
+## CI
+
+Tests are run on GitHub Actions (`.github/workflows/test.yml`) when a pull
+request is merged, and once per 5 pushes otherwise (`TEST_INTERVAL`). They can be
+run also manually from the "Actions" tab.
+
 ## How it works
 
 * Headless Firefox instances are launched with temporary profiles, and controlled
@@ -31,11 +37,31 @@ Scenarios for manual tests are in `scenario.md`.
   installed temporarily. The original source is not modified.
 * Tests run on Node.js. Test only modules in the background page just operate and
   observe tabs, on commands given via `storage.sync`.
+* Tests of both are run by the common runner (`lib/runner.js`).
 * `sync/run.js` uses two Firefox instances as two devices. Firefox Sync is
   emulated by copying items of `storage.sync` between them, so the actual
   synchronization is not tested and no account is required.
 * `dom-updater/run.js` runs the benchmark in the background page. The number of
   tries can be changed with the environment variable `TRIES`.
+
+## Tests of sending tabs to devices
+
+They are written in `sync/suites/`, in the same notation as tests of tabs and
+trees. Each test receives operations defined in `sync/context.js`:
+
+```js
+export async function testSendToAllDevices({ url, send, deliver, received }) {
+  await deliver(await send({ urls: [url('all')] }));
+  assert.deepStrictEqual((await received()).map(tab => tab.url), [url('all')]);
+}
+```
+
+Each test starts with two devices (`A` and `B`) knowing each other. A test with
+the property `freshDevices` uses new profiles instead. If it is a function, it is
+called before the addon is installed.
+
+`TESTS`, `TIMING` and `JOBS` are available same as for tests of tabs and trees.
+`JOBS` is the number of pairs of Firefox instances (2 by default).
 
 ## Benchmark
 
