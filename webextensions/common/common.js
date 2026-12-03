@@ -12,14 +12,6 @@ import * as Constants from './constants.js';
 
 export const DEVICE_SPECIFIC_CONFIG_KEYS = mapAndFilter(`
   blockStartupOperations
-  chunkedSyncDataLocal0
-  chunkedSyncDataLocal1
-  chunkedSyncDataLocal2
-  chunkedSyncDataLocal3
-  chunkedSyncDataLocal4
-  chunkedSyncDataLocal5
-  chunkedSyncDataLocal6
-  chunkedSyncDataLocal7
   fixDragEndCoordinates
   lastConfirmedToCloseTabs
   lastDragOverSidebarOwnerWindowId
@@ -27,6 +19,7 @@ export const DEVICE_SPECIFIC_CONFIG_KEYS = mapAndFilter(`
   loggingConnectionMessages
   loggingQueries
   migratedBookmarkUrls
+  obsoleteSendTabsDataRemoved
   persistentTreeRelationsResyncedFor4_2_12To4_4_9
   requestingPermissions
   requestingPermissionsNatively
@@ -34,7 +27,6 @@ export const DEVICE_SPECIFIC_CONFIG_KEYS = mapAndFilter(`
   syncDeviceInfo
   syncDevicesLocalCache
   syncEnabled
-  syncLastMessageTimestamp
   syncOtherDevicesDetected
   syncReceivedMessages
   workaroundForBug1548949DroppedItems
@@ -562,26 +554,9 @@ export const configs = new Configs({
   syncDeviceExpirationDays:            14,
   // Must be same to "services.sync.engine.tabs.filteredUrls"
   syncUnsendableUrlPattern:            '^(about:.*|resource:.*|chrome:.*|wyciwyg:.*|file:.*|blob:.*|moz-extension:.*)$',
-  syncLastMessageTimestamp:            0,
   syncReceivedMessages:                {},
   syncReceivedTabsNotificationTimeout: 20 * 1000,
   syncSentTabsNotificationTimeout:     5 * 1000,
-  chunkedSyncData0:                    '',
-  chunkedSyncData1:                    '',
-  chunkedSyncData2:                    '',
-  chunkedSyncData3:                    '',
-  chunkedSyncData4:                    '',
-  chunkedSyncData5:                    '',
-  chunkedSyncData6:                    '',
-  chunkedSyncData7:                    '',
-  chunkedSyncDataLocal0:               '',
-  chunkedSyncDataLocal1:               '',
-  chunkedSyncDataLocal2:               '',
-  chunkedSyncDataLocal3:               '',
-  chunkedSyncDataLocal4:               '',
-  chunkedSyncDataLocal5:               '',
-  chunkedSyncDataLocal6:               '',
-  chunkedSyncDataLocal7:               '',
 
 
   // Compatibility with other addons
@@ -677,6 +652,9 @@ export const configs = new Configs({
 
   configsVersion: 0,
 
+  // Data of the old implementation to send tabs to other devices are removed once.
+  obsoleteSendTabsDataRemoved: false,
+
   // Tree relations saved to the session by 4.2.12-4.4.9 can be outdated,
   // so they are resynced once. See background/background.js.
   persistentTreeRelationsResyncedFor4_2_12To4_4_9: false,
@@ -732,7 +710,7 @@ export function getChunkedConfig(key) {
   return joinChunkedStrings(chunks);
 }
 
-export function setChunkedConfig(key, value, { emptySlot = '' } = {}) {
+export function setChunkedConfig(key, value) {
   let slotsSize = 0;
   while (`${key}${slotsSize}` in configs.$default) {
     slotsSize++;
@@ -748,11 +726,11 @@ export function setChunkedConfig(key, value, { emptySlot = '' } = {}) {
     .forEach((chunk, index) => {
       const slotKey = `${key}${index}`;
       if (slotKey in configs)
-        configs[slotKey] = chunk || emptySlot;
+        configs[slotKey] = chunk || '';
     });
 }
 
-function chunkString(input, maxBytes) {
+export function chunkString(input, maxBytes) {
   let binaryString = btoa(Array.from(new TextEncoder().encode(input), c => String.fromCharCode(c)).join(''));
   const chunks = [];
   while (binaryString.length > 0) {
@@ -762,7 +740,7 @@ function chunkString(input, maxBytes) {
   return chunks;
 }
 
-function joinChunkedStrings(chunks) {
+export function joinChunkedStrings(chunks) {
   try {
     const buffer = Uint8Array.from(atob(chunks.join('')).split('').map(bytes => bytes.charCodeAt(0)));
     return new TextDecoder().decode(buffer);

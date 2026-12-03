@@ -421,6 +421,23 @@ export function migrateConfigs() {
   }, 5000);
 }
 
+// Removes data of the old implementation to send tabs to other devices.
+// They are no longer defined as configs, so we need to remove them directly.
+// "configsVersion" is synchronized across devices, so we use a device specific
+// flag to certainly remove the local data on every device.
+export function removeObsoleteSyncData() {
+  if (configs.obsoleteSendTabsDataRemoved)
+    return;
+  configs.obsoleteSendTabsDataRemoved = true;
+
+  const keys = ['syncLastMessageTimestamp'];
+  for (let i = 0; i < 8; i++) {
+    keys.push(`chunkedSyncData${i}`, `chunkedSyncDataLocal${i}`);
+  }
+  browser.storage.local.remove(keys).catch(console.error);
+  browser.storage.sync.remove(keys).catch(console.error);
+}
+
 let mShouldShowInitialStartupPage = false;
 
 export function tryNotifyNewFeatures() {

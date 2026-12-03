@@ -12,8 +12,8 @@ import {
   configs,
   notify,
   wait,
-  getChunkedConfig,
-  setChunkedConfig,
+  chunkString,
+  joinChunkedStrings,
   isLinux,
 } from './common.js';
 import * as Constants from '/common/constants.js';
@@ -127,11 +127,15 @@ function onConfigChanged(key, value = undefined) {
       break;
 
     default:
-      if (key.startsWith('chunkedSyncData'))
-        reserveToReceiveMessage();
       break;
   }
 }
+
+// Each message is stored to its own keys of the sync storage, as:
+//   "message:<recipient device id>:<message id>:<part index>"
+// Firefox merges changes of the sync storage per key, so messages from
+// multiple devices don't overwrite each other.
+const MESSAGE_KEY_PREFIX = 'message:';
 
 browser.runtime.onMessageExternal.addListener((message, sender) => {
   if (!initialized ||
@@ -156,6 +160,14 @@ browser.runtime.onMessageExternal.addListener((message, sender) => {
   }
 });
 
+function onStorageChanged(changes, areaName) {
+  if (areaName == 'sync' &&
+      Object.entries(changes).some(([key, change]) => key.startsWith(MESSAGE_KEY_PREFIX) && 'newValue' in change))
+    reserveToReceiveMessage();
+}
+
+// This must be called only by the background script, because messages are
+// received (and removed from the storage) by the context calling this.
 export async function init() {
   configs.$addObserver(onConfigChanged); // we need to register the listener to collect pre-sent changes
   await configs.$loaded;
@@ -163,6 +175,7 @@ export async function init() {
   await updateSelf();
   initialized = true;
 
+  browser.storage.onChanged.addListener(onStorageChanged);
   reserveToReceiveMessage();
   window.setInterval(updateSelf, 1000 * 60 * 60 * 24); // update info every day!
 
@@ -340,7 +353,7 @@ function reserveToReceiveMessage() {
 }
 
 // Messages never received (for example, ones sent to a removed device) are
-// discarded after this period, to prevent the queue from overflowing.
+// discarded after this period, to prevent the storage from overflowing.
 const MESSAGE_LIFETIME = 1000 * 60 * 60 * 24 * 14;
 
 async function receiveMessage() {
@@ -352,7 +365,7 @@ async function receiveMessage() {
   try {
     do {
       receiveMessage.requested = false;
-      await receiveQueuedMessages();
+      await receiveStoredMessages();
     } while (receiveMessage.requested);
   }
   catch(error) {
@@ -363,114 +376,109 @@ async function receiveMessage() {
   }
 }
 
-async function receiveQueuedMessages() {
+async function receiveStoredMessages() {
+  if (!configs.sync)
+    return;
+
   const myDeviceInfo = await getMyDeviceInfo();
-  const messages = readMessages()
-    .filter(message => message.to == myDeviceInfo.id)
-    .sort((a, b) => a.timestamp - b.timestamp);
-  log('receiveMessage: messages to me => ', messages);
-  for (const message of messages) {
-    if (isReceivedMessage(message))
+  const messages = await readMessages();
+  log('receiveMessage: stored messages => ', messages);
+
+  const expireDate = Date.now() - MESSAGE_LIFETIME;
+  const obsoleteKeys = [];
+  for (const message of messages.sort((a, b) => a.timestamp - b.timestamp)) {
+    if (message.timestamp < expireDate) {
+      obsoleteKeys.push(...message.keys);
       continue;
-    log('receiveMessage receive: ', message);
-    // Messages failed to be processed are kept in the queue, to be retried later.
-    if (await onMessage.dispatch(message) === true)
+    }
+
+    if (message.to != myDeviceInfo.id ||
+        !message.data /* not all parts are synchronized yet */)
+      continue;
+
+    // Received messages can be restored by synchronization, so we need to
+    // remember them to avoid receiving twice.
+    if (!(message.id in configs.syncReceivedMessages)) {
+      log('receiveMessage receive: ', message);
+      // Messages failed to be processed are kept in the storage, to be retried later.
+      if (await onMessage.dispatch(message) !== true)
+        continue;
       markMessageAsReceived(message);
+    }
+    await browser.storage.sync.remove(message.keys);
   }
 
-  // The queue may be changed while processing messages, so we need to read it again.
-  const latestMessages = readMessages();
-  const restMessages = latestMessages.filter(message => message.to != myDeviceInfo.id || !isReceivedMessage(message));
-  log('receiveMessage: restMessages => ', restMessages);
-  if (restMessages.length != latestMessages.length)
-    writeMessages(restMessages);
-}
-
-function getMessageKey(message) {
-  // messages sent from old versions have no id
-  return message.id || `${message.from}:${message.to}:${message.timestamp}`;
-}
-
-// Received messages can be restored by other devices which have not synchronized
-// the latest queue yet, so we need to remember them to avoid receiving twice.
-function isReceivedMessage(message) {
-  // "syncLastMessageTimestamp" was used by old versions to detect received messages.
-  if (!message.id &&
-      message.timestamp <= configs.syncLastMessageTimestamp)
-    return true;
-  return getMessageKey(message) in configs.syncReceivedMessages;
+  if (obsoleteKeys.length > 0)
+    await browser.storage.sync.remove(obsoleteKeys);
 }
 
 function markMessageAsReceived(message) {
   const expireDate = Date.now() - MESSAGE_LIFETIME;
   configs.syncReceivedMessages = Object.fromEntries([
-    ...Object.entries(configs.syncReceivedMessages).filter(([_key, timestamp]) => timestamp >= expireDate),
-    [getMessageKey(message), message.timestamp],
+    ...Object.entries(configs.syncReceivedMessages).filter(([_id, timestamp]) => timestamp >= expireDate),
+    [message.id, message.timestamp],
   ]);
 }
 
+async function readMessages() {
+  const messages = new Map();
+  for (const [key, part] of Object.entries(await browser.storage.sync.get(null))) {
+    if (!key.startsWith(MESSAGE_KEY_PREFIX) ||
+        !part)
+      continue;
+    const { id, from, to, timestamp, index, count, body } = part;
+    const messageId = `${to}:${id}`;
+    const message = messages.get(messageId) || { id, from, to, timestamp, keys: [], parts: new Array(count) };
+    message.keys.push(key);
+    message.parts[index] = body;
+    messages.set(messageId, message);
+  }
+  return Array.from(messages.values(), ({ parts, ...message }) => {
+    if (!parts.includes(undefined)) {
+      try {
+        message.data = JSON.parse(joinChunkedStrings(parts));
+      }
+      catch(error) {
+        log('failed to parse message: ', message, error);
+      }
+    }
+    return message;
+  });
+}
+
 async function sendMessages(recipients, data) {
+  if (!configs.sync)
+    return false;
+
   const myDeviceInfo = await getMyDeviceInfo();
   try {
     const timestamp = Date.now();
-    const messages = [
-      ...readMessages(),
-      ...recipients.map(to => ({
-        id:   crypto.randomUUID(),
-        timestamp,
-        from: myDeviceInfo.id,
-        to,
-        data,
-      })),
-    ];
-    log('sendMessages: queued messages => ', messages);
-    writeMessages(messages); // this throws an error without any change if the data is too large
+    // One item in the sync storage has a size limit, so we need to split large data.
+    const chunks = chunkString(JSON.stringify(data), Constants.kSYNC_STORAGE_SAFE_QUOTA);
+    const items = {};
+    for (const to of recipients) {
+      const id = crypto.randomUUID();
+      chunks.forEach((body, index) => {
+        items[`${MESSAGE_KEY_PREFIX}${to}:${id}:${index}`] = {
+          id,
+          from:  myDeviceInfo.id,
+          to,
+          timestamp,
+          index,
+          count: chunks.length,
+          body,
+        };
+      });
+    }
+    log('sendMessages: ', items);
+    // This fails without any change if the quota is exceeded.
+    await browser.storage.sync.set(items);
     return true;
   }
   catch(error) {
     console.log('Sync.sendMessages: failed to send messages ', error);
     return false;
   }
-}
-
-function readMessages() {
-  const expireDate = Date.now() - MESSAGE_LIFETIME;
-  return uniqMessages([
-    ...readMessagesFrom('chunkedSyncDataLocal'),
-    ...readMessagesFrom('chunkedSyncData'),
-  ]).filter(message => message && message.timestamp >= expireDate);
-}
-
-function readMessagesFrom(key) {
-  try {
-    const messages = JSON.parse(getChunkedConfig(key).trim() || '[]');
-    return Array.isArray(messages) ? messages : [];
-  }
-  catch(error) {
-    log('failed to read messages: ', key, error);
-    return [];
-  }
-}
-
-function writeMessages(messages) {
-  const stringified = JSON.stringify(messages || []);
-  // Don't write blank string (the default value) to unused slots, because
-  // it removes the key from the sync storage and devices which were offline
-  // at the time will keep the obsolete value. Whitespaces are ignored on decoding.
-  const options = { emptySlot: ' ' };
-  setChunkedConfig('chunkedSyncDataLocal', stringified, options);
-  setChunkedConfig('chunkedSyncData', stringified, options);
-}
-
-function uniqMessages(messages) {
-  const knownMessages = new Set();
-  return messages.filter(message => {
-    const key = JSON.stringify(message);
-    if (knownMessages.has(key))
-      return false;
-    knownMessages.add(key);
-    return true;
-  });
 }
 
 function clone(value) {
