@@ -1476,13 +1476,19 @@ async function onClick(info, contextTab) {
       Commands.generateQRCode(Sync.isSendableTab(contextTab) ? contextTab : (sendableMultiselectedTabs.length > 0 && sendableMultiselectedTabs[0] || contextTab));
       break;
     case 'context_sendTabsToDevice:all':
-      Sync.sendTabsToAllDevices(sendableMultiselectedTabs || [contextTab]);
+      // Don't pass sendableMultiselectedTabs here: unsendable tabs must be kept
+      // until the method collects descendants, to preserve the tree structure.
+      // They are filtered out by the method itself.
+      Sync.sendTabsToAllDevices(multiselectedTabs || [contextTab]);
       break;
     case 'context_sendTabsToDevice:manage':
       Sync.manageDevices(windowId);
       break;
     case 'context_topLevel_sendTreeToDevice:all':
-      Sync.sendTabsToAllDevices(sendableMultiselectedTabs || [contextTab], { recursively: true });
+      // Don't pass sendableMultiselectedTabs here: unsendable tabs must be kept
+      // until the method collects descendants, to preserve the tree structure.
+      // They are filtered out by the method itself.
+      Sync.sendTabsToAllDevices(multiselectedTabs || [contextTab], { recursively: true });
       break;
     case 'context_selectAllTabs': {
       const tabs = await browser.tabs.query({ windowId }).catch(ApiTabs.createErrorHandler());
