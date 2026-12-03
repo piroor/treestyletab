@@ -63,6 +63,17 @@ called before the addon is installed.
 `TESTS`, `TIMING` and `JOBS` are available same as for tests of tabs and trees.
 `JOBS` is the number of pairs of Firefox instances (2 by default).
 
+## Flaky tests
+
+Some results depend on timing, especially under high load. Failed tests (except
+the benchmark) are run again one by one after all tests, up to 2 times. Tests
+passed by retrying are reported as flaky ones (as warnings on GitHub Actions):
+they should be investigated though the result is successful. `RETRIES=0` disables
+retrying.
+
+Interrupt tests with Ctrl-C or `SIGTERM`, to terminate Firefox instances too.
+They are left if the runner is killed with `SIGKILL`.
+
 ## Benchmark
 
 `make test-dom-updater` measures performance, so it does not need to be run

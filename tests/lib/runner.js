@@ -12,6 +12,9 @@ import { prepareAddon } from './addon.js';
 import { platform, createWorkDirectory, removeWorkDirectory } from './firefox.js';
 
 const TEST_TIMEOUT = 2 * 60 * 1000;
+// Failed tests are run again after all tests. Tests passed by retrying are
+// reported as flaky ones.
+const RETRIES = parseInt(process.env.RETRIES || 2);
 
 function testsIn(suite) {
   return Object.entries(suite)
@@ -81,6 +84,74 @@ async function runWorker({ createWorker, queue, onResult, ...options }) {
   }
 }
 
+const kindOf = error => error.code == 'ERR_ASSERTION' ? 'Failure' : 'Error';
+
+function reportError(name, error) {
+  console.log(`\n  ${kindOf(error)}: ${name}`);
+  console.log((error.stack || String(error)).replace(/^/gm, '    '));
+}
+
+// Runs failed tests again one by one, to reduce the load. Results of them are
+// updated.
+async function retry({ results, ...options }) {
+  for (let attempt = 1; attempt <= RETRIES; attempt++) {
+    const failures = new Map(results.filter(result => !!result.error).map(result => [result.name, result]));
+    if (failures.size == 0)
+      return;
+    console.log(`\nretrying ${failures.size} failed test(s) (${attempt}/${RETRIES})`);
+    try {
+      await runWorker({
+        ...options,
+        number: `retry${attempt}`,
+        queue:  Array.from(failures.values(), result => result.test),
+        onResult({ name, error }) {
+          const result = failures.get(name);
+          console.log(`  ${error ? kindOf(error) : 'passed'}: ${name}`);
+          if (!error)
+            result.flaky = result.error;
+          result.error = error;
+        },
+      });
+    }
+    catch(error) {
+      console.log('\nFATAL', error);
+    }
+  }
+}
+
+// Reports tests passed only by retrying, with errors of them.
+function reportFlakyTests(results) {
+  if (results.length == 0)
+    return;
+  console.log(`\n${results.length} flaky test(s), passed by retrying:`);
+  for (const { name, flaky } of results) {
+    reportError(name, flaky);
+  }
+  if (!process.env.GITHUB_ACTIONS)
+    return;
+  for (const { name } of results) {
+    console.log(`::warning title=Flaky test::${name}`);
+  }
+  if (process.env.GITHUB_STEP_SUMMARY)
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+                      `### Flaky tests\n\n${results.map(({ name }) => `* \`${name}\`\n`).join('')}\n`);
+}
+
+// Firefox instances must not be left even if the runner is interrupted.
+function cleanUpOnSignals(task) {
+  let cleaning = false;
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(signal, async () => {
+      if (cleaning)
+        return;
+      cleaning = true;
+      console.log(`\ninterrupted by ${signal}, cleaning up...`);
+      await task();
+      process.exit(1);
+    });
+  }
+}
+
 async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon }) {
   console.log(`platform: ${platform}`);
   const begin = Date.now();
@@ -89,32 +160,44 @@ async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon
   const workDirectory = createWorkDirectory();
   const addon = path.join(workDirectory, 'addon');
   const results = [];
+  let interrupted = false;
+  cleanUpOnSignals(async () => {
+    interrupted = true;
+    queue.length = 0;
+    await removeWorkDirectory(workDirectory);
+  });
   try {
     prepare(addon);
     const onResult = result => {
-      results.push(result);
+      results.push({ ...result, test: tests.find(test => test.name == result.name) });
       process.stdout.write(!result.error ? '.' : result.error.code == 'ERR_ASSERTION' ? 'F' : 'E');
     };
     const workers = await Promise.allSettled(Array.from({ length: Math.min(jobs, tests.length) }, (_value, number) =>
       runWorker({ createWorker, number, addon, workDirectory, queue, onResult })));
     workers.filter(worker => worker.status == 'rejected')
       .forEach(worker => console.log('\nFATAL', worker.reason));
+    process.stdout.write('\n');
+    if (!interrupted)
+      await retry({ results, createWorker, addon, workDirectory });
   }
   catch(error) {
     console.log('\nFATAL', error);
   }
   finally {
-    await removeWorkDirectory(workDirectory);
-    process.stdout.write('\n');
-    const failures = results.filter(result => !!result.error);
-    for (const { name, error } of failures) {
-      console.log(`\n  ${error.code == 'ERR_ASSERTION' ? 'Failure' : 'Error'}: ${name}`);
-      console.log((error.stack || String(error)).replace(/^/gm, '    '));
+    if (!interrupted) { // otherwise the signal handler exits after cleaning up
+      await removeWorkDirectory(workDirectory);
+      const failures = results.filter(result => !!result.error);
+      const flaky = results.filter(result => !!result.flaky && !result.error);
+      reportFlakyTests(flaky);
+      for (const { name, error } of failures) {
+        reportError(name, error);
+      }
+      if (process.env.TIMING)
+        results.forEach(({ name, duration }) => console.log(`TIME ${(duration / 1000).toFixed(1)} ${name}`));
+      const note = flaky.length > 0 ? `, ${flaky.length} flaky` : '';
+      console.log(`\n${results.length - failures.length}/${tests.length} passed${note} (${Math.round((Date.now() - begin) / 1000)} sec)`);
+      process.exit(tests.length > 0 && results.length == tests.length && failures.length == 0 ? 0 : 1);
     }
-    if (process.env.TIMING)
-      results.forEach(({ name, duration }) => console.log(`TIME ${(duration / 1000).toFixed(1)} ${name}`));
-    console.log(`\n${results.length - failures.length}/${tests.length} passed (${Math.round((Date.now() - begin) / 1000)} sec)`);
-    process.exit(tests.length > 0 && results.length == tests.length && failures.length == 0 ? 0 : 1);
   }
 }
 

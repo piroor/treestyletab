@@ -280,13 +280,14 @@ async function launchFirefox({ name, workDirectory }) {
 }
 
 async function removeWorkDirectory(workDirectory) {
-  // kill remaining processes using the directory, only on Windows hosts
-  if (platform != 'linux') {
-    try {
+  // kill remaining processes using the directory
+  try {
+    if (platform == 'linux')
+      execFileSync('pkill', ['-KILL', '-f', path.basename(workDirectory)], { stdio: 'ignore' });
+    else
       runPowerShell(`Get-CimInstance Win32_Process -Filter "Name='firefox.exe'" | Where-Object { $_.CommandLine -like '*${path.basename(workDirectory)}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`);
-    }
-    catch(_error) {
-    }
+  }
+  catch(_error) { // "pkill" fails if there is no process
   }
   await wait(2000);
   try {
