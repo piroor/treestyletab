@@ -4,19 +4,10 @@ Run `make test` at the root of the project.
 
 | Command | Tests |
 |---|---|
-| `make test` | all of followings |
-| `make test-webextension` | behaviors of tabs and trees (`tests/webextension/cases/`) |
+| `make test` | `make test-webextension` and `make test-sync` |
+| `make test-webextension` | behaviors of tabs and trees (`tests/webextension/suites/`) |
 | `make test-webextension-legacy` | the original tests in `webextensions/tests/` (slow, not included in `make test`) |
 | `make test-sync` | features to send tabs to other devices (`tests/sync/`) |
-
-Specific tests of `make test-webextension(-legacy)` can be chosen in the same format as the
-URL parameter of `runner.html`:
-
-    make test-webextension TESTS='testInheritMutedState,/^testMove.+/'
-
-Tests of `make test-webextension` run on 4 Firefox instances in parallel. The
-number can be changed with the environment variable `JOBS`, and `TIMING=1`
-prints the duration of each test.
 
 ## Requirements
 
@@ -33,14 +24,62 @@ prints the duration of each test.
   via Marionette (`lib/firefox.js`).
 * A copy of the addon with test only modules (`lib/test-hook.js` and so on) is
   installed temporarily. The original source is not modified.
-* `webextension/run.js` runs tests in `webextension/cases/` on an extension page.
-  They are ported from `webextensions/tests/`, and wait until tabs and trees
-  become stable instead of fixed delays.
-* `webextension/run-legacy.js` opens the options page, follows the link to run
-  tests (`webextensions/tests/runner.html`) like users do.
+* Tests run on Node.js. Test only modules in the background page just operate and
+  observe tabs, on commands given via `storage.sync`.
 * `sync/run.js` uses two Firefox instances as two devices. Firefox Sync is
   emulated by copying items of `storage.sync` between them, so the actual
   synchronization is not tested and no account is required.
-* It takes several minutes.
-* While both of the original tests and the ported tests exist, changes of tests
-  must be applied to both of them.
+* `webextension/run-legacy.js` opens the options page, follows the link to run
+  tests (`webextensions/tests/runner.html`) like users do.
+
+## Tests of tabs and trees
+
+Specific tests can be chosen with names or regular expressions:
+
+    make test-webextension TESTS='testInheritMutedState,/^testCustomMode_/'
+
+Tests are distributed to 4 Firefox instances running in parallel. The number can
+be changed with the environment variable `JOBS`, and `TIMING=1` prints the
+duration of each test.
+
+Functions with names starting with `test`, exported by files in
+`webextension/suites/`, are tests. Each test starts with default configs and a new
+window:
+
+```js
+export async function testPromoteFirstChild(t) {
+  await t.configure({ /* configs */ });
+  await t.openTabs(`
+    A
+      B
+        C
+  `);
+  await t.close('A');
+  await t.assertTree(`
+    B
+      C
+  `);
+}
+```
+
+A test with the property `params` is run for each item of it, as an individual
+test named like `testName: key`:
+
+```js
+export async function testExample(t, { collapsed }) { /* ... */ }
+testExample.params = {
+  'collapsed': { collapsed: true },
+  'expanded':  { collapsed: false },
+};
+```
+
+Optionally:
+
+* `testName.configs`, or `configs` exported by the file: configs applied before
+  the test. An object, a function receiving constants of TST, or an array of them.
+* `setup(t)` exported by the file: called before each test.
+* `windowParams` exported by the file: parameters of the window of each test.
+
+See `webextension/context.js` for available operations and assertions.
+
+While the original tests exist, changes of tests must be applied to both of them.

@@ -4,12 +4,10 @@
 // Specific tests can be chosen with the environment variable "TESTS", in the
 // same format as the URL parameter of runner.html, like:
 //   make test-webextension-legacy TESTS='/^testMove.+/'
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-const { prepareAddon, inject } = require('../lib/addon');
-const { platform, wait, createWorkDirectory, removeWorkDirectory, launchFirefox } = require('../lib/firefox');
+import fs from 'fs';
+import path from 'path';
+import { prepareAddon, inject } from '../lib/addon.js';
+import { platform, wait, createWorkDirectory, removeWorkDirectory, launchFirefox } from '../lib/firefox.js';
 
 // Aborts if there is no progress in this period.
 const TIMEOUT = 3 * 60 * 1000;
@@ -39,12 +37,12 @@ function printFailure({ type, name, message, expected, actual, stack }) {
   let device;
   try {
     prepareAddon(addon);
-    fs.copyFileSync(path.join(__dirname, 'reporter.js'), path.join(addon, 'tests/reporter.js'));
+    fs.copyFileSync(path.join(import.meta.dirname, 'reporter.js'), path.join(addon, 'tests/reporter.js'));
     inject(path.join(addon, 'tests/runner.html'),
       '<script type="module" src="./runner.js"></script>',
       '<script type="module" src="./reporter.js"></script>\n    $&');
 
-    fs.copyFileSync(path.join(__dirname, 'follow-link.js'), path.join(addon, 'options/follow-link.js'));
+    fs.copyFileSync(path.join(import.meta.dirname, 'follow-link.js'), path.join(addon, 'options/follow-link.js'));
     inject(path.join(addon, 'options/options.html'),
       '<script type="module" src="./init.js"></script>',
       '$&\n    <script type="module" src="./follow-link.js"></script>');

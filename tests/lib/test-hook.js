@@ -5,6 +5,7 @@ import * as Sync from '/common/sync.js';
 import { Tab } from '/common/TreeItem.js';
 import * as Tree from './tree.js';
 import * as Migration from './migration.js';
+import { commands as treeCommands } from './test-tree-hook.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -17,6 +18,7 @@ configs.$loaded.then(() => loadedAfter = Date.now() - startedAt);
 const short = url => url.split('?')[0];
 
 const commands = {
+  ...treeCommands,
   async info() {
     await configs.$loaded;
     return { device: configs.syncDeviceInfo, devices: configs.syncDevices, flag: configs.obsoleteSendTabsDataRemoved };
@@ -43,7 +45,7 @@ const commands = {
       await Sync.sendTabsToAllDevices([items[0]], { recursively: !!tree });
     await browser.tabs.remove(tabs.map(tab => tab.id));
   },
-  async tabs() {
+  async httpTabs() {
     const win = await browser.windows.getCurrent();
     return Tab.getAllTabs(win.id).filter(tab => tab.url.startsWith('http')).map(tab => ({ url: short(tab.url), length: tab.url.length, parent: tab.$TST.parent ? short(tab.$TST.parent.url) : null }));
   },
@@ -100,9 +102,6 @@ const commands = {
   async setConfig({ key, value }) {
     configs[key] = value;
   },
-  async getConfig({ key }) {
-    return configs[key];
-  },
   async startupState() {
     await wait(5000);
     return { loadedAfter, syncAtCheck: window.testSyncAtCheck };
@@ -116,9 +115,6 @@ const commands = {
     // follow-link.js in the options page opens the test runner
     await browser.storage.local.set({ testRunnerParameters: parameters });
     await browser.runtime.openOptionsPage();
-  },
-  async openPage({ url }) {
-    await browser.tabs.create({ url, active: true });
   },
   async migrateLocal() {
     const keys = ['syncDevicesLocalCache', 'syncLastMessageTimestamp', 'chunkedSyncData0', 'chunkedSyncDataLocal7'];
@@ -142,5 +138,13 @@ browser.storage.onChanged.addListener(async (changes, areaName) => {
   catch(e) {
     error = `${e}\n${e.stack}`;
   }
-  await browser.storage.sync.set({ testresult: { id: request.id, value: value ?? null, error: error ?? null } });
+  // an item of storage.sync must be smaller than 8KB, so large results are split
+  const json = JSON.stringify({ value: value ?? null, error: error ?? null });
+  const parts = Math.ceil(json.length / 3000);
+  const items = {};
+  for (let i = 0; i < parts; i++) {
+    items[`testresult:${i}`] = json.slice(i * 3000, (i + 1) * 3000);
+  }
+  await browser.storage.sync.set(items);
+  await browser.storage.sync.set({ testresult: { id: request.id, parts } });
 });

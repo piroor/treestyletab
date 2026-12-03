@@ -1,11 +1,9 @@
 // Prepares a copy of the addon with test only modules. The original source is
 // not modified.
-'use strict';
+import fs from 'fs';
+import path from 'path';
 
-const fs = require('fs');
-const path = require('path');
-
-const SOURCE = path.join(__dirname, '../../webextensions');
+const SOURCE = path.join(import.meta.dirname, '../../webextensions');
 
 function inject(file, target, replacement) {
   const source = fs.readFileSync(file, 'utf8');
@@ -19,8 +17,15 @@ function prepareAddon(destination) {
     recursive: true,
     filter: source => !/(^|[\\/])node_modules$|\.xpi$/.test(source),
   });
-  fs.copyFileSync(path.join(__dirname, 'test-hook.js'), path.join(destination, 'background/test-hook.js'));
+  fs.copyFileSync(path.join(import.meta.dirname, 'test-hook.js'), path.join(destination, 'background/test-hook.js'));
+  for (const [from, to] of [
+    ['tree-hook.js', 'test-tree-hook.js'],
+    ['relay.html', 'test-relay.html'],
+    ['relay.js', 'test-relay.js'],
+  ]) {
+    fs.copyFileSync(path.join(import.meta.dirname, from), path.join(destination, 'background', to));
+  }
   inject(path.join(destination, 'background/index.js'), "import './sync-background.js';", "$&\nimport './test-hook.js';");
 }
 
-module.exports = { prepareAddon, inject };
+export { prepareAddon, inject };

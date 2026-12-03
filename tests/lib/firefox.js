@@ -3,13 +3,11 @@
 // * On WSL, Firefox installed on the host Windows is used.
 // * On Linux (and Windows), Firefox installed on the system itself is used.
 // The path of Firefox can be specified with the environment variable "FIREFOX".
-'use strict';
-
-const fs = require('fs');
-const net = require('net');
-const os = require('os');
-const path = require('path');
-const { spawn, execFileSync } = require('child_process');
+import fs from 'fs';
+import net from 'net';
+import os from 'os';
+import path from 'path';
+import { spawn, execFileSync } from 'child_process';
 
 const ADDON_ID = 'treestyletab@piro.sakura.ne.jp';
 
@@ -176,9 +174,6 @@ async function launchFirefox({ name, workDirectory }) {
     'app.update.disabledForTesting':              true,
     'datareporting.policy.dataSubmissionEnabled': false,
     'privacy.userContext.enabled':                true,
-    // don't delay timers of tests running in background tabs
-    'dom.min_background_timeout_value':           4,
-    'dom.timeout.enable_budget_timer_throttling': false,
   }).map(([key, value]) => `user_pref(${JSON.stringify(key)}, ${JSON.stringify(value)});`).join('\n'));
 
   const executable = findFirefox();
@@ -257,14 +252,18 @@ async function launchFirefox({ name, workDirectory }) {
     async command(command, args, timeout = 60000) {
       const id = ++lastCommandId;
       await this.set({ testcmd: { id, command, args } });
-      for (let elapsed = 0; elapsed < timeout; elapsed += 200) {
-        await wait(200);
-        const { testresult } = await this.get();
-        if (testresult?.id !== id)
+      for (let elapsed = 0; elapsed < timeout; elapsed += 20) {
+        await wait(20);
+        const items = await this.get();
+        if (items.testresult?.id !== id)
           continue;
-        if (testresult.error)
-          throw new Error(testresult.error);
-        return testresult.value;
+        const { value, error } = JSON.parse(Array.from(
+          { length: items.testresult.parts },
+          (_value, i) => items[`testresult:${i}`]
+        ).join(''));
+        if (error)
+          throw new Error(error);
+        return value;
       }
       throw new Error(`timeout: ${name} ${command}`);
     },
@@ -295,4 +294,4 @@ async function removeWorkDirectory(workDirectory) {
   }
 }
 
-module.exports = { platform, wait, createWorkDirectory, removeWorkDirectory, launchFirefox };
+export { platform, wait, createWorkDirectory, removeWorkDirectory, launchFirefox };

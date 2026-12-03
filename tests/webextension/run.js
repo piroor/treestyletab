@@ -1,95 +1,121 @@
-// Runs tests in cases/ (ported from webextensions/tests/) on a headless Firefox
-// with a temporary profile. Run with "make test".
+// Tests of behaviors of tabs and trees. Run with "make test".
 //
-// Specific tests can be chosen with the environment variable "TESTS", in the
-// same format as the URL parameter of runner.html, like:
-//   make test-webextension TESTS='/^testMove.+/'
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-const { prepareAddon } = require('../lib/addon');
-const { platform, wait, createWorkDirectory, removeWorkDirectory, launchFirefox } = require('../lib/firefox');
+// Tests in suites/ are distributed to multiple headless Firefox instances with
+// temporary profiles. Specific tests can be chosen with the environment variable
+// "TESTS", with comma separated names or regular expressions like:
+//   make test-webextension TESTS='/^testMove.+/,testInheritMutedState'
+import fs from 'fs';
+import path from 'path';
+import { pathToFileURL } from 'url';
+import { prepareAddon } from '../lib/addon.js';
+import { platform, wait, createWorkDirectory, removeWorkDirectory, launchFirefox } from '../lib/firefox.js';
+import { TestContext } from './context.js';
 
 // Number of Firefox instances running tests in parallel
 const JOBS = parseInt(process.env.JOBS || 4);
+const TEST_TIMEOUT = 2 * 60 * 1000;
 
-// Aborts if there is no progress in this period.
-const TIMEOUT = 3 * 60 * 1000;
-
-const indent = text => String(text).trim().split('\n').map(line => `      ${line}`).join('\n');
-
-function printFailure({ type, name, message, expected, actual, stack }) {
-  console.log(`\n  ${type == 'failure' ? 'Failure' : 'Error'}: ${name}`);
-  if (message)
-    console.log(indent(message));
-  if (expected !== null)
-    console.log(`    Expected:\n${indent(expected)}`);
-  if (actual !== null)
-    console.log(`    Actual:\n${indent(actual)}`);
-  if (stack)
-    console.log(`    Stack:\n${indent(stack)}`);
+// Exported functions with names starting with "test" are tests. If a function
+// has the property "params", it is run for each item of them. Optionally:
+//  * "configs" (of a file or a function): configs applied before the test
+//  * "setup" (of a file): a function called before each test
+//  * "windowParams" (of a file): parameters of the window opened for each test
+function testsIn(suite) {
+  return Object.entries(suite)
+    .filter(([name, run]) => name.startsWith('test') && typeof run == 'function')
+    .flatMap(([name, run]) => {
+      const cases = run.params ? Object.entries(run.params) : [[null, undefined]];
+      return cases.map(([label, params]) => ({
+        name:    label === null ? name : `${name}: ${label}`,
+        configs: [suite.configs, run.configs],
+        window:  suite.windowParams,
+        async run(t) {
+          await suite.setup?.(t);
+          await run(t, params);
+        },
+      }));
+    });
 }
 
-// Runs a part of tests on a Firefox instance.
-async function runShard({ shard, addon, workDirectory, onResult }) {
-  let device;
-  let running = null;
+async function loadTests() {
+  const matchers = (process.env.TESTS || '')
+    .split(',')
+    .map(part => part.trim())
+    .filter(part => !!part)
+    .map(part => {
+      const matched = part.match(/^\/(.+)\/(i)?$/);
+      return matched ?
+        new RegExp(matched[1], matched[2] || '') :
+        new RegExp(`^${part}(:|$)`, 'i');
+    });
+  const directory = path.join(import.meta.dirname, 'suites');
+  const suites = await Promise.all(fs.readdirSync(directory)
+    .sort()
+    .map(file => import(pathToFileURL(path.join(directory, file)))));
+  return suites
+    .flatMap(testsIn)
+    .filter(test => matchers.length == 0 || matchers.some(matcher => matcher.test(test.name)));
+}
+
+async function runTest(test, context) {
+  let timer;
   try {
-    device = await launchFirefox({ name: `test${shard}`, workDirectory });
+    await Promise.race([
+      (async () => {
+        await context.setUp(test.configs);
+        await context.openWindow(test.window);
+        await test.run(context);
+      })(),
+      new Promise((_resolve, reject) => timer = setTimeout(() => reject(new Error('timeout')), TEST_TIMEOUT)),
+    ]);
+    return null;
+  }
+  catch(error) {
+    return error;
+  }
+  finally {
+    clearTimeout(timer);
+    await context.tearDown().catch(error => console.log(`\nfailed to clean up: ${error.message}`));
+  }
+}
+
+async function runWorker({ number, addon, workDirectory, queue, onResult }) {
+  const device = await launchFirefox({ name: `test${number}`, workDirectory });
+  try {
     await device.installAddon(addon);
     await device.grantPermissions(['tabHide']);
     await wait(10000); // wait until the addon is initialized
-    const params = new URLSearchParams({ tests: process.env.TESTS || '', shard: `${shard}/${JOBS}` });
-    await device.command('openPage', { url: `/test-cases/runner.html?${params}` });
-
-    let lastProgress = Date.now();
-    while (true) {
-      if (Date.now() - lastProgress > TIMEOUT)
-        throw new Error(`timeout${running ? ` while running ${running}` : ''}`);
-      await wait(500);
-      const reports = Object.entries(await device.get())
-        .filter(([key]) => key.startsWith('testreport:'))
-        .sort(([a], [b]) => a.localeCompare(b));
-      if (reports.length == 0)
-        continue;
-      lastProgress = Date.now();
-      await device.remove(reports.map(([key]) => key));
-      for (const [, report] of reports) {
-        if (report.type == 'done')
-          return;
-        if (report.type == 'start')
-          running = report.name;
-        else
-          onResult(report);
-      }
+    const environment = await device.command('environment');
+    while (queue.length > 0) {
+      const test = queue.shift();
+      const startAt = Date.now();
+      const error = await runTest(test, new TestContext(device, environment));
+      onResult({ name: test.name, duration: Date.now() - startAt, error });
     }
   }
   finally {
-    if (device)
-      await device.quit();
+    await device.quit();
   }
 }
 
 (async () => {
   console.log(`platform: ${platform}`);
   const begin = Date.now();
+  const tests = await loadTests();
+  const queue = [...tests];
   const workDirectory = createWorkDirectory();
   const addon = path.join(workDirectory, 'addon');
   const results = [];
-  let completed = false;
   try {
     prepareAddon(addon);
-    fs.cpSync(path.join(__dirname, 'cases'), path.join(addon, 'test-cases'), { recursive: true });
-    const onResult = report => {
-      results.push(report);
-      process.stdout.write({ success: '.', failure: 'F', error: 'E' }[report.type]);
+    const onResult = result => {
+      results.push(result);
+      process.stdout.write(!result.error ? '.' : result.error.code == 'ERR_ASSERTION' ? 'F' : 'E');
     };
-    const shards = await Promise.allSettled(Array.from({ length: JOBS }, (_value, shard) =>
-      runShard({ shard, addon, workDirectory, onResult })));
-    const errors = shards.filter(result => result.status == 'rejected');
-    errors.forEach(result => console.log('\nFATAL', result.reason));
-    completed = errors.length == 0;
+    const workers = await Promise.allSettled(Array.from({ length: Math.min(JOBS, tests.length) }, (_value, number) =>
+      runWorker({ number, addon, workDirectory, queue, onResult })));
+    workers.filter(worker => worker.status == 'rejected')
+      .forEach(worker => console.log('\nFATAL', worker.reason));
   }
   catch(error) {
     console.log('\nFATAL', error);
@@ -97,11 +123,14 @@ async function runShard({ shard, addon, workDirectory, onResult }) {
   finally {
     await removeWorkDirectory(workDirectory);
     process.stdout.write('\n');
-    const failures = results.filter(report => report.type != 'success');
-    failures.forEach(printFailure);
+    const failures = results.filter(result => !!result.error);
+    for (const { name, error } of failures) {
+      console.log(`\n  ${error.code == 'ERR_ASSERTION' ? 'Failure' : 'Error'}: ${name}`);
+      console.log((error.stack || String(error)).replace(/^/gm, '    '));
+    }
     if (process.env.TIMING)
       results.forEach(({ name, duration }) => console.log(`TIME ${(duration / 1000).toFixed(1)} ${name}`));
-    console.log(`\n${results.length - failures.length}/${results.length} passed (${Math.round((Date.now() - begin) / 1000)} sec)`);
-    process.exit(completed && results.length > 0 && failures.length == 0 ? 0 : 1);
+    console.log(`\n${results.length - failures.length}/${tests.length} passed (${Math.round((Date.now() - begin) / 1000)} sec)`);
+    process.exit(tests.length > 0 && results.length == tests.length && failures.length == 0 ? 0 : 1);
   }
 })();

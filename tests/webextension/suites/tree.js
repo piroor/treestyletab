@@ -1,0 +1,257 @@
+// Tests of states of trees, and positions of new tabs.
+import assert from 'assert';
+
+// waits and compares values of a property of tabs
+async function assertProperties(t, names, property, expected, message) {
+  const get = async () => {
+    const tabs = await t.tabs();
+    return names.map(name => tabs.find(tab => tab.id == t.id(name))[property]);
+  };
+  assert.deepStrictEqual(await t.waitFor(get, values => String(values) == String(expected)), expected, message);
+}
+
+// Opens children of some tabs, with activating the parent.
+async function openRelatedTabs(t, { pinned }) {
+  // wait until timeout the special timer which prevents grouping of new tabs
+  await t.sleep(t.timings.tabBunchesDetectionDelayOnNewWindow);
+  await t.configure({
+    insertDroppedTabsAt:        t.k.kINSERT_END,
+    simulateSelectOwnerOnClose: false,
+  });
+  const openChildren = async (parent, ...names) => {
+    for (const name of names) {
+      await t.open(name, { openerTabId: t.id(parent), active: false, url: `about:blank?${name}` });
+    }
+    await t.settle({ quiet: 150 });
+  };
+  const waitBunch = async extra => {
+    if (pinned)
+      await t.sleep(t.timings.tabBunchesDetectionTimeout + extra);
+  };
+
+  await t.open('A', { active: true, url: 'about:blank?A', pinned });
+  if (pinned) {
+    await t.open('O', { active: false, url: 'about:blank?Outer' });
+    await waitBunch(250);
+  }
+  await openChildren('A', 'B', 'C');
+  await waitBunch(1000);
+  for (const parent of ['B', 'C']) {
+    await t.activate(parent);
+    await openChildren(parent, `${parent}1`, `${parent}2`);
+  }
+  await t.activate('A');
+  await openChildren('A', 'D', 'E');
+  await waitBunch(1000);
+  await t.settle();
+}
+
+// descendants of the common parent, in expected orders
+const ORDERS = {
+  reversed:    ['E', 'D', 'C', 'C => C2', 'C => C1', 'B', 'B => B2', 'B => B1'],
+  opened:      ['B', 'B => B1', 'B => B2', 'C', 'C => C1', 'C => C2', 'D', 'E'],
+  newestParentFirst: ['E', 'D', 'C', 'C => C1', 'C => C2', 'B', 'B => B1', 'B => B2'],
+  likeFirefox: ['D', 'E', 'B', 'B => B1', 'B => B2', 'C', 'C => C1', 'C => C2'],
+};
+// The parent is "A", or "?" for a group tab.
+const under = (parent, order) => ORDERS[order].map(item => `${parent} => ${item}`);
+
+const insertChildTest = (insertAt, autoAttach, order, message) => async t => {
+  await t.configure({
+    insertNewChildAt:            t.k[`kINSERT_${insertAt}`],
+    autoAttachOnOpenedWithOwner: t.k[`kNEWTAB_OPEN_AS_CHILD_${autoAttach}`],
+  });
+  await openRelatedTabs(t, { pinned: false });
+  await t.assertTree(['A', ...under('A', order)], message);
+};
+
+const pinnedTest = ([insertChildAt, autoAttach, insertFromPinnedAt], { order, group, outerFirst }, message) => async t => {
+  await t.configure({
+    insertNewChildAt:              t.k[`kINSERT_${insertChildAt}`],
+    autoAttachOnOpenedWithOwner:   t.k[`kNEWTAB_OPEN_AS_CHILD_${autoAttach}`],
+    insertNewTabFromPinnedTabAt:   t.k[`kINSERT_${insertFromPinnedAt}`],
+    autoGroupNewTabsFromOthers:    false,
+    autoGroupNewTabsFromPinned:    group,
+    autoGroupNewTabsFromBookmarks: false,
+  });
+  await openRelatedTabs(t, { pinned: true });
+  const children = under(group ? '?' : 'A', order);
+  await t.assertTree(outerFirst ? ['A', 'O', ...children] : ['A', ...children, 'O'], message,
+                     { by: group ? 'tree' : 'opener' });
+};
+
+const NEXT = 'NEXT_TO_LAST_RELATED_TAB';
+
+export async function testInheritMutedState(t) {
+  await t.configure({ spreadMutedStateOnlyToSoundPlayingTabs: false });
+  await t.openTabs(`
+    A
+      B
+        C
+          D
+  `);
+  const names = ['A', 'B', 'C', 'D'];
+  await assertProperties(t, names, 'muted', [false, false, false, false], 'initially all tab must be unmuted');
+  await assertProperties(t, names, 'maybeMuted', [false, false, false, false], 'initially all tab must not inherit muted status');
+
+  await t.update('C', { muted: true });
+  await assertProperties(t, names, 'muted', [false, false, true, false], 'only muted tab must have muted status');
+  await assertProperties(t, names, 'maybeMuted', [true, true, true, false], 'ancestors must inherit "muted" state from descendant');
+
+  await t.update('C', { muted: false });
+  await t.collapse('B');
+  await t.update('B', { muted: true });
+  await assertProperties(t, names, 'muted', [false, true, true, true], 'collapsed descendants must be muted too');
+
+  await t.update('B', { muted: false });
+  await assertProperties(t, names, 'muted', [false, false, false, false], 'collapsed descendants must be unmuted too');
+}
+
+// https://github.com/piroor/treestyletab/issues/2273
+export async function testIgnoreCreatingTabsOnTreeStructureAutoFix(t) {
+  await t.configure({ autoGroupNewTabs: false });
+  await t.openTabs(`
+    A
+      B
+        C
+  `);
+  await t.newTabs(['D', 'E'], () => t.openAll([['D', {}], ['E', {}]], { parallel: true }));
+  await t.assertTree(`
+    A
+      B
+        C
+    D
+    E
+  `, 'new tabs opened in a time must not be attached');
+}
+
+export async function testNearestLoadedTabInTree(t) {
+  await t.openTabs(`
+    A
+    B
+      C
+        D
+      E
+        F
+          G
+        H
+          I
+        J
+          K
+      L
+        M
+    N
+  `);
+  const names = 'ABCDEFGHIJKLMN'.split('');
+  await t.activate('H');
+  await t.discard(...names.filter(name => name != 'H' && name != 'N'));
+  for (const name of names) {
+    await t.send({ type: 'treestyletab:api:expand-tree', tabId: t.id(name) });
+  }
+  await t.settle();
+
+  const assertNearest = async (property, expected, message) => {
+    const actual = await t.waitFor(
+      async () => t.nameOf((await t.tab('H'))[property]),
+      name => name == expected
+    );
+    assert.strictEqual(actual, expected, message);
+  };
+  await assertNearest('nearestLoadedInTree', null, 'No tab should be found');
+  await assertNearest('nearestLoadedTab', 'N', 'Next root tab should be found');
+
+  // Loads tabs one by one, with discarding the previous one.
+  const loadOneByOne = async (candidates, message) => {
+    let last = null;
+    for (const name of candidates) {
+      await t.apiAll(
+        ...(last ? [['tabs.discard', t.id(last)]] : []),
+        ['tabs.reload', t.id(name)]
+      );
+      await t.settle();
+      await assertNearest('nearestLoadedInTree', name, `${message} in the tree`);
+      await assertNearest('nearestLoadedTab', name, message);
+      last = name;
+    }
+    return last;
+  };
+  const last = await loadOneByOne(['I', 'J', 'K', 'L'], 'A following loaded tab should be found');
+  await t.discard(last, 'N');
+  await loadOneByOne(['G', 'F', 'E', 'D', 'C'], 'A preceding loaded tab should be found');
+}
+
+export const testInsertNewChildAt_insertAtTop = insertChildTest(
+  'END', 'TOP', 'reversed',
+  'tabs should be opened in reversed order'
+);
+
+export const testInsertNewChildAt_insertAtEnd = insertChildTest(
+  'TOP', 'END', 'opened',
+  'tabs should be opened in opened order'
+);
+
+export const testInsertNewChildAt_nextToLastRelatedTab = insertChildTest(
+  'TOP', NEXT, 'likeFirefox',
+  'tabs should be ordered like Firefox does'
+);
+
+// configs: [insertNewChildAt, autoAttachOnOpenedWithOwner, insertNewTabFromPinnedTabAt]
+export const testInsertNewTabFromPinnedTabAt_insertAtTop = pinnedTest(
+  ['END', 'END', 'TOP'],
+  { order: 'newestParentFirst', group: false }, 'tabs should be placed in reversed order'
+);
+
+export const testInsertNewTabFromPinnedTabAt_insertAtEnd = pinnedTest(
+  ['TOP', 'END', 'END'],
+  { order: 'opened', group: false, outerFirst: true }, 'tabs should be placed in opened order'
+);
+
+export const testInsertNewTabFromPinnedTabAt_nextToLastRelatedTab = pinnedTest(
+  ['TOP', 'END', NEXT],
+  { order: 'likeFirefox', group: false }, 'tabs should be palced like Firefox does'
+);
+
+export const testInsertNewTabFromPinnedTabAt_insertAtTop_autoGroup_insertAtTopInTree = pinnedTest(
+  ['TOP', 'TOP', 'TOP'],
+  { order: 'reversed', group: true }, 'group should be placed at the top'
+);
+
+export const testInsertNewTabFromPinnedTabAt_insertAtTop_autoGroup_insertAtEndInTree = pinnedTest(
+  ['END', 'END', 'TOP'],
+  { order: 'opened', group: true }, 'group should be placed at the top'
+);
+
+export const testInsertNewTabFromPinnedTabAt_insertAtTop_autoGroup_insertNextToLastRelatedInTree = pinnedTest(
+  [NEXT, NEXT, 'TOP'],
+  { order: 'likeFirefox', group: true }, 'group should be placed at the top'
+);
+
+export const testInsertNewTabFromPinnedTabAt_insertAtEnd_autoGroup_insertAtTopInTree = pinnedTest(
+  ['TOP', 'TOP', 'END'],
+  { order: 'reversed', group: true, outerFirst: true }, 'group should be placed at the end'
+);
+
+export const testInsertNewTabFromPinnedTabAt_insertAtEnd_autoGroup_insertAtEndInTree = pinnedTest(
+  ['END', 'END', 'END'],
+  { order: 'opened', group: true, outerFirst: true }, 'group should be placed at the end'
+);
+
+export const testInsertNewTabFromPinnedTabAt_insertAtEnd_autoGroup_insertNextToLastRelatednTree = pinnedTest(
+  [NEXT, NEXT, 'END'],
+  { order: 'likeFirefox', group: true, outerFirst: true }, 'group should be placed at the end'
+);
+
+export const testInsertNewTabFromPinnedTabAt_nextToLastRelatedTab_autoGroup_insertAtTopInTree = pinnedTest(
+  ['TOP', 'TOP', NEXT],
+  { order: 'reversed', group: true }, 'group should be placed at the top'
+);
+
+export const testInsertNewTabFromPinnedTabAt_nextToLastRelatedTab_autoGroup_insertAtEndInTree = pinnedTest(
+  ['END', 'END', NEXT],
+  { order: 'opened', group: true }, 'group should be placed at the top'
+);
+
+export const testInsertNewTabFromPinnedTabAt_nextToLastRelatedTab_autoGroup_insertNextToLastRelatedInTree = pinnedTest(
+  [NEXT, NEXT, NEXT],
+  { order: 'likeFirefox', group: true }, 'group should be placed at the top'
+);

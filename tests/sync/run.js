@@ -1,12 +1,10 @@
 // Tests of features to send tabs to other devices.
 // Two instances of Firefox work as two devices, and Firefox Sync is emulated by
 // copying items of storage.sync between them. Run with "make test".
-'use strict';
-
-const assert = require('assert');
-const path = require('path');
-const { platform, wait, createWorkDirectory, removeWorkDirectory, launchFirefox } = require('../lib/firefox');
-const { prepareAddon, inject } = require('../lib/addon');
+import assert from 'assert';
+import path from 'path';
+import { platform, wait, createWorkDirectory, removeWorkDirectory, launchFirefox } from '../lib/firefox.js';
+import { prepareAddon, inject } from '../lib/addon.js';
 
 function prepareSyncTestAddon(destination) {
   prepareAddon(destination);
@@ -81,7 +79,7 @@ async function check(label, task) {
 
     const deliver = async (items) => { await B.set(items); await wait(5000); };
     const syncRemoval = async sent => A.remove(Object.keys(sent));
-    const received = async () => B.command('tabs');
+    const received = async () => B.command('httpTabs');
     const reset = async () => {
       for (const d of [A, B]) { const keys = Object.keys(await d.messages()); if (keys.length) await d.remove(keys); }
       await B.command('closeTabs'); await wait(1000);
@@ -272,10 +270,10 @@ async function check(label, task) {
       await A.command('send', { urls: [url('later')], to });
       const sent = await A.messages();
       await deliver(sent);
-      assert.deepStrictEqual(await B.command('tabs'), []);
+      assert.deepStrictEqual(await B.command('httpTabs'), []);
       await B.command('setConfig', { key: 'syncEnabled', value: true });
       await wait(4000);
-      assert.deepStrictEqual((await B.command('tabs')).map(t => t.url), [url('later')]);
+      assert.deepStrictEqual((await B.command('httpTabs')).map(t => t.url), [url('later')]);
       await syncRemoval(sent);
     });
 
