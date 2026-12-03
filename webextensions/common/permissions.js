@@ -21,7 +21,6 @@ export const ALL_URLS = { origins: ['<all_urls>'] };
 export const BOOKMARKS = { permissions: ['bookmarks'] };
 export const CLIPBOARD_READ = { permissions: ['clipboardRead'] };
 export const BROWSER_SETTINGS = { permissions: ['browserSettings'] };
-export const TAB_HIDE = { permissions: ['tabHide'] };
 
 const checkboxesForPermission = new Map();
 
@@ -49,7 +48,7 @@ export function isGrantedSync(permissions) {
 }
 
 // cache last state
-for (const permissions of [ALL_URLS, BOOKMARKS, CLIPBOARD_READ, BROWSER_SETTINGS, TAB_HIDE]) {
+for (const permissions of [ALL_URLS, BOOKMARKS, CLIPBOARD_READ, BROWSER_SETTINGS]) {
   isGranted(permissions);
 }
 

@@ -751,23 +751,6 @@ function initLinks() {
   document.getElementById('link-groupPage').setAttribute('href', Constants.kSHORTHAND_URIS.group);
   document.getElementById('link-tabbarPage').setAttribute('href', Constants.kSHORTHAND_URIS.tabbar);
   document.getElementById('link-manageContainersPage').setAttribute('href', Constants.kSHORTHAND_URIS.manageContainers);
-  const runTestLink = document.getElementById('link-runTests');
-  const runTestParameters = document.getElementById('runTestsParameters');
-  runTestLink.setAttribute('href', '#');
-  runTestLink.addEventListener('mousedown', _event => {
-    runTestLink.href = `${Constants.kSHORTHAND_URIS.testRunner}?${runTestParameters.value || ''}`;
-  }, true);
-  runTestLink.addEventListener('keydown', _event => {
-    runTestLink.href = `${Constants.kSHORTHAND_URIS.testRunner}?${runTestParameters.value || ''}`;
-  }, true);
-  runTestParameters.addEventListener('keydown', event => {
-    if (event.key != 'Enter')
-      return;
-    browser.tabs.create({
-      url: `${Constants.kSHORTHAND_URIS.testRunner}?${runTestParameters.value || ''}`,
-    });
-  });
-  document.getElementById('link-runBenchmark').setAttribute('href', `${Constants.kSHORTHAND_URIS.testRunner}?benchmark=true`);
 }
 
 function initTheme() {
@@ -879,43 +862,6 @@ function initPermissionOptions() {
   Permissions.bindToCheckbox(
     Permissions.BROWSER_SETTINGS,
     document.querySelector('#browserSettingsPermissionGranted_toolbarIconColor')
-  );
-
-  Permissions.bindToCheckbox(
-    Permissions.TAB_HIDE,
-    document.querySelector('#tabHidePermissionGranted'),
-    { onChanged: async (granted) => {
-      if (granted) {
-        // try to hide/show the tab to ensure the permission is really granted
-        let activeTabs = await browser.tabs.query({ active: true, currentWindow: true });
-        if (activeTabs.length == 0)
-          activeTabs = await browser.tabs.query({ currentWindow: true });
-        const tab = await browser.tabs.create({ active: false, windowId: activeTabs[0].windowId });
-        await wait(200);
-        let aborted = false;
-        const onRemoved = tabId => {
-          if (tabId != tab.id)
-            return;
-          aborted = true;
-          browser.tabs.onRemoved.removeListener(onRemoved);
-          // eslint-disable-next-line no-use-before-define
-          browser.tabs.onUpdated.removeListener(onUpdated);
-        };
-        const onUpdated = async (tabId, changeInfo, tab) => {
-          if (tabId != tab.id ||
-              !('hidden' in changeInfo))
-            return;
-          await wait(60 * 1000);
-          if (aborted)
-            return;
-          await browser.tabs.show([tab.id]);
-          await browser.tabs.remove(tab.id);
-        };
-        browser.tabs.onRemoved.addListener(onRemoved);
-        browser.tabs.onUpdated.addListener(onUpdated);
-        await browser.tabs.hide([tab.id]);
-      }
-    }}
   );
 
   for (const checkbox of document.querySelectorAll('input[type="checkbox"].require-bookmarks-permission')) {

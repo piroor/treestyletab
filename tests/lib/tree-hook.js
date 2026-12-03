@@ -79,10 +79,10 @@ export const commands = {
       constants: Object.fromEntries(Object.entries({ ...Constants, ...TSTAPI })
         .filter(([key, value]) => (/^k[A-Z]/.test(key) && /^(number|string)$/.test(typeof value)) || key == 'kSHORTHAND_URIS')),
       timings: {
-        tabBunchesDetectionTimeout:        configs.$default.tabBunchesDetectionTimeout,
+        tabBunchesDetectionTimeout:          configs.$default.tabBunchesDetectionTimeout,
         tabBunchesDetectionDelayOnNewWindow: configs.$default.tabBunchesDetectionDelayOnNewWindow,
       },
-      origin: location.origin,
+      origin: window.location.origin,
     };
   },
   // Applies values, and default values to others if "reset" is true.
@@ -92,21 +92,18 @@ export const commands = {
         .filter(([key]) => !NO_RESET_CONFIG_KEYS.has(key))) :
       values;
     const differs = key => JSON.stringify(configs[key]) != JSON.stringify(expected[key]);
-    // A change notified late can revert a newer value, so we need to confirm
-    // that values are kept after all changes are notified.
-    for (let retry = 0; retry < 10; retry++) {
-      const keys = Object.keys(expected).filter(differs);
-      if (retry > 0 && keys.length == 0)
-        return;
-      for (const key of keys) {
-        configs[key] = JSON.parse(JSON.stringify(expected[key]));
-      }
-      lastConfigChangeAt = Date.now();
-      while (Date.now() - lastConfigChangeAt < 50) {
-        await wait(10);
-      }
+    for (const key of Object.keys(expected).filter(differs)) {
+      configs[key] = JSON.parse(JSON.stringify(expected[key]));
     }
-    throw new Error(`cannot apply configs: ${Object.keys(expected).filter(differs)}`);
+    // wait until changes are notified and observers react to them
+    lastConfigChangeAt = Date.now();
+    while (Date.now() - lastConfigChangeAt < 50) {
+      await wait(10);
+    }
+    // Only specified values are checked, because TST itself updates some others.
+    const reverted = Object.keys(values).filter(differs);
+    if (reverted.length > 0)
+      throw new Error(`configs are reverted: ${reverted}`);
   },
   async getConfig({ key }) {
     return configs[key];

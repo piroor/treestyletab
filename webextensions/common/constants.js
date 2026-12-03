@@ -18,7 +18,6 @@ export const kCOMMAND_SET_CONFIG_VALUE               = 'treestyletab:set-config-
 export const kCOMMAND_SHOULD_APPLY_ANIMATION         = 'treestyletab:should-apply-animation';
 export const kCOMMAND_GET_USER_STYLE_RULES           = 'treestyletab:get-user-style-rules';
 export const kCOMMAND_GET_DEVICE_PIXEL_RATIO         = 'treestyletab:get-device-pixel-ratio';
-export const kCOMMAND_PULL_TABS                      = 'treestyletab:pull-tabs';
 export const kCOMMAND_SYNC_TABS_ORDER                = 'treestyletab:sync-tabs-order';
 export const kCOMMAND_PULL_TABS_ORDER                = 'treestyletab:pull-tabs-order';
 export const kCOMMAND_PULL_TREE_STRUCTURE            = 'treestyletab:pull-tree-structure';
@@ -89,7 +88,6 @@ export const kCOMMAND_REQUEST_QUERY_LOGS             = 'treestyletab:request-que
 export const kCOMMAND_RESPONSE_QUERY_LOGS            = 'treestyletab:response-query-logs';
 export const kCOMMAND_REQUEST_CONNECTION_MESSAGE_LOGS  = 'treestyletab:request-connection-message-logs';
 export const kCOMMAND_RESPONSE_CONNECTION_MESSAGE_LOGS = 'treestyletab:response-connection-message-logs';
-export const kCOMMAND_NOTIFY_TEST_KEY_CHANGED        = 'treestyletab:notify-test-key-changed';
 export const kCOMMAND_SIMULATE_SIDEBAR_MESSAGE       = 'treestyletab:simulate-sidebar-message';
 export const kCOMMAND_GET_CONTEXT_MENU_ITEMS         = 'treestyletab:contextMenu-get-items';
 export const kCOMMAND_NOTIFY_CONTEXT_MENU_UPDATED    = 'treestyletab:contextMenu-updated';
@@ -445,8 +443,6 @@ export const kSHORTHAND_URIS = {
   options:          browser.runtime.getURL('options/options.html?independent=true'),
   startup:          browser.runtime.getURL('resources/startup.html'),
   manageContainers: browser.runtime.getURL('resources/manage-containers.html'),
-  testRunner:       browser.runtime.getURL('tests/runner.html'),
-  'test-runner':    browser.runtime.getURL('tests/runner.html')
 };
 
 export const kINSERTION_CONTEXT_MOVED = 1;

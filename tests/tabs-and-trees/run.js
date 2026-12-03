@@ -3,7 +3,7 @@
 // Tests in suites/ are distributed to multiple headless Firefox instances with
 // temporary profiles. Specific tests can be chosen with the environment variable
 // "TESTS", with comma separated names or regular expressions like:
-//   make test-webextension TESTS='/^testMove.+/,testInheritMutedState'
+//   make test-tabs-and-trees TESTS='/^testMove.+/,testInheritMutedState'
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';

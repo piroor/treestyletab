@@ -48,10 +48,10 @@ async function openRelatedTabs(t, { pinned }) {
 
 // descendants of the common parent, in expected orders
 const ORDERS = {
-  reversed:    ['E', 'D', 'C', 'C => C2', 'C => C1', 'B', 'B => B2', 'B => B1'],
-  opened:      ['B', 'B => B1', 'B => B2', 'C', 'C => C1', 'C => C2', 'D', 'E'],
+  reversed:          ['E', 'D', 'C', 'C => C2', 'C => C1', 'B', 'B => B2', 'B => B1'],
+  opened:            ['B', 'B => B1', 'B => B2', 'C', 'C => C1', 'C => C2', 'D', 'E'],
   newestParentFirst: ['E', 'D', 'C', 'C => C1', 'C => C2', 'B', 'B => B1', 'B => B2'],
-  likeFirefox: ['D', 'E', 'B', 'B => B1', 'B => B2', 'C', 'C => C1', 'C => C2'],
+  likeFirefox:       ['D', 'E', 'B', 'B => B1', 'B => B2', 'C', 'C => C1', 'C => C2'],
 };
 // The parent is "A", or "?" for a group tab.
 const under = (parent, order) => ORDERS[order].map(item => `${parent} => ${item}`);

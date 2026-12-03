@@ -871,9 +871,6 @@
   "config_link_groupPage_label":   { "message": "Seite für Gruppen-Tab" },
   "config_link_tabbarPage_label":   { "message": "Seite für Tab-Leiste" },
 
-  "config_runTests_label": { "message": "Automatischen Test starten" },
-  "config_runTestsParameters_label": { "message": " / Tests zum ausführen (Liste der Namen oder reguläre Ausdrücke, wie \"testInheritMutedState,/^testHidden/,...\"):" },
-  "config_runBenchmark_label": { "message": "Benchmark starten" },
   "config_enableLinuxBehaviors_label": { "message": "Linux-spezifisches Verhalten aktivieren" },
   "config_enableMacOSBehaviors_label": { "message": "macOS-spezifisches Verhalten aktivieren" },
   "config_enableWindowsBehaviors_label": { "message": "Windows-spezifisches Verhalten aktivieren" },
@@ -910,7 +907,6 @@
 
   "config_requestPermissions_bookmarks": { "message": "Lesen und Erstellen von Lesezeichen zulassen" },
   "config_requestPermissions_bookmarks_context": { "message": "Öffnen des Kontextmenüs für Lesezeichen zulassen" },
-  "config_requestPermissions_tabHide":   { "message": "Erlaube, einzelne Tabs anzuzeigen/auszublenden (*Aus- und wieder einschalten, bevor Tests ausgeführt werden, um sicherzustellen, dass die Berechtigung gewährt wurde.)" },
 
   "config_requestPermissions_fallbackToToolbarButton_title": { "message": "Klicke auf das \"Tree Style Tab\" Symbol in der Symbolleiste" },
   "config_requestPermissions_fallbackToToolbarButton_message": { "message": "Wegen eines Bugs in Firefox, kannst du Berechtigungen nicht in diesem Menü erteilen. Bitte klicke auf das \"Tree Style Tab\" Symbol in der Symbolleiste um Berechtigungen zu erteilen." },

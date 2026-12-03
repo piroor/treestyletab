@@ -154,7 +154,10 @@ function createClient(connection) {
       const [, id, error, result] = message;
       const { resolve, reject } = pending.get(id);
       pending.delete(id);
-      error ? reject(new Error(error.message)) : resolve(result);
+      if (error)
+        reject(new Error(error.message));
+      else
+        resolve(result);
     }
   });
   return (command, params = {}) => new Promise((resolve, reject) => {
@@ -181,18 +184,18 @@ async function launchFirefox({ name, workDirectory }) {
   if (platform != 'linux')
     args.push('-wait-for-browser');
   const [command, commandArgs] = isWSL ? windowsCommand(executable, args) : [executable, args];
-  const process_ = spawn(command, commandArgs, {
-    env:   {
+  const child = spawn(command, commandArgs, {
+    env: {
       ...process.env,
       MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1',
       // pass the environment variable to the Windows process
-      WSLENV: [process.env.WSLENV, 'MOZ_REMOTE_ALLOW_SYSTEM_ACCESS'].filter(value => !!value).join(':'),
+      WSLENV:                         [process.env.WSLENV, 'MOZ_REMOTE_ALLOW_SYSTEM_ACCESS'].filter(value => !!value).join(':'),
     },
     stdio: 'ignore',
     cwd:   isWSL ? '/mnt/c' : undefined,
   });
   let launchError = null;
-  process_.on('error', error => launchError = error);
+  child.on('error', error => launchError = error);
 
   const portFile = path.join(profile, 'MarionetteActivePort');
   let connection = null;
@@ -230,13 +233,13 @@ async function launchFirefox({ name, workDirectory }) {
   let lastCommandId = 0;
   return {
     call,
-    get:    () => accessStorage('get', null),
-    set:    items => accessStorage('set', items),
-    remove: keys => accessStorage('remove', keys),
+    get:      () => accessStorage('get', null),
+    set:      items => accessStorage('set', items),
+    remove:   keys => accessStorage('remove', keys),
     messages: async () => Object.fromEntries(
       Object.entries(await accessStorage('get', null)).filter(([key]) => key.startsWith('message:'))
     ),
-    installAddon: directory => call('Addon:Install', { path: toFirefoxPath(directory), temporary: true }),
+    installAddon:     directory => call('Addon:Install', { path: toFirefoxPath(directory), temporary: true }),
     // Grants optional permissions, which are granted by users in actual cases.
     grantPermissions: permissions => call('WebDriver:ExecuteAsyncScript', {
       script: `const [permissions, id, done] = arguments;
@@ -271,7 +274,7 @@ async function launchFirefox({ name, workDirectory }) {
       await Promise.race([call('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), wait(5000)]);
       await wait(500);
       connection.close();
-      process_.kill();
+      child.kill();
     },
   };
 }

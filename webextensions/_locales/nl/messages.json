@@ -2625,18 +2625,6 @@
     "message": "Pagina van tabbladbalk",
     "hash": "27e7fc8fe6b77131712cdd9318a0fc25"
   },
-  "config_runTests_label": {
-    "message": "Automatische tests uitvoeren",
-    "hash": "457bf15be9c7a590c6678ccc7a0a0764"
-  },
-  "config_runTestsParameters_label": {
-    "message": " / Uit te voeren tests (reeks met namen of reguliere uitdrukkingen, bijvoorbeeld \"testInheritMutedState,/^testHidden/,…\")",
-    "hash": "6f2ab6b88c1cbbce33e7fcf65a8d603f"
-  },
-  "config_runBenchmark_label": {
-    "message": "Benchmark uitvoeren",
-    "hash": "ec1aaa25022b0b824f1d1d61a21f5ecd"
-  },
   "config_enableLinuxBehaviors_label": {
     "message": "Linux-gedrag inschakelen",
     "hash": "814c25d21a920e05ee57c488b65d3ca2"
@@ -2767,10 +2755,6 @@
   "config_requestPermissions_bookmarks_context": {
     "message": "Toestaan om rechtermuisknopmenu te openen op bladwijzers",
     "hash": "d4a816c21da05576f381fe5709fe4b70"
-  },
-  "config_requestPermissions_tabHide": {
-    "message": "Losse tabbladen tonen/verbergen (*Kruis dit af en weer aan alvorens het uitvoeren van tests om er zeker van te zijn dat de bevoegdheid wordt toegekend.)",
-    "hash": "f858aeed5852f32d912562432f5b4369"
   },
   "config_requestPermissions_fallbackToToolbarButton_title": {
     "message": "Klik op de TST-werkbalkknop",

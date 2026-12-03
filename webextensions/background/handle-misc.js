@@ -617,16 +617,6 @@ function onMessage(message, sender) {
       TabsUpdate.completeLoadingTabs(message.windowId); // don't wait here for better performance
       return Promise.resolve(TabsStore.windows.get(message.windowId).export(true));
 
-    case Constants.kCOMMAND_PULL_TABS:
-      if (message.windowId) {
-        TabsUpdate.completeLoadingTabs(message.windowId); // don't wait here for better perfomance
-        return Promise.resolve(TabsStore.windows.get(message.windowId).export(true).tabs);
-      }
-      return Promise.resolve(message.tabIds.map(id => {
-        const tab = Tab.get(id);
-        return tab?.$TST.export(true);
-      }));
-
     case Constants.kCOMMAND_PULL_TABS_ORDER:
       return Promise.resolve(TabsStore.windows.get(message.windowId).order);
 

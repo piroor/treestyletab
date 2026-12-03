@@ -938,13 +938,6 @@ configs.$addObserver(key => {
       EventListenerManager.debug = configs.debug;
       break;
 
-    case 'testKey': // for tests/utils.js
-      browser.runtime.sendMessage({
-        type:  Constants.kCOMMAND_NOTIFY_TEST_KEY_CHANGED,
-        value: configs.testKey
-      });
-      break;
-
     case 'inheritContextualIdentityToNewTabMode':
       if (configs[key] != Constants.kCONTEXTUAL_IDENTITY_SELECT_FOR_EACH)
         configs.inheritContextualIdentityToNewTabModeLastNonSelectForEach = configs[key];

@@ -111,10 +111,9 @@ const commands = {
     await browser.storage.local.set({ testDelay: delay });
     setTimeout(() => browser.runtime.reload(), 1500);
   },
-  async runTests({ parameters }) {
-    // follow-link.js in the options page opens the test runner
-    await browser.storage.local.set({ testRunnerParameters: parameters });
-    await browser.runtime.openOptionsPage();
+  // calls a function of a test only module
+  async callModule({ module, name, args }) {
+    return (await import(module))[name](...args);
   },
   async migrateLocal() {
     const keys = ['syncDevicesLocalCache', 'syncLastMessageTimestamp', 'chunkedSyncData0', 'chunkedSyncDataLocal7'];

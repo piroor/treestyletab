@@ -4,10 +4,15 @@ Run `make test` at the root of the project.
 
 | Command | Tests |
 |---|---|
-| `make test` | `make test-webextension` and `make test-sync` |
-| `make test-webextension` | behaviors of tabs and trees (`tests/webextension/suites/`) |
-| `make test-webextension-legacy` | the original tests in `webextensions/tests/` (slow, not included in `make test`) |
+| `make test` | `make test-tabs-and-trees` and `make test-sync` |
+| `make test-tabs-and-trees` | behaviors of tabs and trees (`tests/tabs-and-trees/suites/`) |
 | `make test-sync` | features to send tabs to other devices (`tests/sync/`) |
+| `make test-dom-updater` | benchmark of DOMUpdater and morphdom (`tests/dom-updater/`, not included in `make test`) |
+
+Scenarios for manual tests are in `scenario.md`.
+
+`make lint` at the root of the project also checks files in this directory
+(`eslint.config.mjs`).
 
 ## Requirements
 
@@ -29,21 +34,27 @@ Run `make test` at the root of the project.
 * `sync/run.js` uses two Firefox instances as two devices. Firefox Sync is
   emulated by copying items of `storage.sync` between them, so the actual
   synchronization is not tested and no account is required.
-* `webextension/run-legacy.js` opens the options page, follows the link to run
-  tests (`webextensions/tests/runner.html`) like users do.
+* `dom-updater/run.js` runs the benchmark in the background page. The number of
+  tries can be changed with the environment variable `TRIES`.
+
+## Benchmark
+
+`make test-dom-updater` measures performance, so it does not need to be run
+every time. Run it when the implementation (`dom-updater.js`, `diff.js` or
+morphdom), the benchmark itself, or the code to run it is changed.
 
 ## Tests of tabs and trees
 
 Specific tests can be chosen with names or regular expressions:
 
-    make test-webextension TESTS='testInheritMutedState,/^testCustomMode_/'
+    make test-tabs-and-trees TESTS='testInheritMutedState,/^testCustomMode_/'
 
 Tests are distributed to 4 Firefox instances running in parallel. The number can
 be changed with the environment variable `JOBS`, and `TIMING=1` prints the
 duration of each test.
 
 Functions with names starting with `test`, exported by files in
-`webextension/suites/`, are tests. Each test starts with default configs and a new
+`tabs-and-trees/suites/`, are tests. Each test starts with default configs and a new
 window:
 
 ```js
@@ -80,6 +91,4 @@ Optionally:
 * `setup(t)` exported by the file: called before each test.
 * `windowParams` exported by the file: parameters of the window of each test.
 
-See `webextension/context.js` for available operations and assertions.
-
-While the original tests exist, changes of tests must be applied to both of them.
+See `tabs-and-trees/context.js` for available operations and assertions.

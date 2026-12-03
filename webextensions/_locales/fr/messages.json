@@ -1379,10 +1379,6 @@
     "message": "Page pour un groupe d'onglets",
     "hash": "df27cd54d03effefb5f8a435e1c1a3bc"
   },
-  "config_runTests_label": {
-    "message": "Exécuter les tests automatiques",
-    "hash": "457bf15be9c7a590c6678ccc7a0a0764"
-  },
   "config_debug_label": {
     "message": "Mode débogage",
     "hash": "09b9b4dc690b71222315f1191f9a1d1b"
@@ -1462,10 +1458,6 @@
   "config_requestPermissions_bookmarks_context": {
     "message": "Permettre l'ouverture du menu contextuel sur les marques-pages",
     "hash": "d4a816c21da05576f381fe5709fe4b70"
-  },
-  "config_requestPermissions_tabHide": {
-    "message": "Autoriser à montrer/masquer des onglets individuels (*Vous devez décocher et recocher ceci avant de lancer des tests, pour s'assurer que la permission a vraiment été accordée.)",
-    "hash": "f858aeed5852f32d912562432f5b4369"
   },
   "config_requestPermissions_fallbackToToolbarButton_title": {
     "message": "Cliquez sur le bouton « Tree Style Tab » dans la barre d'outils",

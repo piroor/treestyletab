@@ -2075,15 +2075,6 @@
   "config_link_tabbarPage_label": {
     "message": "标签栏页面"
   },
-  "config_runTests_label": {
-    "message": "运行自动化测试"
-  },
-  "config_runTestsParameters_label": {
-    "message": " / 将要运行的测试（由测试名称或正则表达式构成的数组，比如 \"testInheritMutedState,/^testHidden/,...\"）: "
-  },
-  "config_runBenchmark_label": {
-    "message": "运行Benchmark基准测试"
-  },
   "config_enableLinuxBehaviors_label": {
     "message": "开启 Linux 专属行为"
   },
@@ -2185,9 +2176,6 @@
   },
   "config_requestPermissions_bookmarks_context": {
     "message": "允许在书签项上打开上下文菜单"
-  },
-  "config_requestPermissions_tabHide": {
-    "message": "允许 显示/隐藏 单个标签页（ * 您必须在运行测试前取消勾选此项然后再重新勾选，以确保权限被正确授予。）"
   },
   "config_requestPermissions_fallbackToToolbarButton_title": {
     "message": "点击 \"Tree Style Tab\" 的工具栏按钮"

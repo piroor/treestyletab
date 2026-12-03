@@ -6,7 +6,7 @@ import globals from 'globals';
 import indentInParens from 'eslint-plugin-indent-in-parens';
 import noDeadEventListener from 'webextensions-lib-event-listener-manager';
 
-const languageOptions = {
+export const languageOptions = {
   globals: {
     ...globals.browser,
     ...globals.webextensions,
@@ -23,7 +23,7 @@ const languageOptions = {
   sourceType:  'module',
 };
 
-const rules = {
+export const rules = {
   'no-restricted-globals': ['error', ...confusingBrowserGlobals],
 
   'no-const-assign': 'error',
@@ -103,6 +103,14 @@ const rules = {
   'no-dead-event-listener/no-dead-event-listener': 'warn',
 };
 
+export const plugins = {
+  'indent-in-parens':       indentInParens,
+  'no-dead-event-listener': noDeadEventListener,
+};
+
+// for configs of files outside of this directory
+export { globals };
+
 const ESModuleFiles = [
   'background/*.js',
   'common/*.js',
@@ -110,7 +118,6 @@ const ESModuleFiles = [
   'resources/module/*.js',
   'sidebar/*.js',
   'sidebar/components/*.js',
-  'tests/*.js',
 ];
 
 export default [{ // global

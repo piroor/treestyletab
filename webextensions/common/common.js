@@ -68,10 +68,8 @@ const localKeys = DEVICE_SPECIFIC_CONFIG_KEYS.concat(mapAndFilter(`
   style
   subMenuCloseDelay
   subMenuOpenDelay
-  testKey
   userStyleRulesFieldHeight
   userStyleRulesFieldTheme
-  runTestsParameters
 `.trim().split('\n'), key => {
   key = key.trim();
   return key && !key.startsWith('//') && key;
@@ -573,7 +571,6 @@ export const configs = new Configs({
 
   debug:                  false,
   blockStartupOperations: false, // to collect performance profile around the initialization process
-  runTestsParameters:     '',
   syncEnabled:            true,
   tabGroupsEnabled:       true, // corresponding to browser.tabs.groups.enabled
   APIEnabled:             true,
@@ -657,8 +654,6 @@ export const configs = new Configs({
   // Tree relations saved to the session by 4.2.12-4.4.9 can be outdated,
   // so they are resynced once. See background/background.js.
   persistentTreeRelationsResyncedFor4_2_12To4_4_9: false,
-
-  testKey: 0 // for tests/utils.js
 }, {
   localKeys,
   logger:  (...args) => configsInitialized && log('common/common', ...args),

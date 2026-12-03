@@ -15,7 +15,7 @@ function inject(file, target, replacement) {
 function prepareAddon(destination) {
   fs.cpSync(SOURCE, destination, {
     recursive: true,
-    filter: source => !/(^|[\\/])node_modules$|\.xpi$/.test(source),
+    filter:    source => !/(^|[\\/])node_modules$|\.xpi$/.test(source),
   });
   fs.copyFileSync(path.join(import.meta.dirname, 'test-hook.js'), path.join(destination, 'background/test-hook.js'));
   for (const [from, to] of [
@@ -25,6 +25,8 @@ function prepareAddon(destination) {
   ]) {
     fs.copyFileSync(path.join(import.meta.dirname, from), path.join(destination, 'background', to));
   }
+  // tests of hidden tabs require the permission to hide tabs
+  inject(path.join(destination, 'manifest.json'), '"optional_permissions": [', '$&\n    "tabHide",');
   inject(path.join(destination, 'background/index.js'), "import './sync-background.js';", "$&\nimport './test-hook.js';");
 }
 

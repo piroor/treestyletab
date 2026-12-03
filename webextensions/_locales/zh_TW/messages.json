@@ -766,8 +766,6 @@
     "config_link_groupPage_label":   { "message": "群組分頁頁面" },
     "config_link_tabbarPage_label":   { "message": "Page for Tab Bar" },
   
-    "config_runTests_label": { "message": "執行自動測試" },
-    "config_runBenchmark_label": { "message": "Run Benchmark" },
     "config_enableLinuxBehaviors_label": { "message": "Activate Linux specific behaviors" },
     "config_enableMacOSBehaviors_label": { "message": "Activate macOS specific behaviors" },
     "config_enableWindowsBehaviors_label": { "message": "Activate Windows specific behaviors" },
@@ -802,7 +800,6 @@
 
     "config_requestPermissions_bookmarks": { "message": "允許讀取和創建書籤" },
     "config_requestPermissions_bookmarks_context": { "message": "Allow to open the context menu on bookmarks" },
-    "config_requestPermissions_tabHide":   { "message": "允許隱藏 / 顯示個別分頁(※為了確保真的獲得操作權限，在測試前務必取消後重新勾選此項)" },
   
     "config_requestPermissions_fallbackToToolbarButton_title": { "message": "點擊「Tree Style Tab」的工具列按鈕" },
     "config_requestPermissions_fallbackToToolbarButton_message": { "message": "由於 Firefox 的問題，不能由此頁頁要求權限，點擊工具列上的「Tree Style Tab」按鈕以給予權限。" },

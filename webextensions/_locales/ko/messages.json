@@ -2185,14 +2185,6 @@
         "message": "탭 바 페이지",
         "hash": "27e7fc8fe6b77131712cdd9318a0fc25"
     },
-    "config_runTests_label": {
-        "message": "자동 테스트 실행",
-        "hash": "457bf15be9c7a590c6678ccc7a0a0764"
-    },
-    "config_runBenchmark_label": {
-        "message": "성능 검사 실행",
-        "hash": "ec1aaa25022b0b824f1d1d61a21f5ecd"
-    },
     "config_enableLinuxBehaviors_label": {
         "message": "Linux 전용 동작 활성",
         "hash": "814c25d21a920e05ee57c488b65d3ca2"
@@ -2307,10 +2299,6 @@
     "config_requestPermissions_bookmarks_context": {
         "message": "북마크용 콘텍스트 메뉴 열기 허가",
         "hash": "d4a816c21da05576f381fe5709fe4b70"
-    },
-    "config_requestPermissions_tabHide": {
-        "message": "각 탭의 표시/비표시 제어를 허가 (※이 조작이 허가를 확인하기 위해 테스트 실행 전 반드시 체크박스를 OFF로 한 후 다시 ON으로 해주십시오.)",
-        "hash": "f858aeed5852f32d912562432f5b4369"
     },
     "config_requestPermissions_fallbackToToolbarButton_title": {
         "message": "툴바의 \"트리 스타일 탭\" 버튼을 클릭해주세요.",

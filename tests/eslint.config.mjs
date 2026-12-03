@@ -1,0 +1,26 @@
+// Applies the same rules as the addon itself. Used by "make lint".
+import { globals, languageOptions, plugins, rules } from '../webextensions/eslint.config.mjs';
+
+// modules injected into a copy of the addon
+const ADDON_MODULES = [
+  'dom-updater/benchmark.js',
+  'lib/relay.js',
+  'lib/test-hook.js',
+  'lib/tree-hook.js',
+];
+
+export default [{
+  files:           ['**/*.js', '**/*.mjs'],
+  ignores:         ADDON_MODULES,
+  languageOptions: {
+    ...languageOptions,
+    globals: globals.node,
+  },
+  plugins,
+  rules,
+}, {
+  files: ADDON_MODULES,
+  languageOptions,
+  plugins,
+  rules,
+}];

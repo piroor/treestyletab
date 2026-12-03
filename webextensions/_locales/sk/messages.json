@@ -930,9 +930,6 @@
   "config_link_groupPage_label":   { "message": "Stránka pre skupinovú kartu" },
   "config_link_tabbarPage_label":   { "message": "Stránka pre panel kariet" },
 
-  "config_runTests_label": { "message": "Spustiť automatizované testy" },
-  "config_runTestsParameters_label": { "message": " / Testy na spustenie (pole názvov testov alebo regulárnych výrazov, napr. \"testInheritMutedState,/^testHidden/,...\"):" },
-  "config_runBenchmark_label": { "message": "Spustiť benchmark" },
   "config_enableLinuxBehaviors_label": { "message": "Aktivovať správanie špecifické pre Linux" },
   "config_enableMacOSBehaviors_label": { "message": "Aktivovať správanie špecifické pre macOS" },
   "config_enableWindowsBehaviors_label": { "message": "Aktivovať správanie špecifické pre Windows" },
@@ -969,7 +966,6 @@
 
   "config_requestPermissions_bookmarks": { "message": "Umožniť čítanie a vytváranie záložiek" },
   "config_requestPermissions_bookmarks_context": { "message": "Umožniť otváranie kontextovej ponuky na záložkách" },
-  "config_requestPermissions_tabHide":   { "message": "Umožniť zobrazenie/skrytie jednotlivých kariet (*pred spustením testov musíte zrušiť a znova začiarknuť túto možnosť, aby ste zaistili, že oprávnenie bolo naozaj udelené.)" },
 
   "config_requestPermissions_fallbackToToolbarButton_title": { "message": "Kliknite na tlačidlo \"Tree Style Tab\" na paneli s nástrojmi" },
   "config_requestPermissions_fallbackToToolbarButton_message": { "message": "Kvôli chybe v prehliadači nie je možné požiadať o oprávnenie z tejto obrazovky. Kliknite na tlačidlo \"Tree Style Tab\" na paneli s nástrojmi na udelenie oprávnení." },

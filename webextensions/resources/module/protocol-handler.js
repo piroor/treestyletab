@@ -23,11 +23,6 @@ if (matched) {
       window.location.href = `${Constants.kSHORTHAND_URIS.startup}${hash}`;
       break;
 
-    case 'test-runner':
-    case 'testrunner':
-      window.location.href = `${Constants.kSHORTHAND_URIS.testRunner}${delimiter}${params.toString()}${hash}`;
-      break;
-
     case 'options':
       window.location.href = `${Constants.kSHORTHAND_URIS.options}${delimiter}${params.toString()}${hash}`;
       break;

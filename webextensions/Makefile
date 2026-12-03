@@ -24,7 +24,7 @@ knip: install_dependency
 
 xpi: init_extlib install_extlib lint
 	rm -f ./*.xpi
-	zip -r -9 treestyletab-we.xpi manifest.json _locales common options background sidebar resources extlib tests -x '*/.*' >/dev/null 2>/dev/null
+	zip -r -9 treestyletab-we.xpi manifest.json _locales common options background sidebar resources extlib -x '*/.*' >/dev/null 2>/dev/null
 
 init_extlib:
 	git submodule update --init

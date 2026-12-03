@@ -22,8 +22,7 @@
     "<all_urls>",
     "bookmarks",
     "browserSettings",
-    "clipboardRead",
-    "tabHide"
+    "clipboardRead"
   ],
   "icons": {
     "16": "/resources/16x16.svg#default-proton",

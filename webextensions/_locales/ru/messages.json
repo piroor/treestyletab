@@ -870,9 +870,6 @@
   "config_link_groupPage_label":   { "message": "Страница группы вкладок Tree Style Tab" },
   "config_link_tabbarPage_label":   { "message": "Панель Tree Style Tab во вкладке" },
 
-  "config_runTests_label": { "message": "Запустить автоматические тесты" },
-  "config_runTestsParameters_label": { "message": " / Какие тесты запускать (список наименований тестов или рег. выражений, как \"testInheritMutedState,/^testHidden/,...\")" },
-  "config_runBenchmark_label": { "message": "Запустить бенчмарк" },
   "config_enableLinuxBehaviors_label": { "message": "Активация специфического поведения Linux" },
   "config_enableMacOSBehaviors_label": { "message": "Активация специфического поведения macOS" },
   "config_enableWindowsBehaviors_label": { "message": "Активация специфического поведения Windows" },
@@ -909,7 +906,6 @@
 
   "config_requestPermissions_bookmarks": { "message": "Разрешить читать и создавать закладки" },
   "config_requestPermissions_bookmarks_context": { "message": "Разрешить открывать контекстное меню в закладках" },
-  "config_requestPermissions_tabHide":   { "message": "Разрешить показывать / скрывать отдельные вкладки (* Надо снять/поставить этот флажок перед запуском тестов, чтобы убедиться, что разрешение получено)" },
 
   "config_requestPermissions_fallbackToToolbarButton_title": { "message": "Нажмите \"Tree Style Tab\" кнопку панели инструментов" },
   "config_requestPermissions_fallbackToToolbarButton_message": { "message": "Из-за бага Firefox, вы не сможете запросить разрешение на этой странице. Нажмите \"Tree Style Tab\" кнопку на панели инструментов, чтобы получить разрешение." },

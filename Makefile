@@ -1,6 +1,6 @@
 PACKAGE_NAME = treestyletab
 
-.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors test prepare-test test-webextension test-webextension-legacy test-sync
+.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors test prepare-test test-tabs-and-trees test-sync test-dom-updater
 
 all: xpi
 
@@ -16,9 +16,12 @@ update_extlib:
 
 lint:
 	cd webextensions && $(MAKE) $@
+	cd tests && ../webextensions/node_modules/.bin/eslint . --report-unused-disable-directives
+	./webextensions/node_modules/.bin/jsonlint --quiet tests/package.json
 
 format:
 	cd webextensions && $(MAKE) $@
+	cd tests && ../webextensions/node_modules/.bin/eslint . --report-unused-disable-directives --fix
 
 knip:
 	cd webextensions && $(MAKE) $@
@@ -30,19 +33,19 @@ fix_locale_errors:
 # All tests are run even if some of them are failed.
 test: prepare-test
 	status=0; \
-	node tests/webextension/run.js || status=1; \
+	node tests/tabs-and-trees/run.js || status=1; \
 	node tests/sync/run.js || status=1; \
 	exit $$status
 
 prepare-test:
 	cd webextensions && $(MAKE) install_extlib
 
-test-webextension: prepare-test
-	node tests/webextension/run.js
-
-# The original tests in webextensions/tests/
-test-webextension-legacy: prepare-test
-	node tests/webextension/run-legacy.js
+test-tabs-and-trees: prepare-test
+	node tests/tabs-and-trees/run.js
 
 test-sync: prepare-test
 	node tests/sync/run.js
+
+# Benchmark, not included in "make test"
+test-dom-updater: prepare-test
+	node tests/dom-updater/run.js
