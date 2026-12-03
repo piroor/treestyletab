@@ -36,6 +36,11 @@ let mResults;
 let mLogs;
 let mStopped = false;
 
+// Notifies the progress, for automated tests. See also tests/ at the root.
+function report(detail) {
+  window.dispatchEvent(new CustomEvent('test-report', { detail }));
+}
+
 async function run() {
   await configs.$loaded;
   ApiTabsListener.init();
@@ -62,6 +67,7 @@ async function run() {
   await runAll();
   ApiTabsListener.destroy();
   await restoreConfigs(configValues);
+  report({ type: 'done' });
 }
 
 function backupConfigs() {
@@ -131,6 +137,7 @@ async function runAll() {
       let shouldTearDown = true;
       const result = mResults.appendChild(document.createElement('span'));
       console.log('running test: ', name);
+      report({ type: 'start', name });
       try {
         if (typeof setup == 'function')
           await setup();
@@ -142,6 +149,7 @@ async function runAll() {
         result.classList.add('success');
         result.setAttribute('title', `Success: ${name}`);
         result.textContent = '.';
+        report({ type: 'success', name });
       }
       catch(error) {
         try {
@@ -173,6 +181,7 @@ async function runAll() {
 }
 
 function logError(name, error) {
+  report({ type: 'error', name, message: String(error), stack: error?.stack });
   const item = mLogs.appendChild(document.createElement('li'));
   item.classList.add('error');
   const description = item.appendChild(document.createElement('div'));
@@ -189,6 +198,7 @@ function logError(name, error) {
 }
 
 function logFailure(name, error) {
+  report({ type: 'failure', name, message: error.message, expected: error.expected, actual: error.actual, stack: error.stack });
   const item = mLogs.appendChild(document.createElement('li'));
   item.classList.add('failure');
   const description = item.appendChild(document.createElement('div'));

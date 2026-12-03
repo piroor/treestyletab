@@ -1,6 +1,6 @@
 PACKAGE_NAME = treestyletab
 
-.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors
+.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors test prepare-test test-webextension test-sync
 
 all: xpi
 
@@ -25,3 +25,22 @@ knip:
 
 fix_locale_errors:
 	cd webextensions && $(MAKE) $@
+
+# Requires Firefox: the one on the host Windows is used on WSL.
+# All tests are run even if some of them are failed.
+test: prepare-test
+	status=0; \
+	node tests/webextension/run.js || status=1; \
+	node tests/sync/configs.test.js || status=1; \
+	node tests/sync/run.js || status=1; \
+	exit $$status
+
+prepare-test:
+	cd webextensions && $(MAKE) install_extlib
+
+test-webextension: prepare-test
+	node tests/webextension/run.js
+
+test-sync: prepare-test
+	node tests/sync/configs.test.js
+	node tests/sync/run.js
