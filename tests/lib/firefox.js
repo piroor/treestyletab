@@ -176,6 +176,9 @@ async function launchFirefox({ name, workDirectory }) {
     'app.update.disabledForTesting':              true,
     'datareporting.policy.dataSubmissionEnabled': false,
     'privacy.userContext.enabled':                true,
+    // don't delay timers of tests running in background tabs
+    'dom.min_background_timeout_value':           4,
+    'dom.timeout.enable_budget_timer_throttling': false,
   }).map(([key, value]) => `user_pref(${JSON.stringify(key)}, ${JSON.stringify(value)});`).join('\n'));
 
   const executable = findFirefox();

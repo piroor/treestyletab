@@ -117,6 +117,9 @@ const commands = {
     await browser.storage.local.set({ testRunnerParameters: parameters });
     await browser.runtime.openOptionsPage();
   },
+  async openPage({ url }) {
+    await browser.tabs.create({ url, active: true });
+  },
   async migrateLocal() {
     const keys = ['syncDevicesLocalCache', 'syncLastMessageTimestamp', 'chunkedSyncData0', 'chunkedSyncDataLocal7'];
     await browser.storage.local.set(Object.fromEntries(keys.map(key => [key, 'x'])));

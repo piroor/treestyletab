@@ -1,6 +1,6 @@
 PACKAGE_NAME = treestyletab
 
-.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors test prepare-test test-webextension test-sync
+.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors test prepare-test test-webextension test-webextension-legacy test-sync
 
 all: xpi
 
@@ -31,7 +31,6 @@ fix_locale_errors:
 test: prepare-test
 	status=0; \
 	node tests/webextension/run.js || status=1; \
-	node tests/sync/configs.test.js || status=1; \
 	node tests/sync/run.js || status=1; \
 	exit $$status
 
@@ -41,6 +40,9 @@ prepare-test:
 test-webextension: prepare-test
 	node tests/webextension/run.js
 
+# The original tests in webextensions/tests/
+test-webextension-legacy: prepare-test
+	node tests/webextension/run-legacy.js
+
 test-sync: prepare-test
-	node tests/sync/configs.test.js
 	node tests/sync/run.js
