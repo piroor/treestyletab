@@ -1,6 +1,7 @@
 # Tree Style Tab (aka TST)
 
 ![Build Status](https://github.com/piroor/treestyletab/actions/workflows/main.yml/badge.svg?branch=trunk)
+![Tests Status](https://github.com/piroor/treestyletab/actions/workflows/test.yml/badge.svg?branch=trunk)
 
 This extension to Firefox provides the ability to work with tabs as "trees".
 
