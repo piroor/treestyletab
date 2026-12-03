@@ -302,10 +302,10 @@ async function updateDevices() {
   }
 
   if (configs.syncDeviceExpirationDays > 0) {
-    const expireDateInSeconds = Date.now() - (1000 * 60 * 60 * configs.syncDeviceExpirationDays);
+    const expireDate = Date.now() - (1000 * 60 * 60 * 24 * configs.syncDeviceExpirationDays);
     for (const [id, info] of Object.entries(local)) {
       if (info &&
-          info.timestamp < expireDateInSeconds) {
+          info.timestamp < expireDate) {
         delete local[id];
         log('expired device: ', info);
         //onObsoleteDevice.dispatch(info);
