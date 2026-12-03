@@ -677,6 +677,7 @@ async function onTabContextMenuShown(info, tab) {
     sticky: tab?.$TST.sticky,
     hidden: !configs.showTreeCommandsInTabsContextMenuGlobally && info.viewType != 'sidebar',
   });
+  const hasOtherDevices = (await Sync.getOtherDevices()).length > 0;
   if (mLastContextTabId != contextTabId)
     return; // Skip further operations if the menu was already reopened on a different context tab.
 
@@ -688,7 +689,7 @@ async function onTabContextMenuShown(info, tab) {
       newVisible = contextTabs.filter(Sync.isSendableTab).length > 0;
       newEnabled = (
         hasChild &&
-        Sync.getOtherDevices().length > 0
+        hasOtherDevices
       );
     }
     else if (item.requireTree) {
