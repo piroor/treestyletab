@@ -65,6 +65,11 @@ export function hasExternalProvider() {
 }
 
 let mMyDeviceInfo = null;
+let mLastSavedMyDeviceInfoSignature = null;
+
+function getDeviceInfoSignature(info) {
+  return JSON.stringify([info?.id, info?.name, info?.icon, info?.timestamp]);
+}
 
 async function getMyDeviceInfo() {
   if (!configs.syncDeviceInfo || !configs.syncDeviceInfo.id) {
@@ -115,9 +120,7 @@ function onConfigChanged(key, value = undefined) {
 
     case 'syncDeviceInfo':
       if (configs.syncDeviceInfo &&
-          mMyDeviceInfo &&
-          configs.syncDeviceInfo.id == mMyDeviceInfo.id &&
-          configs.syncDeviceInfo.timestamp == mMyDeviceInfo.timestamp)
+          getDeviceInfoSignature(configs.syncDeviceInfo) == mLastSavedMyDeviceInfoSignature)
         return; // ignore updating triggered by myself
       mMyDeviceInfo = null;
       updateSelf();
@@ -239,6 +242,7 @@ async function updateSelf() {
     ...clone(configs.syncDeviceInfo),
     timestamp: Date.now(),
   };
+  mLastSavedMyDeviceInfoSignature = getDeviceInfoSignature(mMyDeviceInfo);
 
   await updateDevices();
 
@@ -340,16 +344,16 @@ async function receiveMessage() {
   try {
     const messages = readMessages();
     log('receiveMessage: queued messages => ', messages);
+    const lastTimestamp = configs.syncLastMessageTimestamp;
     const restMessages = messages.filter(message => {
-      if (message.timestamp <= configs.syncLastMessageTimestamp)
-        return false;
-      if (message.to == myDeviceInfo.id) {
-        log('receiveMessage receive: ', message);
-        configs.syncLastMessageTimestamp = message.timestamp;
-        onMessage.dispatch(message);
-        return false;
-      }
-      return true;
+      if (message.to != myDeviceInfo.id)
+        return true; // keep messages for other devices
+      if (message.timestamp <= lastTimestamp)
+        return false; // already received
+      log('receiveMessage receive: ', message);
+      configs.syncLastMessageTimestamp = Math.max(configs.syncLastMessageTimestamp, message.timestamp);
+      onMessage.dispatch(message);
+      return false;
     });
     log('receiveMessage: restMessages => ', restMessages);
     if (restMessages.length != messages.length)
