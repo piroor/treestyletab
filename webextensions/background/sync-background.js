@@ -19,6 +19,28 @@ import { Tab } from '/common/TreeItem.js';
 
 import * as Tree from './tree.js';
 
+// Received tabs must not be opened in private windows or popup windows.
+function canOpenReceivedTabs(win) {
+  return win?.type == 'normal' && !win.incognito;
+}
+
+async function getWindowToOpenReceivedTabs() {
+  let target = await browser.windows.getLastFocused().catch(_error => null);
+  if (!canOpenReceivedTabs(target))
+    target = (await browser.windows.getAll()).find(canOpenReceivedTabs);
+
+  let initialTabIds = [];
+  if (!target) {
+    target = await browser.windows.create();
+    initialTabIds = target.tabs.map(tab => tab.id);
+  }
+
+  for (let i = 0; i < 50 && !TabsStore.windows.get(target.id); i++) {
+    await wait(100); // wait until the new window is tracked
+  }
+  return { win: TabsStore.windows.get(target.id), initialTabIds };
+}
+
 // The listener must return true if the message is processed, otherwise
 // the message is kept in the queue to be retried later.
 Sync.onMessage.addListener(async message => {
@@ -43,23 +65,23 @@ Sync.onMessage.addListener(async message => {
     timeout: configs.syncReceivedTabsNotificationTimeout
   });
 
-  const windowId = TabsStore.getCurrentWindowId() || (await browser.windows.getCurrent()).id;
-  const win = TabsStore.windows.get(windowId);
+  const { win, initialTabIds } = await getWindowToOpenReceivedTabs();
+  if (!win)
+    return false;
   const initialIndex = win.tabs.size;
   win.toBeOpenedOrphanTabs += data.tabs.length;
   let index = 0;
   const tabs = [];
   for (const tab of data.tabs) {
     const createParams = {
-      windowId,
-      url:    tab.url,
-      index:  initialIndex + index,
-      active: index == 0
+      windowId: win.id,
+      url:      tab.url,
+      index:    initialIndex + index,
+      active:   index == 0
     };
-    if (tab.cookieStoreId &&
-        tab.cookieStoreId != 'firefox-default' &&
-        ContextualIdentities.get(tab.cookieStoreId))
-      createParams.cookieStoreId = tab.cookieStoreId;
+    const cookieStoreId = tab.containerName && ContextualIdentities.findIdByName(tab.containerName);
+    if (cookieStoreId)
+      createParams.cookieStoreId = cookieStoreId;
     let openedTab;
     try {
       openedTab = await browser.tabs.create(createParams);
@@ -87,6 +109,9 @@ Sync.onMessage.addListener(async message => {
 
   if (tabs.length == 0)
     return false;
+
+  if (initialTabIds.length > 0) // remove the blank tab of the newly opened window
+    browser.tabs.remove(initialTabIds).catch(console.error);
 
   // Retrying a partially processed message will open duplicated tabs, so
   // we treat it as processed even if some operations are failed from here.

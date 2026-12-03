@@ -17,6 +17,7 @@ import {
   isLinux,
 } from './common.js';
 import * as Constants from '/common/constants.js';
+import * as ContextualIdentities from '/common/contextual-identities.js';
 import * as TreeBehavior from '/common/tree-behavior.js';
 
 import { Tab } from '/common/TreeItem.js';
@@ -623,8 +624,11 @@ function notifyFailedToSend() {
 
 function getTabsDataToSend(tabs) {
   return {
-    type:      Constants.kSYNC_DATA_TYPE_TABS,
-    tabs:      tabs.map(tab => ({ url: tab.url, cookieStoreId: tab.cookieStoreId })),
+    type: Constants.kSYNC_DATA_TYPE_TABS,
+    tabs: tabs.map(tab => ({
+      url:           tab.url,
+      containerName: ContextualIdentities.get(tab.cookieStoreId)?.name || null,
+    })),
     structure: TreeBehavior.getTreeStructureFromTabs(tabs).map(item => item.parent)
   };
 }

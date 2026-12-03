@@ -25,6 +25,13 @@ export function get(id) {
   return mContextualIdentities.get(id);
 }
 
+// IDs of containers are different on each device, so we need to use their
+// names to identify containers across devices.
+export function findIdByName(name) {
+  const identity = Array.from(mContextualIdentities.values()).find(identity => identity.name == name);
+  return identity?.cookieStoreId || null;
+}
+
 // Respect container type stored by Container Bookmarks
 // https://addons.mozilla.org/firefox/addon/container-bookmarks/
 export function getIdFromBookmark(bookmark) {
