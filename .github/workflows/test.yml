@@ -1,0 +1,60 @@
+name: Automated Tests
+
+# Tests take time, so they are run only:
+#  * when a pull request is merged
+#  * once per TEST_INTERVAL pushes otherwise
+#  * when the workflow is run manually
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  TEST_INTERVAL: 5
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+    - name: decide whether tests should be run
+      id: decide
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+          reason="run manually"
+        else
+          # Number of pull requests merged by the pushed commit. Tests are run
+          # also if it cannot be known.
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$GITHUB_SHA\")] | length") || merged=unknown
+          if [ "$merged" != 0 ]; then
+            reason="merged pull requests: $merged"
+          elif [ $((GITHUB_RUN_NUMBER % TEST_INTERVAL)) -eq 0 ]; then
+            reason="periodic run (#$GITHUB_RUN_NUMBER)"
+          fi
+        fi
+        echo "run=$([ -n "$reason" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        echo "${reason:-tests are skipped for this push (#$GITHUB_RUN_NUMBER)}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  test:
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: true
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 22
+    - name: show version of Firefox
+      run: firefox --version
+    - name: run tests
+      run: make test

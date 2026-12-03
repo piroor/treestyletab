@@ -19,6 +19,8 @@ jobs:
         cat manifest.json | jq ".version |= \"$version\"" > webextensions/manifest.json
     - name: build xpi
       run: make
+    - name: lint all files including tests
+      run: make lint
     - uses: actions/upload-artifact@v7
       with:
         name: treestyletab-we.xpi
