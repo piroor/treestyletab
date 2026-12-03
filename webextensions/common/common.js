@@ -36,6 +36,7 @@ export const DEVICE_SPECIFIC_CONFIG_KEYS = mapAndFilter(`
   syncEnabled
   syncLastMessageTimestamp
   syncOtherDevicesDetected
+  syncReceivedMessages
   workaroundForBug1548949DroppedItems
 `.trim().split('\n'), key => {
   key = key.trim();
@@ -562,6 +563,7 @@ export const configs = new Configs({
   // Must be same to "services.sync.engine.tabs.filteredUrls"
   syncUnsendableUrlPattern:            '^(about:.*|resource:.*|chrome:.*|wyciwyg:.*|file:.*|blob:.*|moz-extension:.*)$',
   syncLastMessageTimestamp:            0,
+  syncReceivedMessages:                {},
   syncReceivedTabsNotificationTimeout: 20 * 1000,
   syncSentTabsNotificationTimeout:     5 * 1000,
   chunkedSyncData0:                    '',
@@ -730,7 +732,7 @@ export function getChunkedConfig(key) {
   return joinChunkedStrings(chunks);
 }
 
-export function setChunkedConfig(key, value) {
+export function setChunkedConfig(key, value, { emptySlot = '' } = {}) {
   let slotsSize = 0;
   while (`${key}${slotsSize}` in configs.$default) {
     slotsSize++;
@@ -746,7 +748,7 @@ export function setChunkedConfig(key, value) {
     .forEach((chunk, index) => {
       const slotKey = `${key}${index}`;
       if (slotKey in configs)
-        configs[slotKey] = chunk || '';
+        configs[slotKey] = chunk || emptySlot;
     });
 }
 

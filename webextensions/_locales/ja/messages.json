@@ -274,6 +274,8 @@
   "sentTabsToAllDevices_notification_message":          { "message": "すべての端末にタブを送信しました" },
   "sentTabsToAllDevices_notification_title_multiple":   { "message": "\u200b" },
   "sentTabsToAllDevices_notification_message_multiple": { "message": "すべての端末にタブを送信しました" },
+  "sendTabsFailed_notification_title":   { "message": "\u200b" },
+  "sendTabsFailed_notification_message": { "message": "タブを送信できませんでした。受信待ちのタブが多すぎる可能性があります。" },
   "receiveTabs_notification_title":            { "message": "$DEVICE$ からのタブ",
     "placeholders": {
       "DEVICE": { "content": "$1", "example": "Firefox on Device X" }

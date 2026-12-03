@@ -19,11 +19,14 @@ import { Tab } from '/common/TreeItem.js';
 
 import * as Tree from './tree.js';
 
+// The listener must return true if the message is processed, otherwise
+// the message is kept in the queue to be retried later.
 Sync.onMessage.addListener(async message => {
   const data = message.data;
   if (data.type != Constants.kSYNC_DATA_TYPE_TABS ||
-      !Array.isArray(data.tabs))
-    return;
+      !Array.isArray(data.tabs) ||
+      data.tabs.length == 0)
+    return true; // nothing can be done for this message even if it is retried
 
   const multiple = data.tabs.length > 1 ? '_multiple' : '';
   notify({
@@ -64,20 +67,43 @@ Sync.onMessage.addListener(async message => {
     catch(error) {
       console.log(error);
     }
-    if (!openedTab)
-      openedTab = await browser.tabs.create({
-        ...createParams,
-        url: `about:blank?${tab.url}`
-      });
+    try {
+      if (!openedTab)
+        openedTab = await browser.tabs.create({
+          ...createParams,
+          url: `about:blank?${tab.url}`
+        });
+    }
+    catch(error) {
+      console.log(error);
+    }
+    if (!openedTab) {
+      win.toBeOpenedOrphanTabs--;
+      continue;
+    }
     tabs.push(openedTab);
     index++;
   }
 
-  if (!Array.isArray(data.structure))
-    return;
+  if (tabs.length == 0)
+    return false;
 
-  await wait(100); // wait for all tabs are tracked
-  await Tree.applyTreeStructureToTabs(tabs.map(tab => Tab.get(tab.id)), data.structure, {
-    broadcast: true
-  });
+  // Retrying a partially processed message will open duplicated tabs, so
+  // we treat it as processed even if some operations are failed from here.
+  if (tabs.length != data.tabs.length)
+    return true;
+
+  if (!Array.isArray(data.structure))
+    return true;
+
+  try {
+    await wait(100); // wait for all tabs are tracked
+    await Tree.applyTreeStructureToTabs(tabs.map(tab => Tab.get(tab.id)), data.structure, {
+      broadcast: true
+    });
+  }
+  catch(error) {
+    console.log(error);
+  }
+  return true;
 });

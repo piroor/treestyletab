@@ -339,68 +339,127 @@ function reserveToReceiveMessage() {
   }, 250);
 }
 
+// Messages never received (for example, ones sent to a removed device) are
+// discarded after this period, to prevent the queue from overflowing.
+const MESSAGE_LIFETIME = 1000 * 60 * 60 * 24 * 14;
+
 async function receiveMessage() {
-  const myDeviceInfo = await getMyDeviceInfo();
+  if (receiveMessage.running) {
+    receiveMessage.requested = true;
+    return;
+  }
+  receiveMessage.running = true;
   try {
-    const messages = readMessages();
-    log('receiveMessage: queued messages => ', messages);
-    const lastTimestamp = configs.syncLastMessageTimestamp;
-    const restMessages = messages.filter(message => {
-      if (message.to != myDeviceInfo.id)
-        return true; // keep messages for other devices
-      if (message.timestamp <= lastTimestamp)
-        return false; // already received
-      log('receiveMessage receive: ', message);
-      configs.syncLastMessageTimestamp = Math.max(configs.syncLastMessageTimestamp, message.timestamp);
-      onMessage.dispatch(message);
-      return false;
-    });
-    log('receiveMessage: restMessages => ', restMessages);
-    if (restMessages.length != messages.length)
-      writeMessages(restMessages);
+    do {
+      receiveMessage.requested = false;
+      await receiveQueuedMessages();
+    } while (receiveMessage.requested);
   }
   catch(error) {
     log('receiveMessage fatal error: ', error);
-    writeMessages([]);
+  }
+  finally {
+    receiveMessage.running = false;
   }
 }
 
-async function sendMessage(to, data) {
+async function receiveQueuedMessages() {
+  const myDeviceInfo = await getMyDeviceInfo();
+  const messages = readMessages()
+    .filter(message => message.to == myDeviceInfo.id)
+    .sort((a, b) => a.timestamp - b.timestamp);
+  log('receiveMessage: messages to me => ', messages);
+  for (const message of messages) {
+    if (isReceivedMessage(message))
+      continue;
+    log('receiveMessage receive: ', message);
+    // Messages failed to be processed are kept in the queue, to be retried later.
+    if (await onMessage.dispatch(message) === true)
+      markMessageAsReceived(message);
+  }
+
+  // The queue may be changed while processing messages, so we need to read it again.
+  const latestMessages = readMessages();
+  const restMessages = latestMessages.filter(message => message.to != myDeviceInfo.id || !isReceivedMessage(message));
+  log('receiveMessage: restMessages => ', restMessages);
+  if (restMessages.length != latestMessages.length)
+    writeMessages(restMessages);
+}
+
+function getMessageKey(message) {
+  // messages sent from old versions have no id
+  return message.id || `${message.from}:${message.to}:${message.timestamp}`;
+}
+
+// Received messages can be restored by other devices which have not synchronized
+// the latest queue yet, so we need to remember them to avoid receiving twice.
+function isReceivedMessage(message) {
+  // "syncLastMessageTimestamp" was used by old versions to detect received messages.
+  if (!message.id &&
+      message.timestamp <= configs.syncLastMessageTimestamp)
+    return true;
+  return getMessageKey(message) in configs.syncReceivedMessages;
+}
+
+function markMessageAsReceived(message) {
+  const expireDate = Date.now() - MESSAGE_LIFETIME;
+  configs.syncReceivedMessages = Object.fromEntries([
+    ...Object.entries(configs.syncReceivedMessages).filter(([_key, timestamp]) => timestamp >= expireDate),
+    [getMessageKey(message), message.timestamp],
+  ]);
+}
+
+async function sendMessages(recipients, data) {
   const myDeviceInfo = await getMyDeviceInfo();
   try {
-    const messages = readMessages();
-    messages.push({
-      timestamp: Date.now(),
-      from:      myDeviceInfo.id,
-      to,
-      data
-    });
-    log('sendMessage: queued messages => ', messages);
-    writeMessages(messages);
+    const timestamp = Date.now();
+    const messages = [
+      ...readMessages(),
+      ...recipients.map(to => ({
+        id:   crypto.randomUUID(),
+        timestamp,
+        from: myDeviceInfo.id,
+        to,
+        data,
+      })),
+    ];
+    log('sendMessages: queued messages => ', messages);
+    writeMessages(messages); // this throws an error without any change if the data is too large
+    return true;
   }
   catch(error) {
-    console.log('Sync.sendMessage: failed to send message ', error);
-    writeMessages([]);
+    console.log('Sync.sendMessages: failed to send messages ', error);
+    return false;
   }
 }
 
 function readMessages() {
+  const expireDate = Date.now() - MESSAGE_LIFETIME;
+  return uniqMessages([
+    ...readMessagesFrom('chunkedSyncDataLocal'),
+    ...readMessagesFrom('chunkedSyncData'),
+  ]).filter(message => message && message.timestamp >= expireDate);
+}
+
+function readMessagesFrom(key) {
   try {
-    return uniqMessages([
-      ...JSON.parse(getChunkedConfig('chunkedSyncDataLocal') || '[]'),
-      ...JSON.parse(getChunkedConfig('chunkedSyncData') || '[]')
-    ]);
+    const messages = JSON.parse(getChunkedConfig(key).trim() || '[]');
+    return Array.isArray(messages) ? messages : [];
   }
   catch(error) {
-    log('failed to read messages: ', error);
+    log('failed to read messages: ', key, error);
     return [];
   }
 }
 
 function writeMessages(messages) {
   const stringified = JSON.stringify(messages || []);
-  setChunkedConfig('chunkedSyncDataLocal', stringified);
-  setChunkedConfig('chunkedSyncData', stringified);
+  // Don't write blank string (the default value) to unused slots, because
+  // it removes the key from the sync storage and devices which were offline
+  // at the time will keep the obsolete value. Whitespaces are ignored on decoding.
+  const options = { emptySlot: ' ' };
+  setChunkedConfig('chunkedSyncDataLocal', stringified, options);
+  setChunkedConfig('chunkedSyncData', stringified, options);
 }
 
 function uniqMessages(messages) {
@@ -453,7 +512,7 @@ export function isSendableTab(tab) {
   return !isSendableTab.unsendableUrlMatcher.test(tab.url);
 }
 
-export function sendTabsToDevice(tabs, { to, recursively } = {}) {
+export async function sendTabsToDevice(tabs, { to, recursively } = {}) {
   if (recursively)
     tabs = Tab.collectRootTabs(tabs).map(tab => [tab, ...tab.$TST.descendants]).flat();
   tabs = tabs.filter(isSendableTab);
@@ -461,9 +520,13 @@ export function sendTabsToDevice(tabs, { to, recursively } = {}) {
   if (mExternalProvider)
     return mExternalProvider.sendTabsToDevice(tabs, to);
 
-  sendMessage(to, getTabsDataToSend(tabs));
+  if (tabs.length == 0)
+    return;
 
   const multiple = tabs.length > 1 ? '_multiple' : '';
+  if (!(await sendMessages([to], getTabsDataToSend(tabs))))
+    return notifyFailedToSend();
+
   notify({
     title: browser.i18n.getMessage(
       `sentTabs_notification_title${multiple}`,
@@ -485,16 +548,26 @@ export async function sendTabsToAllDevices(tabs, { recursively } = {}) {
   if (mExternalProvider)
     return mExternalProvider.sendTabsToAllDevices(tabs);
 
-  const data = getTabsDataToSend(tabs);
   const devices = await getOtherDevices();
-  for (const device of devices) {
-    sendMessage(device.id, data);
-  }
+  if (tabs.length == 0 ||
+      devices.length == 0)
+    return;
 
   const multiple = tabs.length > 1 ? '_multiple' : '';
+  if (!(await sendMessages(devices.map(device => device.id), getTabsDataToSend(tabs))))
+    return notifyFailedToSend();
+
   notify({
     title:   browser.i18n.getMessage(`sentTabsToAllDevices_notification_title${multiple}`),
     message: browser.i18n.getMessage(`sentTabsToAllDevices_notification_message${multiple}`),
+    timeout: configs.syncSentTabsNotificationTimeout
+  });
+}
+
+function notifyFailedToSend() {
+  notify({
+    title:   browser.i18n.getMessage('sendTabsFailed_notification_title'),
+    message: browser.i18n.getMessage('sendTabsFailed_notification_message'),
     timeout: configs.syncSentTabsNotificationTimeout
   });
 }
