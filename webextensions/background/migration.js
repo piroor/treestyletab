@@ -430,7 +430,9 @@ export function removeObsoleteSyncData() {
     return;
   configs.obsoleteSendTabsDataRemoved = true;
 
-  const keys = ['syncLastMessageTimestamp'];
+  // "syncDevices" in the sync storage is removed by common.js because it is a
+  // local only config now.
+  const keys = ['syncLastMessageTimestamp', 'syncDevicesLocalCache'];
   for (let i = 0; i < 8; i++) {
     keys.push(`chunkedSyncData${i}`, `chunkedSyncDataLocal${i}`);
   }

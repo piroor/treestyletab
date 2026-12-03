@@ -72,10 +72,14 @@ function getDeviceInfoSignature(info) {
 }
 
 async function getMyDeviceInfo() {
-  if (!configs.syncDeviceInfo || !configs.syncDeviceInfo.id) {
+  if (!configs.syncDeviceInfo?.id) {
     const newDeviceInfo = await generateDeviceInfo();
-    if (!configs.syncDeviceInfo)
-      configs.syncDeviceInfo = newDeviceInfo;
+    if (!configs.syncDeviceInfo?.id) // it may be initialized while generating
+      configs.syncDeviceInfo = {
+        ...newDeviceInfo,
+        ...clone(configs.syncDeviceInfo || {}),
+        id: newDeviceInfo.id,
+      };
   }
   return mMyDeviceInfo = configs.syncDeviceInfo;
 }
@@ -85,10 +89,32 @@ async function ensureDeviceInfoInitialized() {
 }
 
 async function waitUntilDeviceInfoInitialized() {
-  while (!configs.syncDeviceInfo) {
+  while (!configs.syncDeviceInfo?.id) {
     await wait(100);
   }
   mMyDeviceInfo = configs.syncDeviceInfo;
+}
+
+// Runs the task exclusively. Requests while running are not discarded: the task
+// is run once again after the current one.
+function serialize(task) {
+  let running = null;
+  let requested = false;
+  return () => {
+    requested = true;
+    running ||= (async () => {
+      try {
+        while (requested) {
+          requested = false;
+          await task();
+        }
+      }
+      finally {
+        running = null;
+      }
+    })();
+    return running;
+  };
 }
 
 let initialized = false;
@@ -131,6 +157,10 @@ function onConfigChanged(key, value = undefined) {
   }
 }
 
+// Each device stores its information to its own key of the sync storage, as
+// "device:<device id>". "configs.syncDevices" is a local cache of them.
+const DEVICE_KEY_PREFIX = 'device:';
+
 // Each message is stored to its own keys of the sync storage, as:
 //   "message:<recipient device id>:<message id>:<part index>"
 // Firefox merges changes of the sync storage per key, so messages from
@@ -161,8 +191,13 @@ browser.runtime.onMessageExternal.addListener((message, sender) => {
 });
 
 function onStorageChanged(changes, areaName) {
-  if (areaName == 'sync' &&
-      Object.entries(changes).some(([key, change]) => key.startsWith(MESSAGE_KEY_PREFIX) && 'newValue' in change))
+  if (areaName != 'sync')
+    return;
+
+  if (Object.keys(changes).some(key => key.startsWith(DEVICE_KEY_PREFIX)))
+    updateDevices();
+
+  if (Object.entries(changes).some(([key, change]) => key.startsWith(MESSAGE_KEY_PREFIX) && 'newValue' in change))
     reserveToReceiveMessage();
 }
 
@@ -197,7 +232,7 @@ export async function generateDeviceInfo({ name, icon } = {}) {
     browser.runtime.getBrowserInfo()
   ]);
   return {
-    id:   `device-${Date.now()}-${Math.round(Math.random() * 65000)}`,
+    id:   `device-${crypto.randomUUID()}`,
     name: name === undefined ?
       browser.i18n.getMessage('syncDeviceDefaultName', [toHumanReadableOSName(platformInfo.os), browserInfo.name]) :
       (name || null),
@@ -229,118 +264,124 @@ configs.$addObserver(key => {
   }
 });
 
-async function updateSelf() {
-  if (updateSelf.updating)
-    return;
+let mLastMyDeviceId = null;
 
-  updateSelf.updating = true;
+async function getDevicesFromSimulator() {
+  try {
+    return await browser.runtime.sendMessage(SEND_TABS_SIMULATOR_ID, { type: 'list-devices' });
+  }
+  catch(_error) {
+  }
+}
 
+function updateSelf() {
+  updateSelf.serialized ||= serialize(updateSelfInternal);
+  return updateSelf.serialized();
+}
+
+async function updateSelfInternal() {
   const [devices] = await Promise.all([
-    (async () => {
-      try {
-        return await browser.runtime.sendMessage(SEND_TABS_SIMULATOR_ID, { type: 'list-devices' });
-      }
-      catch(_error) {
-      }
-    })(),
+    getDevicesFromSimulator(),
     ensureDeviceInfoInitialized(),
   ]);
-  if (devices) {
-    const myDeviceFromSimulator = devices.find(device => device.myself);
-    if (mMyDeviceInfo.simulatorId != myDeviceFromSimulator.id)
-      mMyDeviceInfo.simulatorId = myDeviceFromSimulator.id;
-  }
 
-  configs.syncDeviceInfo = mMyDeviceInfo = {
+  const info = {
     ...clone(configs.syncDeviceInfo),
     timestamp: Date.now(),
   };
-  mLastSavedMyDeviceInfoSignature = getDeviceInfoSignature(mMyDeviceInfo);
+  const myDeviceFromSimulator = devices?.find(device => device.myself);
+  if (myDeviceFromSimulator)
+    info.simulatorId = myDeviceFromSimulator.id;
+
+  mLastSavedMyDeviceInfoSignature = getDeviceInfoSignature(info);
+  configs.syncDeviceInfo = mMyDeviceInfo = info;
 
   await updateDevices();
-
-  setTimeout(() => {
-    updateSelf.updating = false;
-  }, 250);
 }
 
-async function updateDevices() {
-  if (updateDevices.updating)
-    return;
-  updateDevices.updating = true;
-  const [devicesFromSimulator] = await Promise.all([
-    (async () => {
-      try {
-        return await browser.runtime.sendMessage(SEND_TABS_SIMULATOR_ID, { type: 'list-devices' });
-      }
-      catch(_error) {
-      }
-    })(),
-    waitUntilDeviceInfoInitialized(),
-  ]);
+function updateDevices() {
+  updateDevices.serialized ||= serialize(updateDevicesInternal);
+  return updateDevices.serialized();
+}
 
-  const remote = clone(configs.syncDevices) || {};
-  const local  = clone(configs.syncDevicesLocalCache) || {};
-  log('devices updated: ', local, remote);
-  for (const [id, info] of Object.entries(remote)) {
-    if (id == mMyDeviceInfo.id)
-      continue;
-    local[id] = info;
-    if (id in local) {
-      log('updated device: ', info);
-      //onUpdatedDevice.dispatch(info);
+async function updateDevicesInternal() {
+  const [devicesFromSimulator] = await Promise.all([
+    getDevicesFromSimulator(),
+    ensureDeviceInfoInitialized(),
+  ]);
+  const myDeviceInfo = clone(mMyDeviceInfo);
+
+  const devices = {};
+  if (configs.sync) {
+    // The device id is regenerated when configs are reset, so we need to remove
+    // the old one.
+    if (mLastMyDeviceId &&
+        mLastMyDeviceId != myDeviceInfo.id)
+      await removeDevice(mLastMyDeviceId);
+    mLastMyDeviceId = myDeviceInfo.id;
+
+    const expireDate = configs.syncDeviceExpirationDays > 0 ?
+      Date.now() - (1000 * 60 * 60 * 24 * configs.syncDeviceExpirationDays) :
+      0;
+    const expiredKeys = [];
+    let storedMyDeviceInfo = null;
+    for (const [key, info] of Object.entries(await browser.storage.sync.get(null))) {
+      if (!key.startsWith(DEVICE_KEY_PREFIX) ||
+          !info?.id)
+        continue;
+      if (info.id == myDeviceInfo.id) {
+        storedMyDeviceInfo = info;
+      }
+      else if (info.timestamp < expireDate) {
+        log('expired device: ', info);
+        expiredKeys.push(key);
+      }
+      else {
+        devices[info.id] = info;
+      }
     }
-    else {
-      log('new device: ', info);
-      //onNewDevice.dispatch(info);
+    if (expiredKeys.length > 0)
+      await browser.storage.sync.remove(expiredKeys);
+
+    // This also restores the information removed by other devices.
+    if (!storedMyDeviceInfo ||
+        getDeviceInfoSignature(storedMyDeviceInfo) != getDeviceInfoSignature(myDeviceInfo) ||
+        storedMyDeviceInfo.simulatorId != myDeviceInfo.simulatorId) {
+      log('store myself: ', myDeviceInfo);
+      await browser.storage.sync.set({ [`${DEVICE_KEY_PREFIX}${myDeviceInfo.id}`]: myDeviceInfo });
     }
   }
 
   if (devicesFromSimulator) {
-    const knownDeviceIdsFromSimulator = new Set(Object.values(local).map(device => device.simulatorId).filter(id => !!id));
+    const knownDeviceIdsFromSimulator = new Set(
+      [myDeviceInfo, ...Object.values(devices)].map(device => device.simulatorId).filter(id => !!id)
+    );
     for (const deviceFromSimulator of devicesFromSimulator) {
       if (knownDeviceIdsFromSimulator.has(deviceFromSimulator.id))
         continue;
       const localId = `device-from-simulator:${deviceFromSimulator.id}`;
-      local[localId] = {
+      devices[localId] = {
         ...deviceFromSimulator,
         id: localId,
       };
     }
   }
 
-  for (const [id, info] of Object.entries(local)) {
-    if (id in remote ||
-        id == mMyDeviceInfo.id)
-      continue;
-    log('obsolete device: ', info);
-    delete local[id];
-    //onObsoleteDevice.dispatch(info);
-  }
+  devices[myDeviceInfo.id] = myDeviceInfo;
+  log('devices updated: ', devices);
 
-  if (configs.syncDeviceExpirationDays > 0) {
-    const expireDate = Date.now() - (1000 * 60 * 60 * 24 * configs.syncDeviceExpirationDays);
-    for (const [id, info] of Object.entries(local)) {
-      if (info &&
-          info.timestamp < expireDate) {
-        delete local[id];
-        log('expired device: ', info);
-        //onObsoleteDevice.dispatch(info);
-      }
-    }
-  }
-
-  local[mMyDeviceInfo.id] = clone(mMyDeviceInfo);
-  log('store myself: ', mMyDeviceInfo, local[mMyDeviceInfo.id]);
-
-  if (!configs.syncOtherDevicesDetected && Object.keys(local).length > 1)
+  if (!configs.syncOtherDevicesDetected && Object.keys(devices).length > 1)
     configs.syncOtherDevicesDetected = true;
 
-  configs.syncDevices = local;
-  configs.syncDevicesLocalCache = clone(local);
-  setTimeout(() => {
-    updateDevices.updating = false;
-  }, 250);
+  configs.syncDevices = Object.fromEntries(Object.entries(devices).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+// Removes the device and messages sent to it.
+export async function removeDevice(id) {
+  const keys = Object.keys(await browser.storage.sync.get(null))
+    .filter(key => key == `${DEVICE_KEY_PREFIX}${id}` || key.startsWith(`${MESSAGE_KEY_PREFIX}${id}:`));
+  if (keys.length > 0)
+    await browser.storage.sync.remove(keys);
 }
 
 function reserveToReceiveMessage() {
@@ -499,7 +540,7 @@ export async function getOtherDevices() {
       continue;
     result.push(info);
   }
-  return result.sort((a, b) => a.name > b.name);
+  return result.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 }
 
 export function getDeviceName(id) {

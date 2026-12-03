@@ -439,11 +439,8 @@ async function initOtherDevices() {
 }
 
 function removeOtherDevice(id) {
-  const devices = JSON.parse(JSON.stringify(configs.syncDevices));
-  if (!(id in devices))
-    return;
-  delete devices[id];
-  configs.syncDevices = devices;
+  // The list is refreshed by the background script detecting the removal.
+  Sync.removeDevice(id);
 }
 
 

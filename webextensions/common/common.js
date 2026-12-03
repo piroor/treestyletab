@@ -25,7 +25,7 @@ export const DEVICE_SPECIFIC_CONFIG_KEYS = mapAndFilter(`
   requestingPermissionsNatively
   syncAvailableNotified
   syncDeviceInfo
-  syncDevicesLocalCache
+  syncDevices
   syncEnabled
   syncOtherDevicesDetected
   syncReceivedMessages
@@ -550,7 +550,6 @@ export const configs = new Configs({
   syncAvailableNotificationTimeout:    20 * 1000,
   syncDeviceInfo:                      null,
   syncDevices:                         {},
-  syncDevicesLocalCache:               {},
   syncDeviceExpirationDays:            14,
   // Must be same to "services.sync.engine.tabs.filteredUrls"
   syncUnsendableUrlPattern:            '^(about:.*|resource:.*|chrome:.*|wyciwyg:.*|file:.*|blob:.*|moz-extension:.*)$',
