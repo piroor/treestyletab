@@ -677,6 +677,12 @@ configs.$addLocalLoadedObserver((key, value) => {
   }
 });
 
+// apply changes of "syncEnabled" without restarting
+configs.$addObserver(key => {
+  if (key == 'syncEnabled')
+    configs.sync = !!configs.syncEnabled;
+});
+
 // cleanup old data
 browser.storage.sync.remove(localKeys);
 

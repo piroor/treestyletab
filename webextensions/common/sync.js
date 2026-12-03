@@ -139,6 +139,11 @@ function onConfigChanged(key, value = undefined) {
       }
       return;
 
+    case 'syncEnabled':
+      updateSelf();
+      reserveToReceiveMessage();
+      break;
+
     case 'syncDevices':
       // This may happen when all configs are reset.
       // We need to try updating devices after syncDeviceInfo is completely cleared.
