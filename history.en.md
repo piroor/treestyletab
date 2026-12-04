@@ -1,6 +1,47 @@
 # History
 
  - trunk/HEAD
+   * Improve and fix the feature to send tabs to other devices.
+     * **Note: tabs cannot be sent to or received from older versions of TST, because the data format is changed. Please update TST on all of your devices.**
+     * Don't lose tabs sent from multiple devices around the same time by overwriting each other.
+     * Notify failures of sending. Retry tabs failed to be received later, without opening same tabs twice. (Tabs not received in 14 days are discarded.)
+     * Open received tabs in containers with the same name.
+     * Don't open received tabs in private windows nor popup windows.
+     * Send the tab correctly with "send to all devices" even if it is not multiselected.
+     * Keep tree structure more correctly when the tree includes unsendable parent tabs.
+     * Enable the menu command to send a tree to all devices correctly when there are other devices.
+     * Expire devices after the configured days, not hours.
+     * Reflect changes of the device name and icon immediately, and sort devices by their names correctly.
+   * Fix synchronization of configurations.
+     * Apply enabling and disabling of the synchronization without restarting.
+     * Ignore changes on other devices while the synchronization is disabled.
+     * Don't overwrite or roll back newer values by synchronized or older values.
+   * Fix tab switching with keys pressed on the sidebar: the first switching after tabs were opened or closed was ignored, and the end of switching was not handled. (They affected skipping of collapsed tabs and auto-expansion of trees.)
+   * Don't break tree structure nor positions of tabs by indenting or outdenting a tab without its children.
+   * Changes of the API for other addons:
+     * Permissions
+       * Report granted permissions as `grantedPermissions` in the response of `register-self` and the `permissions-changed` notification. (Revoked ones were reported previously.)
+       * Only permissions requested with `permissions` of `register-self` are effective. Permissions granted before are not effective for a registration without `permissions`.
+       * Remove records of granted permissions not included in `permissions` on a registration. The user needs to grant them again if they are requested again.
+       * Don't expose information (URL, title and so on) of non-context tabs, like descendants of the context tab, with the `activeTab` permission.
+       * Give `effectiveFavIconUrl` of an inactive context tab also, with the `activeTab` permission.
+       * Don't give blank `effectiveFavIconUrl` cached for an addon without permissions to addons with permissions.
+       * Don't send notifications about private windows to addons not allowed to access them.
+     * Specifying tabs
+       * Accept aliases (`current` and so on) to specify tabs for `attach` and `detach`.
+       * Apply `states` and `statesNot` parameters to filter tabs.
+     * Operations
+       * Process `unregister-self` correctly.
+       * Fix errors of `stick-tab`, `unstick-tab` and `toggle-sticky-state`.
+       * Apply tooltip texts set with `set-tooltip-text` to the sidebar. Removal with `clear-tooltip-text` and texts with different priorities are also reflected correctly.
+       * Wait for promotion of children on `indent`, `demote`, `outdent` and `promote`.
+       * Apply the `recursively` parameter of `open-all-bookmarks-with-structure`.
+       * Always reject `wait-for-shutdown` when TST is unloaded. (It was resolved with no value if a page like the sidebar was open.)
+     * Notifications
+       * Send `extra-contents-change` correctly.
+       * Provide the source tab as `originalTab` of `new-tab-processed` for tabs duplicated by TST.
+       * Include `recursivelyExpanded` also in `try-collapse-tree-from-collapse-command`. (`recursivelyCollapsed` is still included.)
+       * Send `try-expand-tree-from-end-tab-switch` also for keys pressed on the sidebar.
  - 4.4.10 (2026.11.18)
    * Introduce a tree structure recovery command for lost tree structure which were accidentally lost and flattened. It is available under the "Advanced" section of the options page.
    * Fix incompatibility with other tab management addons like Tab Session Manager around trees moved across windows.
