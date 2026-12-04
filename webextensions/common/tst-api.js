@@ -1118,6 +1118,19 @@ export function getListenersForMessageType(type, { targets, except } = {}) {
   return Array.from(finalTargets, getAddon);
 }
 
+// Information of the source of a message, to check whether it is from a private window.
+function getIncognitoParams(message, tabProperties) {
+  const params = { windowId: message.windowId || message.window };
+  for (const key of tabProperties) {
+    const value = Array.isArray(message[key]) ? message[key][0] : message[key];
+    if (!value)
+      continue;
+    params.tab = value.tab || value;
+    break;
+  }
+  return params;
+}
+
 export async function sendMessage(addonId, message, { tabProperties, cache, isContextTab } = {}) {
   if (!configs.APIEnabled)
     return undefined;
@@ -1127,16 +1140,7 @@ export async function sendMessage(addonId, message, { tabProperties, cache, isCo
 
   cache = cache || {};
 
-  const incognitoParams = { windowId: message.windowId || message.window };
-  for (const key of tabProperties) {
-    if (!message[key])
-      continue;
-    if (Array.isArray(message[key]))
-      incognitoParams.tab = message[key][0].tab;
-    else
-      incognitoParams.tab = message[key].tab;
-    break;
-  }
+  const incognitoParams = getIncognitoParams(message, tabProperties);
   if (!isSafeAtIncognito(addonId, incognitoParams))
     throw new Error(`Message from incognito source is not allowed for ${addonId}`);
 
@@ -1179,16 +1183,7 @@ function* spawnMessages(targets, { message, tabProperties, cache, isContextTab }
   tabProperties = tabProperties || [];
   cache         = cache || {};
 
-  const incognitoParams = { windowId: message.windowId || message.window };
-  for (const key of tabProperties) {
-    if (!message[key])
-      continue;
-    if (Array.isArray(message[key]))
-      incognitoParams.tab = message[key][0].tab;
-    else
-      incognitoParams.tab = message[key].tab;
-    break;
-  }
+  const incognitoParams = getIncognitoParams(message, tabProperties);
 
   const send = async (id) => {
     if (!isSafeAtIncognito(id, incognitoParams))

@@ -389,7 +389,6 @@ export async function testPrivateWindowInNotifications(t, { privateAllowed }) {
 testPrivateWindowInNotifications.params = {
   'not allowed': {
     privateAllowed: false,
-    todo:           'notifications are sent for private windows, with null tabs (common/tst-api.js, spawnMessages)',
   },
   'allowed': { privateAllowed: true },
 };
