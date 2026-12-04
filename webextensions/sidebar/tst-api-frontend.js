@@ -380,6 +380,17 @@ function setExtraContentsTo(tab, id, params = {}) {
   setExtraTabContentsToElement(tab.$TST.element, id, params);
 }
 
+// "change" events don't go out from the shadow root, so they need to be listened
+// on each container.
+const mListeningContainers = new WeakSet();
+
+function listenNonComposedEvents(container) {
+  if (mListeningContainers.has(container))
+    return;
+  mListeningContainers.add(container);
+  container.addEventListener('change', onExtraContentsChange, { capture: true });
+}
+
 function setExtraContentsToContainer(container, id, params = {}) {
   if (id == '*') {
     for (const id of container.itemById.keys()) {
@@ -392,6 +403,8 @@ function setExtraContentsToContainer(container, id, params = {}) {
     params = id;
     id = browser.runtime.id;
   }
+
+  listenNonComposedEvents(container);
 
   let cacheHolder, cacheKey;
   const place = String(params.place).toLowerCase();
@@ -801,7 +814,6 @@ for (const container of document.querySelectorAll('#tabbar-top, #tabbar-bottom')
 document.addEventListener('keydown',  onExtraContentsKeyEvent, { capture: true });
 document.addEventListener('keyup',    onExtraContentsKeyEvent, { capture: true });
 document.addEventListener('input',    onExtraContentsInput,    { capture: true });
-document.addEventListener('change',   onExtraContentsChange,   { capture: true });
 document.addEventListener('compositionstart',  onExtraContentsCompositionEvent, { capture: true });
 document.addEventListener('compositionupdate', onExtraContentsCompositionEvent, { capture: true });
 document.addEventListener('compositionend',    onExtraContentsCompositionEvent, { capture: true });

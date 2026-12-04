@@ -173,9 +173,6 @@ export async function testCompositionEventsOnExtraContents(t) {
   assert((await received(t, 'input')).some(message => message.isComposing));
 }
 
-// "change" events don't go out from the shadow root, so TST cannot detect them.
-const CHANGE_IS_NOT_NOTIFIED = '"extra-contents-change" is never sent';
-
 export async function testChangeOfTextFieldOnExtraContents(t) {
   await insertFields(t);
   await field(t, 'field');
@@ -183,7 +180,6 @@ export async function testChangeOfTextFieldOnExtraContents(t) {
   await field(t, 'label');
   assert.strictEqual((await received(t, 'change'))[0]?.fieldValue, 'a');
 }
-testChangeOfTextFieldOnExtraContents.todo = CHANGE_IS_NOT_NOTIFIED;
 
 export async function testCheckboxOnExtraContents(t) {
   await insertFields(t);
@@ -191,7 +187,6 @@ export async function testCheckboxOnExtraContents(t) {
   const [changed] = await received(t, 'change');
   assert.strictEqual(changed?.fieldChecked, true);
 }
-testCheckboxOnExtraContents.todo = CHANGE_IS_NOT_NOTIFIED;
 
 export async function testFieldCheckedOnExtraContents(t) {
   await insertFields(t);
