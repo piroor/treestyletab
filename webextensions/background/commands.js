@@ -297,6 +297,8 @@ export function collapseTree(rootTabs, { recursively } = {}) {
       {
         tab,
         recursivelyCollapsed: !rootTabsSet.has(tab),
+        // the documented name, same to one of the expand command
+        recursivelyExpanded:  !rootTabsSet.has(tab),
       },
       { tabProperties: ['tab'], cache }
     ).then(allowed => {

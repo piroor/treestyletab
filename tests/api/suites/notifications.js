@@ -188,7 +188,6 @@ export async function testRecursivelyExpandedOfCollapseCommand(t) {
   const message = await t.waitNotification('try-collapse-tree-from-collapse-command');
   assert.strictEqual(typeof message.recursivelyExpanded, 'boolean');
 }
-testRecursivelyExpandedOfCollapseCommand.todo = 'the property is "recursivelyCollapsed" instead of documented "recursivelyExpanded" (background/commands.js)';
 
 export async function testBlockGrouping(t, { blocked }) {
   if (blocked)
