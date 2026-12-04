@@ -51,9 +51,11 @@ async function showShield({ x, y, width, height }) {
   };
 }
 
+const processName = processId => runPowerShell(`(Get-Process -Id ${processId} -ErrorAction SilentlyContinue).ProcessName`);
+
 // the process of Firefox using the profile, which has windows
 function findFirefoxProcess(profileName) {
   return Number(runPowerShell(`Get-CimInstance Win32_Process -Filter "Name='firefox.exe'" | Where-Object { $_.CommandLine -like '*${profileName}*' } | ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue } | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 -ExpandProperty Id`));
 }
 
-export { startInput, showShield, findFirefoxProcess };
+export { startInput, showShield, processName, findFirefoxProcess };

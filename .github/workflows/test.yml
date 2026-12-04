@@ -84,7 +84,7 @@ jobs:
     timeout-minutes: 30
     env:
       TEST_RESULTS_DIR: ''
-      SCREENSHOTS_DIR: ${{ github.workspace }}/screenshots
+      SCREENSHOTS_DIR: ${{ github.workspace }}/integration-test-screenshots
     defaults:
       run:
         shell: bash

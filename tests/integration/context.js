@@ -2,7 +2,7 @@
 // tabs and trees. Positions are in physical pixels of the screen.
 import assert from 'assert';
 import { TestContext } from '../tabs-and-trees/context.js';
-import { findFirefoxProcess } from './input.js';
+import { findFirefoxProcess, processName } from './input.js';
 
 const TST_ID = 'treestyletab@piro.sakura.ne.jp';
 
@@ -99,7 +99,8 @@ class IntegrationTestContext extends TestContext {
     await this.input.send('raise', this.processId);
     for (const point of points) {
       const owner = Number(await this.input.send('owner', ...point));
-      assert(this.processIds.has(owner), `another window is at ${point} (process ${owner})`);
+      if (!this.processIds.has(owner))
+        assert.fail(`another window is at ${point} (process ${owner}: ${processName(owner)})`);
     }
   }
 
