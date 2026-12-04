@@ -86,7 +86,6 @@ export async function testGrantedPermissionsAreReported(t) {
   assert.deepStrictEqual(notification.grantedPermissions, ['tabs'], 'permissions-changed');
   assert.deepStrictEqual((await t.register()).grantedPermissions, ['tabs'], 'register-self');
 }
-testGrantedPermissionsAreReported.todo = 'only permissions starting with "!" are reported as "grantedPermissions" (common/tst-api.js)';
 
 export const testPermissionsToGetTabInformation = async (t, { permissions, exposed }) => {
   await t.openTabs(`

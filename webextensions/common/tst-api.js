@@ -447,7 +447,7 @@ function notifyPermissionChanged(addon) {
     return;
   browser.runtime.sendMessage(addon.id, {
     type:                 kNOTIFY_PERMISSIONS_CHANGED,
-    grantedPermissions:   permissions.filter(permission => permission.startsWith('!')),
+    grantedPermissions:   permissions.filter(permission => !permission.startsWith('!')),
     privateWindowAllowed: configs.incognitoAllowedExternalAddons.includes(addon.id)
   }).catch(ApiTabs.createErrorHandler());
 }
@@ -891,7 +891,7 @@ function onBackendCommand(message, sender) {
           promisedShutdown.catch(onShutdown);
         }
         return {
-          grantedPermissions:   Array.from(getGrantedPermissionsForAddon(sender.id)).filter(permission => permission.startsWith('!')),
+          grantedPermissions:   Array.from(getGrantedPermissionsForAddon(sender.id)).filter(permission => !permission.startsWith('!')),
           privateWindowAllowed: configs.incognitoAllowedExternalAddons.includes(sender.id)
         };
       })();
