@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "TST manual test helper",
+  "version": "1",
+  "description": "Addon for manual tests of Tree Style Tab, see scenario.md",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "tst-manual-test@example.com"
+    }
+  },
+  "web_accessible_resources": ["panel.html"],
+  "background": {
+    "scripts": ["background.js"]
+  }
+}

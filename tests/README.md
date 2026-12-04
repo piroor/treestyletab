@@ -10,7 +10,8 @@ Run `make test` at the root of the project.
 | `make test-api` | APIs for other addons (`tests/api/`) |
 | `make test-dom-updater` | benchmark of DOMUpdater and morphdom (`tests/dom-updater/`, not included in `make test`) |
 
-Scenarios for manual tests are in `scenario.md`.
+Scenarios for manual tests are in `scenario.md`, including things which cannot be
+tested automatically (with a helper addon in `manual-helper/`).
 
 This document describes common things first, then each suite:
 [tabs and trees](#tests-of-tabs-and-trees),
@@ -230,8 +231,6 @@ Not tested:
   sessions. Data set for the session (`data-drag-data`), `get-drag-data` and
   dropping are tested with synthesized drag events (see also
   `tabs-and-trees/suites/drag-and-drop.js`).
-* the `contextMenu-shown` notification of the native context menu opened by a
-  user in a private window: only the menu emulated by TST is tested.
 * `override-context` sent while the right button is pressed: with emulated
   events, the menu of the page in the sub panel is opened on releasing the button,
   so it is sent before the click. It is unknown whether it is same with a real

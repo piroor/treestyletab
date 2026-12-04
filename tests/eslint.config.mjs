@@ -1,13 +1,14 @@
 // Applies the same rules as the addon itself. Used by "make lint".
 import { globals, languageOptions, plugins, rules } from '../webextensions/eslint.config.mjs';
 
-// modules injected into a copy of the addon
+// modules running in addons: injected into a copy of TST, or test only addons
 const ADDON_MODULES = [
   'api/helper/*.js',
   'dom-updater/benchmark.js',
   'lib/relay.js',
   'lib/test-hook.js',
   'lib/tree-hook.js',
+  'manual-helper/*.js',
 ];
 
 export default [{
