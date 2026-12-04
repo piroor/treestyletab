@@ -38,7 +38,6 @@ testOpenFolder.params = {
   'not recursively': { recursively: false, expected: ['>group', 'group>a', 'a>b', 'group>c'] },
   'recursively':     { recursively: true, expected: ['>group', 'group>a', 'a>b', 'group>c', 'group>d'] },
 };
-testOpenFolder.params.recursively.todo = '"recursively" is not passed to Commands.openAllBookmarksWithStructure() (background/handle-misc.js)';
 
 export async function testOpenBookmarkOpensItsFolder(t) {
   const { folder, children } = await createBookmarks(t);
