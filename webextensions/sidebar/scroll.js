@@ -1478,67 +1478,71 @@ async function onBackgroundMessage(message) {
   }
 }
 
+// Messages from other addons are received by all sidebars, and only the first
+// response is given to the sender. So sidebars which are not the target must not
+// return any promise, and it must be determined synchronously.
 function onMessageExternal(message, _aSender) {
   switch (message.type) {
-    case TSTAPI.kSCROLL:
-      return (async () => {
-        const params = {};
-        const currentWindow = TabsStore.getCurrentWindowId();
-        if ('tabId' in message || 'tab' in message) {
-          await Tab.waitUntilTracked(message.tabId || message.tab);
-          params.item = Tab.get(message.tabId || message.tab);
-          if (!params.item || params.item.windowId != currentWindow)
-            return;
-        }
-        else if ('groupId' in message || 'group' in message) {
-          params.item = TabGroup.get(message.gorupId || message.group);
-          if (!params.item || params.item.windowId != currentWindow)
-            return;
-        }
-        else {
-          const windowId = message.window || message.windowId;
-          if (windowId == 'active') {
-            const currentWindow = await browser.windows.get(TabsStore.getCurrentWindowId());
-            if (!currentWindow.focused)
-              return;
-          }
-          else if (windowId != currentWindow) {
-            return;
-          }
-          if ('delta' in message) {
-            params.delta = message.delta;
-            if (typeof params.delta == 'string')
-              params.delta = Size.calc(params.delta);
-          }
-          if ('position' in message) {
-            params.position = message.position;
-            if (typeof params.position == 'string')
-              params.position = Size.calc(params.position);
-          }
-          if ('duration' in message && typeof message.duration == 'number')
-            params.duration = message.duration;
-        }
-        return scrollTo(params).then(() => {
-          return true;
-        });
-      })();
+    case TSTAPI.kSCROLL: {
+      const currentWindow = TabsStore.getCurrentWindowId();
+      if ('tabId' in message || 'tab' in message) {
+        const id = message.tabId || message.tab;
+        const item = Tab.get(id);
+        if (item?.windowId == currentWindow)
+          return scrollByMessage(message, { item });
+        // it may be a tab of this window which is not tracked yet
+        if (!item && typeof id == 'number')
+          Tab.waitUntilTracked(id).then(() => {
+            const item = Tab.get(id);
+            if (item?.windowId == currentWindow)
+              return scrollByMessage(message, { item });
+          });
+        return;
+      }
+      if ('groupId' in message || 'group' in message) {
+        const item = TabGroup.get(message.groupId || message.group);
+        if (item?.windowId != currentWindow)
+          return;
+        return scrollByMessage(message, { item });
+      }
+      if (!isTargetWindow(message))
+        return;
+      return scrollByMessage(message);
+    }
 
     case TSTAPI.kSTOP_SCROLL:
-      return (async () => {
-        const currentWindow = TabsStore.getCurrentWindowId();
-        const windowId = message.window || message.windowId;
-        if (windowId == 'active') {
-          const currentWindow = await browser.windows.get(TabsStore.getCurrentWindowId());
-          if (!currentWindow.focused)
-            return;
-        }
-        else if (windowId != currentWindow) {
-          return;
-        }
-        cancelRunningScroll();
-        return true;
-      })();
+      if (!isTargetWindow(message))
+        return;
+      cancelRunningScroll();
+      return Promise.resolve(true);
   }
+}
+
+function isTargetWindow(message) {
+  const windowId = message.window || message.windowId;
+  return windowId == 'active' ?
+    document.documentElement.classList.contains('active') :
+    windowId == TabsStore.getCurrentWindowId();
+}
+
+async function scrollByMessage(message, params = {}) {
+  if (!params.item) {
+    if ('delta' in message) {
+      params.delta = message.delta;
+      if (typeof params.delta == 'string')
+        params.delta = Size.calc(params.delta);
+    }
+    if ('position' in message) {
+      params.position = message.position;
+      if (typeof params.position == 'string')
+        params.position = Size.calc(params.position);
+    }
+    if ('duration' in message && typeof message.duration == 'number')
+      params.duration = message.duration;
+  }
+  // This doesn't return a promise if the scrolling is not animated.
+  await scrollTo(params);
+  return true;
 }
 
 CollapseExpand.onUpdating.addListener((item, options) => {

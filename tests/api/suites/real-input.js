@@ -557,3 +557,24 @@ export async function testContextMenuForBookmarkOnExtraContents(t) {
   assert(await t.waitFor(opened, opened => opened, 5000), 'the bookmark in the folder must be opened');
 }
 testContextMenuForBookmarkOnExtraContents.freshDevice = true;
+
+// Messages are received by all sidebars, and the response must be given by the
+// target one.
+export async function testResponsesWithActualSidebarsOfTwoWindows(t) {
+  await t.register();
+  const first = t.windowId;
+  const second = await t.openWindow({});
+  await t.device.showSidebar();
+  for (const windowId of [first, second]) {
+    assert(await t.waitFor(
+      () => t.send({ type: t.k.kCOMMAND_PING_TO_SIDEBAR, windowId }).catch(() => null),
+      pong => !!pong,
+      10000
+    ), `the sidebar of the window ${windowId} must be shown`);
+  }
+  await t.sleep(1000);
+  for (const windowId of [first, second]) {
+    assert.strictEqual(await t.request('scroll', { window: windowId, position: 0 }), true, `scroll ${windowId}`);
+    assert.strictEqual(await t.request('stop-scroll', { window: windowId }), true, `stop-scroll ${windowId}`);
+  }
+}

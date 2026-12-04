@@ -433,3 +433,30 @@ export async function testGetDragData(t) {
   assert.match(data['text/x-moz-url'], /^about:blank\?D\n/);
   assert.strictEqual(await t.request('get-drag-data', { id: 'unknown' }), null);
 }
+
+// Responses of the target sidebar, while sidebars of other windows also receive
+// messages.
+export async function testScrollResponses(t, { smooth }) {
+  await t.configure({ smoothScrollEnabled: smooth });
+  await t.openSidebar();
+  const otherWindow = await t.openWindow({});
+  await t.device.showSidebar();
+  await t.sleep(2000);
+  const requests = {
+    'position': ['scroll', { window: t.windowId, position: 100 }],
+    'delta':    ['scroll', { window: t.windowId, delta: -20 }],
+    'tab':      ['scroll', { tab: t.id('39') }],
+    'stop':     ['stop-scroll', { window: t.windowId }],
+  };
+  for (const [label, [type, params]] of Object.entries(requests)) {
+    assert.strictEqual(await t.request(type, params), true, label);
+    await t.sleep(500);
+  }
+  assert.strictEqual(await t.request('scroll', { window: otherWindow, position: 0 }), true, 'the other window');
+  assert.strictEqual(await t.request('scroll', { window: 999999, position: 0 }), null, 'no such window');
+  t.usesActualSidebar = true;
+}
+testScrollResponses.params = {
+  'animated':     { smooth: true },
+  'not animated': { smooth: false },
+};

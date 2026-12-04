@@ -40,6 +40,8 @@
        * `set-tooltip-text` で設定したツールチップがサイドバーに反映されなかったのを修正。`clear-tooltip-text` による消去や、優先度の異なる指定も正しく反映するようにした
        * `indent`、`demote`、`outdent`、`promote` で、子タブの繰り上げの完了を待ってから処理するようにした
        * `open-all-bookmarks-with-structure` の `recursively` パラメーターが無視されていたのを修正
+       * 複数のウィンドウでサイドバーを開いていると、`scroll` と `stop-scroll` の結果が返らないことがあったのを修正（`contextMenu-open` も、対象でないサイドバーは応答しないようにした）
+       * 滑らかなスクロールが無効な時に `scroll` がエラーになっていたのを修正
        * `wait-for-shutdown` が、TSTの終了時に常にrejectされるようにした（サイドバーなどを開いていると、値なしでresolveされていました）
        * `tabbar-mousedown` や `new-tab-button-mousedown` でのキャンセルが、応答より先にマウスボタンが離されると無視されていたのを修正
      * 通知

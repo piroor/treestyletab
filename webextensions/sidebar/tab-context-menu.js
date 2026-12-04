@@ -579,13 +579,14 @@ let mReservedOverrideContext = null;
 function onMessageExternal(message, sender) {
   switch (message.type) {
     case TSTAPI.kCONTEXT_MENU_OPEN:
-    case TSTAPI.kFAKE_CONTEXT_MENU_OPEN:
+    case TSTAPI.kFAKE_CONTEXT_MENU_OPEN: {
       log('TSTAPI.kCONTEXT_MENU_OPEN:', message, { id: sender.id, url: sender.url });
+      const tab      = message.tab ? Tab.get(message.tab) : null ;
+      const windowId = message.window || tab?.windowId;
+      // sidebars which are not the target must not respond
+      if (windowId != TabsStore.getCurrentWindowId())
+        return;
       return (async () => {
-        const tab      = message.tab ? Tab.get(message.tab) : null ;
-        const windowId = message.window || tab?.windowId;
-        if (windowId != TabsStore.getCurrentWindowId())
-          return;
         await onShown(tab);
         await wait(25);
         return open({
@@ -594,6 +595,7 @@ function onMessageExternal(message, sender) {
           top:  message.top
         });
       })();
+    }
 
     case TSTAPI.kOVERRIDE_CONTEXT:
       if (message.windowId != TabsStore.getCurrentWindowId())

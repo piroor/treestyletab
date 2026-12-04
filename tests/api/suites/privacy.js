@@ -616,7 +616,10 @@ testPrivateSidebarAsNotExisting.params = Object.fromEntries(Object.keys(SIDEBAR_
 
 export async function testPrivateSidebarScroll(t, { privateAllowed }) {
   await openPrivateSidebar(t, { privateAllowed });
-  // "scroll" and "stop-scroll" with "window" return no value even on normal windows
+  for (const type of ['scroll', 'stop-scroll']) {
+    const result = await outcome(t, type, { window: t.windowId, position: 0 });
+    assert.strictEqual(result.value === true, privateAllowed, `${type}: ${JSON.stringify(result)}`);
+  }
   const result = await outcome(t, 'scroll', { tab: t.id('P') });
   assert.strictEqual(result.value === true, privateAllowed, JSON.stringify(result));
 }
