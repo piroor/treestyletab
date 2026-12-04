@@ -1256,6 +1256,9 @@ tab-item .contextual-identity-marker {
   background-color: var(--contextual-identity-color);
   bottom: var(--contextual-identity-marker-margin);
   inset-inline-end: 0;
+  /* This is just a decoration, so it must not steal clicks from contents under it,
+     like extra tab contents of other addons. */
+  pointer-events: none;
   position: absolute;
   top: var(--contextual-identity-marker-margin);
   width: var(--contextual-identity-marker-size);

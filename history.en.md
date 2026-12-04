@@ -19,6 +19,7 @@
    * Fix tab switching with keys pressed on the sidebar: the first switching after tabs were opened or closed was ignored, and the end of switching was not handled. (They affected skipping of collapsed tabs and auto-expansion of trees.)
    * Don't break tree structure nor positions of tabs by indenting or outdenting a tab without its children.
    * Remove the features to run automated tests and the benchmark from the options page. (The optional permission `tabHide` and `ext+treestyletab:testrunner` are also removed.)
+   * Don't block clicks on contents under the color line of containers on tabs, like extra tab contents of other addons.
    * Changes of the API for other addons:
      * Permissions
        * Report granted permissions as `grantedPermissions` in the response of `register-self` and the `permissions-changed` notification. (Revoked ones were reported previously.)
