@@ -75,3 +75,45 @@ jobs:
         path: ${{ env.TEST_RESULTS_DIR }}
         if-no-files-found: ignore
         overwrite: true
+
+  # Tests with real mouse operations, run only manually for now. All of them are
+  # run without the record.
+  integration-test:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TEST_RESULTS_DIR: ''
+      SCREENSHOTS_DIR: ${{ github.workspace }}/screenshots
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - name: keep line endings
+      run: git config --global core.autocrlf false
+    - uses: actions/checkout@v7
+      with:
+        submodules: true
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 22
+    - name: install make
+      run: choco install make --no-progress -y
+    # tests place two windows side by side
+    - name: enlarge the screen
+      shell: pwsh
+      run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+    - name: show version of Firefox
+      shell: pwsh
+      run: (Get-Item (Join-Path $env:ProgramFiles 'Mozilla Firefox/firefox.exe')).VersionInfo.ProductVersion
+    - name: run tests
+      env:
+        TIMING: 1
+      run: make test-integration
+    - name: save screenshots of failures
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: integration-test-screenshots
+        path: ${{ env.SCREENSHOTS_DIR }}
+        if-no-files-found: ignore

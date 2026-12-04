@@ -239,10 +239,15 @@ the keyboard. This is the most expensive one:
 * A Firefox with visible windows is launched for each test, one by one (`JOBS` is
   ignored).
 * It works only on Windows (including WSL) with an unlocked desktop. So it is not
-  included in `make test` nor run on CI.
+  included in `make test`.
 
 Run it when changes may affect drag and drop, or context menus opened from sub
 panels.
+
+On GitHub Actions, it runs on Windows in parallel with other tests, only when the
+workflow is run manually. All tests are run, and images of the screen on failures
+are saved as an artifact (`integration-test-screenshots`, with the environment
+variable `SCREENSHOTS_DIR`).
 
 Input events are sent with `SendInput` by PowerShell (`integration/input.ps1`),
 while Marionette is used to find positions of targets and to verify results.

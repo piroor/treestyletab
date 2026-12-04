@@ -1,9 +1,12 @@
 // Integration tests with real mouse and keyboard operations. Run with
 // "make test-integration". The mouse is occupied while running.
 //
-// Options are same to tests of tabs and trees, except "JOBS".
+// Options are same to tests of tabs and trees, except "JOBS". With the
+// environment variable "SCREENSHOTS_DIR", an image of the whole screen is saved
+// there for each failure, to investigate it on CI.
+import fs from 'fs';
 import path from 'path';
-import { platform, wait, launchFirefox } from '../lib/firefox.js';
+import { platform, wait, toFirefoxPath, runPowerShell, launchFirefox } from '../lib/firefox.js';
 import { runSuites, runWithTimeout } from '../lib/runner.js';
 import { startInput } from './input.js';
 import { IntegrationTestContext } from './context.js';
@@ -17,6 +20,19 @@ console.log('The mouse and the keyboard are used by tests. Don\'t touch them unt
 console.log('Move the mouse to abort them.');
 
 let lastDevice = 0;
+
+function saveScreenshot(name) {
+  const directory = process.env.SCREENSHOTS_DIR;
+  if (!directory)
+    return;
+  fs.mkdirSync(directory, { recursive: true });
+  const file = toFirefoxPath(path.resolve(directory, `${name}.png`)).replace(/'/g, "''");
+  runPowerShell(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $bounds = [Windows.Forms.SystemInformation]::VirtualScreen
+    $bitmap = New-Object Drawing.Bitmap($bounds.Width, $bounds.Height)
+    [Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size)
+    $bitmap.Save('${file}')`);
+}
 
 // A new Firefox is used for each test.
 function createWorker({ addon, workDirectory }) {
@@ -39,7 +55,7 @@ function createWorker({ addon, workDirectory }) {
         if (run.withHelper)
           await device.installAddon(path.join(import.meta.dirname, 'helper'));
         const context = new IntegrationTestContext(device, await device.command('environment'), input, `profile-${name}`);
-        return await runWithTimeout(async () => {
+        const error = await runWithTimeout(async () => {
           await context.setUp([{
             autoCollapseExpandSubtreeOnAttach: false,
             autoCollapseExpandSubtreeOnSelect: false,
@@ -48,6 +64,9 @@ function createWorker({ addon, workDirectory }) {
           await context.showSidebar();
           await run(context, params);
         });
+        if (error)
+          saveScreenshot(name);
+        return error;
       }
       finally {
         await input.send('reset').catch(() => {});
