@@ -1,10 +1,11 @@
 name: Automated Tests
 
-# Tests take time, so they are run only:
+# Tests take time, so tests succeeded in the last run are skipped, except:
 #  * when a pull request is merged
-#  * when the last tests on the branch are failed
-#  * once per TEST_INTERVAL pushes otherwise
 #  * when the workflow is run manually
+#  * once per TEST_INTERVAL pushes
+# All tests are run also when there is no record of the last run on the branch.
+# See tests/README.md.
 on:
   push:
   workflow_dispatch:
@@ -16,58 +17,10 @@ permissions:
 
 env:
   TEST_INTERVAL: 5
+  TEST_RESULTS_DIR: ${{ github.workspace }}/test-results
 
 jobs:
-  decide:
-    runs-on: ubuntu-latest
-    outputs:
-      run: ${{ steps.decide.outputs.run }}
-    steps:
-    - name: decide whether tests should be run
-      id: decide
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        # Result of the latest tests on the branch. Runs which skipped tests are
-        # ignored. "unknown" if it cannot be known.
-        last_result() {
-          local ids id result
-          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?branch=$GITHUB_REF_NAME&status=completed&per_page=20" \
-            --jq '.workflow_runs[].id') || { echo unknown; return; }
-          for id in $ids; do
-            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
-              --jq '.jobs[] | select(.name == "test") | .conclusion') || { echo unknown; return; }
-            case "$result" in
-              success|failure|timed_out) echo "$result"; return;;
-            esac
-          done
-          echo none
-        }
-
-        if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-          reason="run manually"
-        else
-          # Number of pull requests merged by the pushed commit. Tests are run
-          # also if it cannot be known.
-          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
-            --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$GITHUB_SHA\")] | length") || merged=unknown
-          if [ "$merged" != 0 ]; then
-            reason="merged pull requests: $merged"
-          elif [ $((GITHUB_RUN_NUMBER % TEST_INTERVAL)) -eq 0 ]; then
-            reason="periodic run (#$GITHUB_RUN_NUMBER)"
-          else
-            last=$(last_result)
-            if [ "$last" != success ] && [ "$last" != none ]; then
-              reason="result of the last tests: $last"
-            fi
-          fi
-        fi
-        echo "run=$([ -n "$reason" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-        echo "${reason:-tests are skipped for this push (#$GITHUB_RUN_NUMBER)}" | tee -a "$GITHUB_STEP_SUMMARY"
-
   test:
-    needs: decide
-    if: needs.decide.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -77,7 +30,56 @@ jobs:
     - uses: actions/setup-node@v6
       with:
         node-version: 22
+    - name: restore the record of the last run
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+          reason="run manually"
+        else
+          # Number of pull requests merged by the pushed commit. All tests are
+          # run also if it cannot be known.
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$GITHUB_SHA\")] | length") || merged=unknown
+          if [ "$merged" != 0 ]; then
+            reason="merged pull requests: $merged"
+          elif [ $((GITHUB_RUN_NUMBER % TEST_INTERVAL)) -eq 0 ]; then
+            reason="periodic run (#$GITHUB_RUN_NUMBER)"
+          else
+            # Only the record of the latest run is used: older ones may be
+            # obsolete.
+            last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow test.yml --branch "$GITHUB_REF_NAME" \
+              --status completed --limit 1 --json databaseId --jq '.[0].databaseId') || last=
+            if [ -z "$last" ] ||
+               ! gh run download "$last" --repo "$GITHUB_REPOSITORY" --name test-results --dir "$TEST_RESULTS_DIR"; then
+              rm -rf "$TEST_RESULTS_DIR"
+              reason="no record of the last run"
+            fi
+          fi
+        fi
+        if [ -n "$reason" ]; then
+          echo "all tests are run: $reason" | tee -a "$GITHUB_STEP_SUMMARY"
+        else
+          echo "tests succeeded in the run $last are skipped (#$GITHUB_RUN_NUMBER)" | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+    - name: count tests to be run
+      id: pending
+      run: |
+        count=$(node tests/lib/count-pending.js)
+        echo "count=$count" >> "$GITHUB_OUTPUT"
+        echo "tests to be run: $count" | tee -a "$GITHUB_STEP_SUMMARY"
     - name: show version of Firefox
+      if: steps.pending.outputs.count != '0'
       run: firefox --version
     - name: run tests
+      if: steps.pending.outputs.count != '0'
       run: make test
+    # The record is passed to the next run, also when no test is run.
+    - name: save the record
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: test-results
+        path: ${{ env.TEST_RESULTS_DIR }}
+        if-no-files-found: ignore
+        overwrite: true

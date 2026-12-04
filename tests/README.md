@@ -26,10 +26,21 @@ Scenarios for manual tests are in `scenario.md`.
 
 ## CI
 
-Tests are run on GitHub Actions (`.github/workflows/test.yml`) when a pull
-request is merged, when the last tests on the branch are failed, and once per 5
-pushes otherwise (`TEST_INTERVAL`). They can be run also manually from the
-"Actions" tab.
+Tests are run on GitHub Actions (`.github/workflows/test.yml`) for each push.
+All tests are run:
+
+* when a pull request is merged,
+* when they are run manually from the "Actions" tab,
+* once per 5 pushes (`TEST_INTERVAL`), and
+* when there is no record of the last run on the branch.
+
+Otherwise only tests not succeeded last time are run: failed ones, ones not
+finished, and new ones. So breakage of tests succeeded before is not detected
+until all tests are run again.
+
+The record is the directory specified with the environment variable
+`TEST_RESULTS_DIR`, passed to the next run as an artifact (`test-results`).
+It works also on local: tests recorded as succeeded there are skipped.
 
 ## How it works
 

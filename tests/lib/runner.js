@@ -95,7 +95,7 @@ function reportError(name, error) {
 
 // Runs failed tests again one by one, to reduce the load. Results of them are
 // updated.
-async function retry({ results, ...options }) {
+async function retry({ results, recordSuccess, ...options }) {
   for (let attempt = 1; attempt <= RETRIES; attempt++) {
     const failures = new Map(results.filter(result => !!result.error).map(result => [result.name, result]));
     if (failures.size == 0)
@@ -109,8 +109,10 @@ async function retry({ results, ...options }) {
         onResult({ name, error }) {
           const result = failures.get(name);
           console.log(`  ${error ? kindOf(error) : 'passed'}: ${name}`);
-          if (!error)
+          if (!error) {
             result.flaky = result.error;
+            recordSuccess(name);
+          }
           result.error = error;
         },
       });
@@ -170,10 +172,54 @@ function cleanUpOnSignals(task) {
   }
 }
 
+// With the environment variable TEST_RESULTS_DIR, names of succeeded tests are
+// recorded in a file per suite there, and recorded tests are not run again.
+// A test is removed from the record before it is run, so failed or interrupted
+// ones are run next time. Remove the directory to run all tests.
+async function loadPendingTests(directory) {
+  const tests = await loadTests(directory);
+  const resultsDirectory = process.env.TEST_RESULTS_DIR;
+  if (!resultsDirectory)
+    return { tests, skipped: 0, recordSuccess() {} };
+
+  const file = path.join(resultsDirectory, `${path.basename(path.dirname(path.resolve(directory)))}.json`);
+  let succeeded;
+  try {
+    succeeded = new Set(JSON.parse(fs.readFileSync(file, 'utf8')));
+  }
+  catch(error) {
+    if (error.code != 'ENOENT')
+      console.log(`all tests are run, because of a broken record: ${error.message}`);
+    succeeded = new Set();
+  }
+  const pending = tests.filter(test => !succeeded.has(test.name));
+  const save = () => {
+    fs.mkdirSync(resultsDirectory, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify([...succeeded], null, 2));
+  };
+  return {
+    tests:   pending,
+    skipped: tests.length - pending.length,
+    // This must be called before the first test, to save the record even if
+    // no test succeeds.
+    recordSuccess(name) {
+      if (name)
+        succeeded.add(name);
+      save();
+    },
+  };
+}
+
 async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon }) {
   console.log(`platform: ${platform}`);
   const begin = Date.now();
-  const tests = await loadTests(directory);
+  const { tests, skipped, recordSuccess } = await loadPendingTests(directory);
+  if (skipped > 0) {
+    console.log(`${skipped} test(s) succeeded last time are skipped`);
+    if (tests.length == 0)
+      process.exit(0);
+  }
+  recordSuccess();
   const queue = [...tests];
   const workDirectory = createWorkDirectory();
   const addon = path.join(workDirectory, 'addon');
@@ -196,6 +242,8 @@ async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon
         fixed: !!todo && !error,
         test:  tests.find(test => test.name == result.name),
       });
+      if (expected || !error)
+        recordSuccess(result.name);
       process.stdout.write(expected ? 'T' : !error ? '.' : kindOf(error) == 'Failure' ? 'F' : 'E');
     };
     const workers = await Promise.allSettled(Array.from({ length: Math.min(jobs, tests.length) }, (_value, number) =>
@@ -204,7 +252,7 @@ async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon
       .forEach(worker => console.log('\nFATAL', worker.reason));
     process.stdout.write('\n');
     if (!interrupted)
-      await retry({ results, createWorker, addon, workDirectory });
+      await retry({ results, createWorker, addon, workDirectory, recordSuccess });
   }
   catch(error) {
     console.log('\nFATAL', error);
@@ -228,4 +276,4 @@ async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon
   }
 }
 
-export { runSuites, runWithTimeout };
+export { loadPendingTests, runSuites, runWithTimeout };
