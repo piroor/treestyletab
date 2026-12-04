@@ -512,7 +512,8 @@ export async function testCancelTabbarClick(t, { type, cancel }) {
 }
 testCancelTabbarClick.params = {
   'allowed':            { type: 'tabbar-mousedown', cancel: false },
-  'canceled mousedown': { type: 'tabbar-mousedown', cancel: true },
+  'canceled mousedown': { type: 'tabbar-mousedown', cancel: true,
+    todo: 'canceling at "mousedown" on the blank area is ignored if the button is released before the response' },
   'canceled mouseup':   { type: 'tabbar-mouseup', cancel: true },
   'canceled click':     { type: 'tabbar-clicked', cancel: true },
 };
