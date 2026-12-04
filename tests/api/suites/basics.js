@@ -65,15 +65,21 @@ export async function testReady(t) {
 }
 testReady.freshDevice = true;
 
-// The pending response is settled differently by Firefox, depending on whether
-// other pages of TST like the sidebar are open.
-export async function testWaitForShutdown(t, { sidebar }) {
+// The response must be rejected regardless of pages of TST opened. Firefox
+// resolves it instead, if any page listening messages from other addons doesn't
+// keep it pending.
+export async function testWaitForShutdown(t, { sidebar, page, closeAfterSending }) {
   await t.device.closeAddonPages();
   if (sidebar)
     await t.device.showSidebar();
+  if (page)
+    await t.device.openAddonPage(page);
   await t.sleep(3000);
   await t.helper.command('sendDetached', { name: 'shutdown', message: { type: 'wait-for-shutdown' } });
   await t.sleep(500);
+  if (closeAfterSending)
+    await t.device.closeAddonPages();
+  await t.sleep(3000);
   assert.strictEqual((await t.helper.command('pending', { name: 'shutdown' })).done, false,
                      'the response must not be returned while TST is working');
   await t.device.setAddonEnabled(TST_ID, false);
@@ -82,13 +88,12 @@ export async function testWaitForShutdown(t, { sidebar }) {
   await t.device.setAddonEnabled(TST_ID, true);
   await t.sleep(10000); // wait until TST is initialized again
   await t.command('environment'); // reopen the page to send messages
-  if (sidebar)
-    assert.deepStrictEqual(result, { done: true, value: null, undefined: true });
-  else
-    assert.match(result.error || '', /Receiving end does not exist/);
+  assert.match(result.error || '', /Receiving end does not exist/);
 }
 testWaitForShutdown.params = {
-  'without pages of TST': { sidebar: false },
-  'with the sidebar':     { sidebar: true },
+  'without pages of TST':          {},
+  'with the sidebar':              { sidebar: true },
+  'with the sidebar closed later': { sidebar: true, closeAfterSending: true },
+  'with the options page':         { page: '/options/options.html' },
 };
 testWaitForShutdown.freshDevice = true;

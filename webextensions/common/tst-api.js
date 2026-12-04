@@ -796,6 +796,21 @@ const mPromisedOnBeforeUnload = new Promise((resolve, _reject) => {
 
 const mWaitingShutdownMessages = new Map();
 
+// Messages from other addons are delivered to all pages of TST. If any page
+// listening them is open and it doesn't respond to "wait-for-shutdown", Firefox
+// resolves the promise with no value instead of rejecting it, when TST is
+// unloaded. So all pages other than the background page also need to keep the
+// response pending.
+if (!Constants.IS_BACKGROUND) {
+  // This is never resolved, even if the page is closed.
+  const promisedNeverSettled = new Promise(resolve => window.addEventListener('beforeunload', () => void resolve));
+  browser.runtime.onMessageExternal.addListener(message => {
+    if (configs.APIEnabled &&
+        message?.type == kWAIT_FOR_SHUTDOWN)
+      return promisedNeverSettled;
+  });
+}
+
 function onBackendCommand(message, sender) {
   if (message?.messages)
     return Promise.all(

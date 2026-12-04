@@ -292,6 +292,11 @@ async function launchFirefox({ name, workDirectory }) {
         }
       }
       done(null);`, ADDON_ID),
+    // Opens a page of TST in a tab of the front window.
+    openAddonPage: path => runScript(`const [id, path, done] = arguments;
+      const win = Services.wm.getMostRecentWindow('navigator:browser');
+      win.gBrowser.addTrustedTab('moz-extension://' + WebExtensionPolicy.getByID(id).mozExtensionHostname + path);
+      done(null);`, ADDON_ID, path),
     // Opens the actual sidebar of TST in the front window.
     showSidebar: () => runScript(`const [id, done] = arguments;
       const win = Services.wm.getMostRecentWindow('navigator:browser');
