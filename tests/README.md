@@ -208,10 +208,21 @@ web pages.
 permissions. Pages provided by `api/secret-server.js` have marked URL, title
 and favicon, and whole of responses and notifications are scanned for the marks,
 so leaks via any property are detected. TST is installed with the permission to
-run in private windows.
+run in private windows, and also the helper addon is allowed by Firefox, so only
+permissions given by TST limit it.
+
+Private windows are used only to test that `get-tree` and notifications do not
+give information to addons not allowed to access them, and that those addons
+cannot get nor operate anything by specifying private windows (they are treated
+as not existing). Other behaviors are tested only on normal windows, on the
+assumption that Firefox guarantees TST works same in private windows. All APIs
+which give information of tabs, including ones added in future, need to be tested
+with private windows.
 
 Not tested:
 
+* the `contextMenu-shown` notification of a menu opened by a user in a private
+  window
 * actual drag and drop operations: emulated mouse events do not start drag
   sessions. Data set for the session (`data-drag-data`) and `get-drag-data` are
   tested with a synthesized `dragstart` event, and dropping is not tested.
@@ -219,9 +230,6 @@ Not tested:
   events, the menu of the page in the sub panel is opened on releasing the button,
   so it is sent before the click. It is unknown whether it is same with a real
   mouse.
-* behaviors of the sidebar in private windows
-* whether addons not allowed to access private windows can operate tabs in them:
-  only that no information is given to them is tested
 
 ## Benchmark
 

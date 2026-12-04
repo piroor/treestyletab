@@ -407,42 +407,233 @@ testPrivateWindowInNotifications.params = {
   'allowed': { privateAllowed: true },
 };
 
-// ===== behaviors in private windows =====
+// ===== operations on private windows by addons not allowed to access them =====
 
-const privateTree = async (t, name) => {
-  const item = await t.request('get-tree', { tab: t.id(name) });
-  return {
-    parent:    item.ancestorTabIds[0] == t.id('P'),
-    collapsed: item.states.includes('subtree-collapsed'),
+// Whole of the states of tabs in the private window, observed with the permission.
+async function privateWindowState(t, windowId) {
+  await t.configure({ incognitoAllowedExternalAddons: [t.helperId] });
+  const roots = await t.request('get-tree', { window: windowId });
+  const flatten = item => [{
+    id:        item.id,
+    index:     item.index,
+    parent:    item.ancestorTabIds[0] || null,
     active:    !!item.active,
-  };
+    states:    item.states.filter(state => ['subtree-collapsed', 'collapsed', 'sticky', 'test-state'].includes(state)).sort(),
+    container: item.cookieStoreId,
+  }, ...item.children.flatMap(flatten)];
+  const state = roots.flatMap(flatten);
+  await t.configure({ incognitoAllowedExternalAddons: [] });
+  return state;
+}
+
+// operations on tabs P > Q in a private window
+const OPERATIONS_ON_PRIVATE_WINDOW = {
+  'collapse-tree':               t => ({ tab: t.id('P') }),
+  'toggle-tree-collapsed':       t => ({ tab: t.id('P') }),
+  'detach':                      t => ({ tab: t.id('Q') }),
+  'outdent':                     t => ({ tab: t.id('Q') }),
+  'focus':                       t => ({ tab: t.id('Q') }),
+  'duplicate':                   t => ({ tab: t.id('P') }),
+  'group-tabs':                  t => ({ tabs: [t.id('P'), t.id('Q')] }),
+  'open-in-new-window':          t => ({ tabs: [t.id('Q')] }),
+  'reopen-in-container':         t => ({ tabs: [t.id('Q')], containerId: CONTAINER }),
+  'set-tree-structure':          (t, windowId) => ({ window: windowId, tabs: '*', structure: [-1, -1, -1] }),
+  'add-tab-state':               t => ({ tabs: [t.id('P')], state: 'test-state' }),
+  'stick-tab':                   t => ({ tab: t.id('P') }),
+  'move-to-start':               t => ({ tab: t.id('Q') }),
+  'move-to-end':                 t => ({ tab: t.id('P') }),
+  'move-up':                     t => ({ tab: t.id('Q') }),
+  'remove-tab-keeping-children': t => ({ tab: t.id('P') }),
 };
 
-export async function testOperationsInPrivateWindow(t) {
-  const windowId = await openPrivateTabs(t);
-  await useAllPermissions(t, { privateAllowed: true });
-  assert.strictEqual((await privateTree(t, 'Q')).parent, true, 'the tab opened as a child');
-
-  await t.operate('collapse-tree', { tab: t.id('P') });
-  assert.strictEqual((await privateTree(t, 'P')).collapsed, true);
-  await t.operate('expand-tree', { tab: t.id('P') });
-  assert.strictEqual((await privateTree(t, 'P')).collapsed, false);
-  await t.operate('detach', { tab: t.id('Q') });
-  assert.strictEqual((await privateTree(t, 'Q')).parent, false);
-  await t.operate('attach', { parent: t.id('P'), child: t.id('Q') });
-  assert.strictEqual((await privateTree(t, 'Q')).parent, true);
-  await t.operate('focus', { tab: t.id('Q') });
-  assert.strictEqual((await privateTree(t, 'Q')).active, true);
-
-  const created = await t.operate('create', { params: { windowId, url: t.secretUrl('R'), active: false } });
-  assert.strictEqual(created.windowId, windowId);
-}
-
-export async function testNoSecretInOperationsOnPrivateWindow(t) {
+export async function testNoOperationOnPrivateWindow(t, { type }) {
   const windowId = await openPrivateTabs(t);
   await useAllPermissions(t, { privateAllowed: false });
-  assertNoSecret(await t.operate('create', { params: { windowId, url: t.secretUrl('R'), active: false } }), 'create');
-  for (const type of ['collapse-tree', 'expand-tree', 'focus', 'duplicate', 'detach']) {
-    assertNoSecret(await t.operate(type, { tab: t.id('P') }), type);
+  const before = await privateWindowState(t, windowId);
+  assert.strictEqual(before.length, 3, 'the initial tab, P and Q');
+  assertNoSecret(await t.operate(type, OPERATIONS_ON_PRIVATE_WINDOW[type](t, windowId)));
+  assert.deepStrictEqual(await privateWindowState(t, windowId), before);
+}
+testNoOperationOnPrivateWindow.params = Object.fromEntries(Object.keys(OPERATIONS_ON_PRIVATE_WINDOW)
+  .map(type => [type, { type }]));
+
+export async function testNoTabCreatedInPrivateWindow(t) {
+  const windowId = await openPrivateTabs(t);
+  await useAllPermissions(t, { privateAllowed: false });
+  const before = await privateWindowState(t, windowId);
+  await assert.rejects(
+    t.request('create', { params: { windowId, url: t.secretUrl('R'), active: false } }),
+    /invalid windowId/
+  );
+  await t.settle();
+  assert.deepStrictEqual(await privateWindowState(t, windowId), before);
+}
+
+// A tab in a normal window cannot be moved to a position based on a private tab.
+export async function testNoPrivateReferenceTabToMove(t, { type }) {
+  const windowId = await openPrivateTabs(t);
+  await useAllPermissions(t, { privateAllowed: false });
+  const before = await privateWindowState(t, windowId);
+  const tabs = async () => (await t.tabs()).map(tab => tab.id);
+  const normalTabs = await tabs();
+  assert.strictEqual(await t.operate(type, { tab: t.id('A'), referenceTabId: t.id('P') }), false);
+  assert.deepStrictEqual(await tabs(), normalTabs);
+  assert.deepStrictEqual(await privateWindowState(t, windowId), before);
+}
+testNoPrivateReferenceTabToMove.params = {
+  'move-before': { type: 'move-before' },
+  'move-after':  { type: 'move-after' },
+};
+
+// Windows specified to APIs are treated same as windows not existing.
+const NO_SUCH_WINDOW = 999999;
+
+const outcome = async (t, type, params) => {
+  try {
+    return { value: await t.operate(type, params) };
+  }
+  catch(error) {
+    return { error: error.message.replace(/\d+/g, 'N') };
+  }
+};
+
+const WINDOW_REQUESTS = {
+  'get-tree':                    window => ({ window }),
+  'get-tree of all tabs':        window => ({ window, tabs: '*' }),
+  'get-tree of the active tab':  window => ({ window, tab: 'active' }),
+  'get-light-tree':              window => ({ window }),
+  'get-tree-structure':          window => ({ window, tabs: '*' }),
+  'get-tree of rendered tabs':   window => ({ window, tabs: '*', rendered: true }),
+  'reopen-in-container':         window => ({ window, tabs: '*', containerId: CONTAINER }),
+  'collapse-tree':               window => ({ window, tabs: '*' }),
+  'toggle-tree-collapsed':       window => ({ window, tabs: '*' }),
+  'attach':                      (window, t) => ({ window, parent: t.id('Q'), child: t.id('P') }),
+  'detach':                      (window, t) => ({ window, tab: t.id('Q') }),
+  'focus':                       (window, t) => ({ window, tab: t.id('Q') }),
+  'duplicate':                   window => ({ window, tab: 'active' }),
+  'group-tabs':                  window => ({ window, tabs: '*' }),
+  'open-in-new-window':          window => ({ window, tabs: '*' }),
+  'add-tab-state':               window => ({ window, tabs: '*', state: 'test-state' }),
+  'set-tree-structure':          window => ({ window, tabs: '*', structure: [-1, -1, -1] }),
+  'move-to-end':                 (window, t) => ({ window, tab: t.id('P') }),
+  'remove-tab-keeping-children': window => ({ window, tabs: '*' }),
+  'create':                      (window, t) => ({ params: { windowId: window, url: t.secretUrl('R'), active: false } }),
+  'start-custom-drag':           window => ({ windowId: window }),
+};
+
+export async function testPrivateWindowAsNotExisting(t, { label }) {
+  const windowId = await openPrivateTabs(t);
+  await useAllPermissions(t, { privateAllowed: false });
+  const before = await privateWindowState(t, windowId);
+  assert.strictEqual(before.length, 3, 'the initial tab, P and Q');
+  const type = label.split(' ')[0];
+  const expected = await outcome(t, type, WINDOW_REQUESTS[label](NO_SUCH_WINDOW, t));
+  const actual = await outcome(t, type, WINDOW_REQUESTS[label](windowId, t));
+  assert.deepStrictEqual(actual, expected);
+  assertNoSecret(actual);
+  assert.deepStrictEqual(await privateWindowState(t, windowId), before);
+}
+testPrivateWindowAsNotExisting.params = Object.fromEntries(Object.keys(WINDOW_REQUESTS)
+  .map(label => [label, { label }]));
+
+// opens the sidebar of the private window, and makes it the target of operations
+async function openPrivateSidebar(t, { privateAllowed }) {
+  const windowId = await openPrivateTabs(t);
+  t.windowId = windowId;
+  await t.openSidebar();
+  await useAllPermissions(t, { privateAllowed, listeningTypes: SIDEBAR_TYPES });
+  await t.reply({ scrolled: true });
+  await t.clearNotifications();
+  return windowId;
+}
+
+export async function testPrivateSidebarNotifications(t, { privateAllowed }) {
+  await openPrivateSidebar(t, { privateAllowed });
+  const substance = `${t.tabSelector('P')} tab-item-substance`;
+  await t.mouse(substance, 'mouseover');
+  await t.click(substance, { button: 0 });
+  await t.request('scroll-lock');
+  await t.sleep(300);
+  await t.mouse(substance, 'wheel', { deltaY: 3, deltaMode: 1 });
+  await t.request('scroll-unlock');
+  await t.sleep(1000);
+  const types = new Set((await t.notifications()).map(message => message.type));
+  if (privateAllowed)
+    assert(['tab-mousedown', 'scrolled'].every(type => types.has(type)), Array.from(types).join(','));
+  else
+    assert.deepStrictEqual(Array.from(types), [], 'nothing must be notified from the private window');
+}
+testPrivateSidebarNotifications.params = {
+  'not allowed': { privateAllowed: false },
+  'allowed':     { privateAllowed: true },
+};
+
+// APIs processed by the sidebar of the specified window, and their effects
+const SIDEBAR_WINDOW_REQUESTS = {
+  'contextMenu-open': {
+    params:   (window, t) => ({ window, tab: t.id('P'), left: 10, top: 10 }),
+    selector: '#tabContextMenu',
+  },
+  'fake-contextMenu-open': {
+    params:   (window, t) => ({ window, tab: t.id('P'), left: 10, top: 10 }),
+    selector: '#tabContextMenu',
+  },
+  'set-extra-contents': {
+    params:   window => ({ windowId: window, place: 'tabbar-bottom', contents: '<span id="test-content">hello</span>' }),
+    selector: '#tabbar-bottom .extra-items-container',
+    shadow:   '#test-content',
+  },
+  'override-context': {
+    params:   (window, t) => ({ windowId: window, context: 'tab', tabId: t.id('P') }),
+    selector: '#subpanel',
+  },
+};
+
+export async function testPrivateSidebarAsNotExisting(t, { type, privateAllowed }) {
+  const windowId = await openPrivateSidebar(t, { privateAllowed });
+  const { params, selector, shadow } = SIDEBAR_WINDOW_REQUESTS[type];
+  const observe = async () => {
+    const found = await t.dom(selector, { shadow });
+    return found && { text: found.text, classes: found.classes.sort(), style: found.style };
+  };
+  const before = await observe();
+  const expected = privateAllowed ? null : await outcome(t, type, params(NO_SUCH_WINDOW, t));
+  const actual = await outcome(t, type, params(windowId, t));
+  await t.sleep(500);
+  if (privateAllowed) {
+    assert.notDeepStrictEqual(await observe(), before, 'the effect must be observable');
+  }
+  else {
+    assert.deepStrictEqual(actual, expected);
+    assert.deepStrictEqual(await observe(), before);
   }
 }
+testPrivateSidebarAsNotExisting.params = Object.fromEntries(Object.keys(SIDEBAR_WINDOW_REQUESTS)
+  .flatMap(type => [
+    [`${type}, not allowed`, { type, privateAllowed: false }],
+    [`${type}, allowed`, { type, privateAllowed: true }],
+  ]));
+
+export async function testPrivateSidebarScroll(t, { privateAllowed }) {
+  await openPrivateSidebar(t, { privateAllowed });
+  // "scroll" and "stop-scroll" with "window" return no value even on normal windows
+  const result = await outcome(t, 'scroll', { tab: t.id('P') });
+  assert.strictEqual(result.value === true, privateAllowed, JSON.stringify(result));
+}
+testPrivateSidebarScroll.params = testPrivateSidebarNotifications.params;
+
+// data of tabs dragged in the sidebar of a private window
+export async function testPrivateWindowInDragData(t, { privateAllowed }) {
+  await openPrivateSidebar(t, { privateAllowed });
+  const dragged = await t.drag({
+    selector: `${t.tabSelector('P')} tab-item-substance`,
+  });
+  const type = Object.keys(dragged).find(type => type.startsWith('application/x-treestyletab-drag-data;'));
+  assert(type, Object.keys(dragged).join(', '));
+  const { value } = await outcome(t, 'get-drag-data', { id: type.match(/id=([^;&]+)/)[1] });
+  if (privateAllowed)
+    assert(secretsIn(value).includes('url:P'), JSON.stringify(value));
+  else
+    assertNoSecret(value);
+}
+testPrivateWindowInDragData.params = testPrivateSidebarNotifications.params;

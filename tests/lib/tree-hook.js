@@ -4,6 +4,7 @@ import { configs } from '/common/common.js';
 import * as Constants from '/common/constants.js';
 import * as TSTAPI from '/common/tst-api.js';
 import { Tab } from '/common/TreeItem.js';
+import { inspectElement, dragElement } from './test-dom-operations.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -116,8 +117,9 @@ export const commands = {
       method == 'bookmarks.create' ? { id: result.id } :
         method == 'tabs.group' ? result :
           method == 'windows.create' ? { id: result.id } :
-            method == 'tabs.create' || method == 'tabs.get' ? { id: result.id, url: result.url, index: result.index } :
-              null;
+            method == 'windows.get' ? { incognito: result.incognito } :
+              method == 'tabs.create' || method == 'tabs.get' ? { id: result.id, url: result.url, index: result.index } :
+                null;
   },
   // calls APIs without delays of communications with the Node process
   async apis({ calls, parallel }) {
@@ -157,27 +159,7 @@ export const commands = {
         new URLSearchParams(view.location.search).get('windowId') == windowId);
     if (!view)
       throw new Error('no sidebar page');
-    let element = view.document.querySelector(selector);
-    if (element && shadow)
-      element = (element.shadowRoot || element.openOrClosedShadowRoot)?.querySelector(shadow);
-    if (!element)
-      return null;
-    const rect = element.getBoundingClientRect();
-    const center = { clientX: rect.left + (rect.width / 2), clientY: rect.top + (rect.height / 2) };
-    for (const { type, init } of events || []) {
-      const EventClass = type == 'wheel' ? view.WheelEvent : view.MouseEvent;
-      element.dispatchEvent(new EventClass(type, { bubbles: true, cancelable: true, composed: true, view, detail: 1, ...center, ...init }));
-    }
-    return {
-      text:         element.textContent,
-      title:        element.getAttribute('title'),
-      classes:      Array.from(element.classList),
-      scrollTop:    element.scrollTop,
-      scrollTopMax: element.scrollTopMax,
-      height:       rect.height,
-      src:          element.getAttribute('src'),
-      center:       { x: center.clientX, y: center.clientY },
-    };
+    return inspectElement(view, { selector, shadow, events });
   },
   // Starts dragging of an element in the sidebar with a synthesized event,
   // because drag sessions cannot be started by emulated mouse operations.
@@ -187,12 +169,7 @@ export const commands = {
       browser.extension.getViews().find(view =>
         view.location.pathname.startsWith('/sidebar/') &&
         new URLSearchParams(view.location.search).get('windowId') == windowId);
-    let element = view.document.querySelector(selector);
-    if (shadow)
-      element = (element.shadowRoot || element.openOrClosedShadowRoot).querySelector(shadow);
-    const dataTransfer = new view.DataTransfer();
-    element.dispatchEvent(new view.DragEvent('dragstart', { bubbles: true, cancelable: true, composed: true, view, dataTransfer, ...init }));
-    return Object.fromEntries(Array.from(dataTransfer.types, type => [type, dataTransfer.getData(type)]));
+    return dragElement(view, { selector, shadow, init });
   },
   async reload() {
     setTimeout(() => browser.runtime.reload(), 500);

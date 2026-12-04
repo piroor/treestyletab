@@ -281,8 +281,36 @@ async function launchFirefox({ name, workDirectory }) {
     throw new Error('cannot select the front window');
   };
 
+  // Runs a function in the content of the page whose URL includes the string.
+  // This is available also for pages in private windows, which cannot be
+  // accessed from the background page.
+  const runInPage = async (url, operation, params) => {
+    const { value: initial } = await call('WebDriver:GetWindowHandle');
+    await call('Marionette:SetContext', { value: 'content' });
+    try {
+      // handles of tabs in the content context
+      for (const handle of await call('WebDriver:GetWindowHandles')) {
+        await call('WebDriver:SwitchToWindow', { handle, focus: false });
+        const { value: currentURL } = await call('WebDriver:GetCurrentURL');
+        if (!currentURL.includes(url))
+          continue;
+        const { value } = await call('WebDriver:ExecuteScript', {
+          script: `return (${operation})(window, arguments[0]);`,
+          args:   [params],
+        });
+        return value;
+      }
+      throw new Error(`no page: ${url}`);
+    }
+    finally {
+      await call('Marionette:SetContext', { value: 'chrome' });
+      await call('WebDriver:SwitchToWindow', { handle: initial, focus: false });
+    }
+  };
+
   const tst = channel(ADDON_ID);
   return {
+    runInPage,
     ...tst,
     call,
     channel,

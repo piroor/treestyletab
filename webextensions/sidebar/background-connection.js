@@ -131,7 +131,8 @@ async function onConnectionMessage(message) {
       break;
 
     case 'external':
-      TSTAPI.onMessageExternal.dispatch(message.message, message.sender);
+      if (TSTAPI.isSafeAtCurrentWindow(message.sender.id))
+        TSTAPI.onMessageExternal.dispatch(message.message, message.sender);
       break;
 
     default:

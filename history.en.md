@@ -29,6 +29,7 @@
        * Give `effectiveFavIconUrl` of an inactive context tab also, with the `activeTab` permission.
        * Don't give blank `effectiveFavIconUrl` cached for an addon without permissions to addons with permissions.
        * Don't send notifications about private windows to addons not allowed to access them.
+       * Don't allow addons not allowed to access private windows to operate tabs in them. Such tabs are treated as not existing, `create` fails for such a window, and commands to sidebars of such windows are ignored.
      * Specifying tabs
        * Accept aliases (`current` and so on) to specify tabs for `attach` and `detach`.
        * Apply `states` and `statesNot` parameters to filter tabs.

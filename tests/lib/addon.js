@@ -20,6 +20,7 @@ function prepareAddon(destination) {
   fs.copyFileSync(path.join(import.meta.dirname, 'test-hook.js'), path.join(destination, 'background/test-hook.js'));
   for (const [from, to] of [
     ['tree-hook.js', 'test-tree-hook.js'],
+    ['dom-operations.js', 'test-dom-operations.js'],
     ['relay.html', 'test-relay.html'],
     ['relay.js', 'test-relay.js'],
   ]) {

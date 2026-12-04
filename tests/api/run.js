@@ -33,9 +33,10 @@ async function setUpFirefox({ name, addon, workDirectory }) {
   const helper = device.channel(HELPER_ID);
   let environment;
   try {
-    // TST is allowed to run in private windows, for tests of them
+    // TST is allowed to run in private windows, for tests of them. The helper is
+    // also allowed by Firefox, so only permissions given by TST limit it.
     await device.installAddon(addon, { allowPrivateBrowsing: true });
-    await device.installAddon(path.join(workDirectory, 'helper'));
+    await device.installAddon(path.join(workDirectory, 'helper'), { allowPrivateBrowsing: true });
     await device.grantPermissions(['tabHide', 'bookmarks']);
     await wait(10000); // wait until the addon is initialized
     environment = await device.command('environment');

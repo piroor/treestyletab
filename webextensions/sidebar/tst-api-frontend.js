@@ -9,7 +9,6 @@ import { DOMUpdater } from '/extlib/dom-updater.js';
 import DOMPurify from '/extlib/purify.es.mjs';
 
 import {
-  configs,
   log as internalLogger,
   mapAndFilter,
 } from '/common/common.js';
@@ -96,8 +95,7 @@ TSTAPI.onUnregistered.addListener(addon => {
 });
 
 TSTAPI.onMessageExternal.addListener((message, sender) => {
-  if ((!configs.incognitoAllowedExternalAddons.includes(sender.id) &&
-       document.documentElement.classList.contains('incognito')))
+  if (!TSTAPI.isSafeAtCurrentWindow(sender.id))
     return;
 
   if (!message.windowId)

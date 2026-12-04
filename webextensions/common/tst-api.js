@@ -987,6 +987,9 @@ function onFrontendCommand(message, sender) {
       message.messages.map(oneMessage => onFrontendCommand(oneMessage, sender))
     );
 
+  if (!isSafeAtCurrentWindow(sender.id))
+    return;
+
   if (message &&
       typeof message == 'object' &&
       typeof message.type == 'string') {
@@ -996,9 +999,15 @@ function onFrontendCommand(message, sender) {
     if (firstPromise)
       return firstPromise;
   }
-  if (configs.incognitoAllowedExternalAddons.includes(sender.id) ||
-      !document.documentElement.classList.contains('incognito'))
-    return onCommonCommand(message, sender);
+  return onCommonCommand(message, sender);
+}
+
+// for sidebars: whether the addon can access the window of the sidebar
+export function isSafeAtCurrentWindow(addonId) {
+  return (
+    configs.incognitoAllowedExternalAddons.includes(addonId) ||
+    !document.documentElement.classList.contains('incognito')
+  );
 }
 
 if (Constants.IS_SIDEBAR) {
@@ -1335,7 +1344,18 @@ async function sanitizeMessage(message, { addonId, tabProperties, cache, isConte
 // Common utilities for request-response type API call
 // =======================================================================
 
+// Tabs in private windows are treated as not existing for addons not allowed to
+// access them, so they cannot be operated.
 export async function getTargetTabs(message, sender) {
+  const tabs = await getTargetTabsWithoutPermissionCheck(message, sender);
+  if (!sender ||
+      sender.id == browser.runtime.id ||
+      configs.incognitoAllowedExternalAddons.includes(sender.id))
+    return tabs;
+  return Array.from(tabs).filter(tab => tab && isSafeAtIncognito(sender.id, { tab }));
+}
+
+async function getTargetTabsWithoutPermissionCheck(message, sender) {
   const tabQuery = message.tabs || message.tabIds || message.tab || message.tabId;
   const windowId = message.window || message.windowId;
 

@@ -2,6 +2,7 @@
 // trees. APIs are called by the helper addon (helper/), as another addon.
 import assert from 'assert';
 import { TestContext } from '../tabs-and-trees/context.js';
+import { inspectElement, dragElement } from '../lib/dom-operations.js';
 
 const HELPER_ID = 'tst-api-test@example.com';
 
@@ -12,6 +13,7 @@ class ApiTestContext extends TestContext {
     this.secretUrl = secretUrl;
     this.helper   = helper;
     this.helperId = HELPER_ID;
+    this.privateSidebars = new Set();
   }
 
   async setUp(configs) {
@@ -116,7 +118,9 @@ class ApiTestContext extends TestContext {
 
   // opens the sidebar page in another window, instead of the actual sidebar
   async openSidebar() {
+    const { incognito } = await this.api('windows.get', this.windowId);
     const id = await this.openWindow({
+      incognito,
       url:    `${this.k.kSHORTHAND_URIS.tabbar}?windowId=${this.windowId}`,
       type:   'popup',
       width:  600,
@@ -129,11 +133,28 @@ class ApiTestContext extends TestContext {
     );
     assert(pong, 'failed to initialize sidebar within 5 sec');
     await this.sleep(500);
+    if (incognito)
+      this.privateSidebars.add(this.windowId);
     return id;
+  }
+
+  // Sidebar pages in private windows are accessed directly, because the
+  // background page cannot access them.
+  inPrivateSidebar(operation, params) {
+    return this.device.runInPage(`/sidebar/sidebar.html?windowId=${this.windowId}`, operation, params);
+  }
+
+  // starts dragging of an element in the sidebar, and returns the drag data
+  drag(params) {
+    return this.privateSidebars.has(this.windowId) ?
+      this.inPrivateSidebar(dragElement, params) :
+      this.command('sidebarDrag', { windowId: this.windowId, ...params });
   }
 
   // Inspects an element in the sidebar page, and dispatches events to it.
   dom(selector, { events, shadow } = {}) {
+    if (this.privateSidebars.has(this.windowId))
+      return this.inPrivateSidebar(inspectElement, { selector, shadow, events });
     return this.command('sidebarDom', { windowId: this.windowId, selector, shadow, events });
   }
 

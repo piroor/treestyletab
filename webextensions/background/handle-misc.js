@@ -668,6 +668,12 @@ function onMessage(message, sender) {
   }
 }
 
+// Whether the reference tab of a move command is accessible by the addon.
+function isSafeReferenceTab(message, sender) {
+  const tab = Tab.get(message.referenceTabId || message.referenceTab);
+  return !tab || TSTAPI.isSafeAtIncognito(sender.id, { tab });
+}
+
 // This must be synchronous and return Promise on demand, to avoid
 // blocking to other listeners.
 function onMessageExternal(message, sender) {
@@ -913,6 +919,8 @@ function onMessageExternal(message, sender) {
     case TSTAPI.kMOVE_BEFORE:
       return (async () => {
         const tabs = await TSTAPI.getTargetTabs(message, sender);
+        if (!isSafeReferenceTab(message, sender))
+          return TSTAPI.formatResult(Array.from(tabs, () => false), message);
         const results = await doProgressively(
           tabs,
           tab => Commands.moveBefore(tab, message),
@@ -924,6 +932,8 @@ function onMessageExternal(message, sender) {
     case TSTAPI.kMOVE_AFTER:
       return (async () => {
         const tabs = await TSTAPI.getTargetTabs(message, sender);
+        if (!isSafeReferenceTab(message, sender))
+          return TSTAPI.formatResult(Array.from(tabs, () => false), message);
         const results = await doProgressively(
           tabs,
           tab => Commands.moveAfter(tab, message),
@@ -952,7 +962,8 @@ function onMessageExternal(message, sender) {
       return (async () => {
         const windowId = message.params.windowId;
         const win = TabsStore.windows.get(windowId);
-        if (!win)
+        if (!win ||
+            !TSTAPI.isSafeAtIncognito(sender.id, { windowId }))
           throw new Error(`invalid windowId ${windowId}: it must be valid window id`);
         win.bypassTabControlCount++;
         const tab = await TabsOpen.openURIInTab(message.params, { windowId });
@@ -1158,18 +1169,27 @@ function onMessageExternal(message, sender) {
 
     case TSTAPI.kSTART_CUSTOM_DRAG:
       return (async () => {
+        const windowId = message.windowId || (await browser.windows.getLastFocused({ populate: false }).catch(ApiTabs.createErrorHandler())).id;
+        if (!TSTAPI.isSafeAtIncognito(sender.id, { windowId }))
+          return;
         SidebarConnection.sendMessage({
-          type:     Constants.kNOTIFY_TAB_MOUSEDOWN_EXPIRED,
-          windowId: message.windowId || (await browser.windows.getLastFocused({ populate: false }).catch(ApiTabs.createErrorHandler())).id,
-          button:   message.button || 0
+          type:   Constants.kNOTIFY_TAB_MOUSEDOWN_EXPIRED,
+          windowId,
+          button: message.button || 0
         });
       })();
 
     case TSTAPI.kOPEN_ALL_BOOKMARKS_WITH_STRUCTURE:
-      return Commands.openAllBookmarksWithStructure(
-        message.id || message.bookmarkId,
-        { discarded: message.discarded, recursively: !!message.recursively }
-      );
+      return (async () => {
+        // bookmarks are opened in the current window
+        const windowId = TabsStore.getCurrentWindowId() || (await browser.windows.getCurrent()).id;
+        if (!TSTAPI.isSafeAtIncognito(sender.id, { windowId }))
+          return;
+        return Commands.openAllBookmarksWithStructure(
+          message.id || message.bookmarkId,
+          { discarded: message.discarded, recursively: !!message.recursively }
+        );
+      })();
 
     case TSTAPI.kSET_TOOLTIP_TEXT:
       return (async () => {
