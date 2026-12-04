@@ -4,7 +4,7 @@ import { configs } from '/common/common.js';
 import * as Constants from '/common/constants.js';
 import * as TSTAPI from '/common/tst-api.js';
 import { Tab } from '/common/TreeItem.js';
-import { inspectElement, dragElement } from './test-dom-operations.js';
+import { inspectElement, dragElement, dragAndDrop } from './test-dom-operations.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -170,6 +170,12 @@ export const commands = {
         view.location.pathname.startsWith('/sidebar/') &&
         new URLSearchParams(view.location.search).get('windowId') == windowId);
     return dragElement(view, { selector, shadow, init });
+  },
+  async sidebarDragAndDrop({ windowId, ...params }) {
+    const view = browser.extension.getViews().find(view =>
+      view.location.pathname.startsWith('/sidebar/') &&
+      new URLSearchParams(view.location.search).get('windowId') == windowId);
+    return dragAndDrop(view, params);
   },
   async reload() {
     setTimeout(() => browser.runtime.reload(), 500);

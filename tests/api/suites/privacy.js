@@ -637,3 +637,40 @@ export async function testPrivateWindowInDragData(t, { privateAllowed }) {
     assertNoSecret(value);
 }
 testPrivateWindowInDragData.params = testPrivateSidebarNotifications.params;
+
+// The menu is opened by a real Ctrl-right-click on the actual sidebar of a
+// private window. The menu emulated by TST is opened with it.
+export async function testPrivateMenuOpenedByUser(t, { privateAllowed }) {
+  const windowId = await openPrivateTabs(t);
+  await useAllPermissions(t, { privateAllowed, listeningTypes: ['contextMenu-shown'] });
+  t.usesActualSidebar = true;
+  await t.device.showSidebar();
+  assert(await t.waitFor(
+    () => t.send({ type: t.k.kCOMMAND_PING_TO_SIDEBAR, windowId }).catch(() => null),
+    pong => !!pong,
+    10000
+  ), 'the sidebar must be shown');
+  await t.sleep(1000);
+  await t.clearNotifications();
+  // on the first tab, because the sidebar cannot be inspected
+  const base = await t.device.sidebarPosition();
+  const pause = { type: 'pause', duration: 0 };
+  const control = String.fromCharCode(0xE009);
+  await t.device.performActions([
+    { type: 'key', id: 'keyboard', actions: [{ type: 'keyDown', value: control }, pause, pause, { type: 'keyUp', value: control }] },
+    { type:       'pointer', id:         'mouse', parameters: { pointerType: 'mouse' }, actions:    [
+      { type: 'pointerMove', duration: 0, x: Math.round(base.x + 60), y: Math.round(base.y + 12) },
+      { type: 'pointerDown', button: 2 },
+      { type: 'pointerUp', button: 2 },
+      pause,
+    ] },
+  ]);
+  await t.sleep(1500);
+  const shown = await t.notificationsOf('contextMenu-shown');
+  if (privateAllowed)
+    assert.strictEqual(shown[0]?.tab?.windowId, windowId, JSON.stringify(shown));
+  else
+    assert.deepStrictEqual(await t.notifications(), []);
+}
+testPrivateMenuOpenedByUser.params = testPrivateSidebarNotifications.params;
+testPrivateMenuOpenedByUser.freshDevice = true;

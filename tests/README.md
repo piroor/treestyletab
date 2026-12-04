@@ -157,6 +157,11 @@ Optionally (also for tests of APIs):
 * `setup(t)` exported by the file: called before each test.
 * `windowParams` exported by the file: parameters of the window of each test.
 
+`tabs-and-trees/suites/drag-and-drop.js` tests dropping on the sidebar with
+synthesized drag events (`lib/dom-operations.js`). Behaviors of Firefox itself
+about drag sessions are not tested, and moving tabs between windows by dropping
+on another sidebar is not tested.
+
 ## Tests of sending tabs to devices
 
 They are written in `sync/suites/`. Each test receives operations defined in
@@ -221,11 +226,12 @@ with private windows.
 
 Not tested:
 
-* the `contextMenu-shown` notification of a menu opened by a user in a private
-  window
 * actual drag and drop operations: emulated mouse events do not start drag
-  sessions. Data set for the session (`data-drag-data`) and `get-drag-data` are
-  tested with a synthesized `dragstart` event, and dropping is not tested.
+  sessions. Data set for the session (`data-drag-data`), `get-drag-data` and
+  dropping are tested with synthesized drag events (see also
+  `tabs-and-trees/suites/drag-and-drop.js`).
+* the `contextMenu-shown` notification of the native context menu opened by a
+  user in a private window: only the menu emulated by TST is tested.
 * `override-context` sent while the right button is pressed: with emulated
   events, the menu of the page in the sub panel is opened on releasing the button,
   so it is sent before the click. It is unknown whether it is same with a real

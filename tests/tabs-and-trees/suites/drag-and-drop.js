@@ -1,0 +1,127 @@
+// Tests of dropping on the sidebar. The sidebar page is opened in another window,
+// and drag and drop operations are emulated with synthesized events, because drag
+// sessions cannot be started by emulated mouse operations.
+import assert from 'assert';
+import { setup as openSidebar } from './sidebar.js';
+
+export const windowParams = { width: 800, height: 600 };
+
+const substance = (t, name) => `#tab-${t.id(name)} tab-item-substance`;
+
+export async function setup(t) {
+  await openSidebar(t);
+  await t.configure({ autoCollapseExpandSubtreeOnAttach: false });
+  await t.openTabs(`
+    A
+    B
+    C
+  `);
+  await t.sleep(500);
+}
+
+async function drop(t, params) {
+  const result = await t.command('sidebarDragAndDrop', { windowId: t.windowId, ...params });
+  await t.sleep(300);
+  await t.settle();
+  return result;
+}
+
+export async function testDropTab(t, { from, to, at, expected }) {
+  const result = await drop(t, { from: substance(t, from), to: substance(t, to), at });
+  assert(result.accepted, 'the tab must be droppable');
+  await t.assertTree(expected);
+}
+testDropTab.params = {
+  'on a tab': { from:     'C', to:       'A', at:       0.5, expected: `
+    A
+      C
+    B
+  ` },
+  'above a tab': { from:     'C', to:       'A', at:       0.1, expected: `
+    C
+    A
+    B
+  ` },
+  'below a tab': { from:     'A', to:       'C', at:       0.9, expected: `
+    B
+    C
+    A
+  ` },
+};
+
+export async function testDropTree(t) {
+  await drop(t, { from: substance(t, 'B'), to: substance(t, 'A') });
+  await drop(t, { from: substance(t, 'A'), to: substance(t, 'C') });
+  await t.assertTree(`
+    C
+      A
+        B
+  `);
+}
+
+export async function testDropTabOnItsDescendant(t) {
+  await drop(t, { from: substance(t, 'B'), to: substance(t, 'A') });
+  const result = await drop(t, { from: substance(t, 'A'), to: substance(t, 'B') });
+  assert.strictEqual(result.dropEffect, 'move');
+  await t.assertTree(`
+    B
+      A
+    C
+  `);
+}
+
+// Firefox gives "copy" as the drop effect while the accel key is pressed.
+export async function testDropTabToCopy(t) {
+  const count = (await t.tabs()).length;
+  const result = await drop(t, { from: substance(t, 'C'), to: substance(t, 'A'), dropEffect: 'copy', init: { ctrlKey: true } });
+  assert.strictEqual(result.dropEffect, 'copy');
+  const tabs = await t.waitFor(() => t.tabs(), tabs => tabs.length > count);
+  const copy = tabs.find(tab => tab.url == 'about:blank?C' && tab.id != t.id('C'));
+  assert(copy, 'the tab must be duplicated');
+  assert.strictEqual(copy.parentId, t.id('A'));
+  assert(!tabs.find(tab => tab.id == t.id('C')).parentId, 'the source is not moved');
+}
+
+export async function testDropLink(t, { at, expectedParent }) {
+  const url = 'about:blank?dropped';
+  await drop(t, { to: substance(t, 'B'), at, data: { 'text/uri-list': url }, dropEffect: 'link' });
+  const dropped = await t.waitFor(
+    async () => (await t.tabs()).find(tab => tab.url == url),
+    tab => !!tab
+  );
+  assert(dropped, 'a tab must be opened');
+  if (expectedParent)
+    assert.strictEqual(dropped.parentId, t.id(expectedParent));
+  else
+    assert.strictEqual(dropped.index, (await t.api('tabs.get', t.id('B'))).index - 1);
+}
+testDropLink.params = {
+  // a link dropped on a tab is loaded in the tab by default
+  'above a tab': { at: 0.1, expectedParent: null },
+};
+
+export async function testDropTabOutside(t) {
+  // a drop which nobody accepts, on outside of the sidebar
+  const windowId = await t.command('sidebarDragAndDrop', {
+    windowId:   t.windowId,
+    from:       substance(t, 'C'),
+    to:         'body',
+    dropEffect: 'none',
+    outside:    true,
+  }).then(() => t.windowId);
+  const tab = await t.waitFor(
+    async () => (await t.command('tabs', {})).find(tab => tab.id == t.id('C')),
+    tab => tab.windowId != windowId
+  );
+  assert.notStrictEqual(tab.windowId, windowId);
+}
+
+export async function testDropTabOnBlankArea(t) {
+  await drop(t, { from: substance(t, 'B'), to: substance(t, 'A') });
+  await drop(t, { from: substance(t, 'B'), to: '#tabbar', at: 0.9 });
+  await t.assertTree(`
+    A
+    C
+    B
+  `);
+}

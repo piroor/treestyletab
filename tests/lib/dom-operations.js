@@ -38,3 +38,52 @@ export function dragElement(view, { selector, shadow, init }) {
   element.dispatchEvent(new view.DragEvent('dragstart', { bubbles: true, cancelable: true, composed: true, view, dataTransfer, ...init }));
   return Object.fromEntries(Array.from(dataTransfer.types, type => [type, dataTransfer.getData(type)]));
 }
+
+// Drags an element and drops it on another one, with synthesized events. "at" is
+// the vertical position in the destination, as a ratio of its height. Without
+// "from", data given as "data" is dragged from outside. With "outside", the
+// source is dropped on outside of the window.
+// Events are separated by waits like actual operations, because TST records the
+// state of dragging with a delay.
+export async function dragAndDrop(view, { from, to, at = 0.5, data = {}, dropEffect = 'move', outside = false, init = {} }) {
+  const source = from && view.document.querySelector(from);
+  const destination = view.document.querySelector(to);
+  const dataTransfer = new view.DataTransfer();
+  for (const [type, value] of Object.entries(data)) {
+    dataTransfer.setData(type, value);
+  }
+  const rect = destination.getBoundingClientRect();
+  const point = { clientX: rect.left + (rect.width / 2), clientY: rect.top + (rect.height * at) };
+  const dispatch = (element, type, position = {}) => {
+    const event = new view.DragEvent(type, { bubbles: true, cancelable: true, composed: true, view, dataTransfer, ...position, ...init });
+    element.dispatchEvent(event);
+    return event;
+  };
+  if (source)
+    dispatch(source, 'dragstart');
+  if (outside) {
+    // nothing is entered, and dragging ends far from the window
+    await new view.Promise(resolve => view.setTimeout(resolve, 200));
+    dataTransfer.dropEffect = dropEffect;
+    dispatch(source, 'dragend', { screenX: 5000, screenY: 5000 });
+    return null;
+  }
+  dataTransfer.dropEffect = dropEffect;
+  dispatch(destination, 'dragenter', point);
+  const enterDropEffect = dataTransfer.dropEffect;
+  // Firefox initializes the drop effect for each event
+  dataTransfer.dropEffect = dropEffect;
+  const wait = () => new view.Promise(resolve => view.setTimeout(resolve, 200));
+  const over = dispatch(destination, 'dragover', point);
+  const result = {
+    accepted:   over.defaultPrevented,
+    enterDropEffect,
+    dropEffect: dataTransfer.dropEffect,
+  };
+  await wait();
+  dispatch(destination, 'drop', point);
+  await wait();
+  if (source)
+    dispatch(source, 'dragend', point);
+  return result;
+}
