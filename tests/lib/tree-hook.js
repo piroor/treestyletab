@@ -113,9 +113,11 @@ export const commands = {
     const [namespace, name] = method.split('.');
     const result = await browser[namespace][name](...args);
     return result === undefined ? null :
-      method == 'windows.create' ? { id: result.id } :
-        method == 'tabs.create' || method == 'tabs.get' ? { id: result.id, url: result.url, index: result.index } :
-          null;
+      method == 'bookmarks.create' ? { id: result.id } :
+        method == 'tabs.group' ? result :
+          method == 'windows.create' ? { id: result.id } :
+            method == 'tabs.create' || method == 'tabs.get' ? { id: result.id, url: result.url, index: result.index } :
+              null;
   },
   // calls APIs without delays of communications with the Node process
   async apis({ calls, parallel }) {
@@ -145,6 +147,36 @@ export const commands = {
   },
   async settle(options) {
     return settle(options);
+  },
+  // inspects an element in a sidebar page, and dispatches events to it
+  async sidebarDom({ windowId, selector, shadow, events }) {
+    const view = browser.extension.getViews().find(view =>
+      view.location.pathname.startsWith('/sidebar/') &&
+      new URLSearchParams(view.location.search).get('windowId') == windowId);
+    if (!view)
+      throw new Error('no sidebar page');
+    let element = view.document.querySelector(selector);
+    if (element && shadow)
+      element = (element.shadowRoot || element.openOrClosedShadowRoot)?.querySelector(shadow);
+    if (!element)
+      return null;
+    const rect = element.getBoundingClientRect();
+    const center = { clientX: rect.left + (rect.width / 2), clientY: rect.top + (rect.height / 2) };
+    for (const { type, init } of events || []) {
+      const EventClass = type == 'wheel' ? view.WheelEvent : view.MouseEvent;
+      element.dispatchEvent(new EventClass(type, { bubbles: true, cancelable: true, composed: true, view, detail: 1, ...center, ...init }));
+    }
+    return {
+      text:         element.textContent,
+      title:        element.getAttribute('title'),
+      classes:      Array.from(element.classList),
+      scrollTop:    element.scrollTop,
+      scrollTopMax: element.scrollTopMax,
+      height:       rect.height,
+    };
+  },
+  async reload() {
+    setTimeout(() => browser.runtime.reload(), 500);
   },
   // sends a message to TST from another page
   async sendMessage({ message, sanitizedTab, wait: shouldWait = true }) {

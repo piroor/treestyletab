@@ -3,6 +3,7 @@ import { globals, languageOptions, plugins, rules } from '../webextensions/eslin
 
 // modules injected into a copy of the addon
 const ADDON_MODULES = [
+  'api/helper/*.js',
   'dom-updater/benchmark.js',
   'lib/relay.js',
   'lib/test-hook.js',

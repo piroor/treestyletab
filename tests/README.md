@@ -4,9 +4,10 @@ Run `make test` at the root of the project.
 
 | Command | Tests |
 |---|---|
-| `make test` | `make test-tabs-and-trees` and `make test-sync` |
+| `make test` | `make test-tabs-and-trees`, `make test-sync` and `make test-api` |
 | `make test-tabs-and-trees` | behaviors of tabs and trees (`tests/tabs-and-trees/suites/`) |
 | `make test-sync` | features to send tabs to other devices (`tests/sync/`) |
+| `make test-api` | APIs for other addons (`tests/api/`) |
 | `make test-dom-updater` | benchmark of DOMUpdater and morphdom (`tests/dom-updater/`, not included in `make test`) |
 
 Scenarios for manual tests are in `scenario.md`.
@@ -38,7 +39,7 @@ pushes otherwise (`TEST_INTERVAL`). They can be run also manually from the
   installed temporarily. The original source is not modified.
 * Tests run on Node.js. Test only modules in the background page just operate and
   observe tabs, on commands given via `storage.sync`.
-* Tests of both are run by the common runner (`lib/runner.js`).
+* Tests except the benchmark are run by the common runner (`lib/runner.js`).
 * `sync/run.js` uses two Firefox instances as two devices. Firefox Sync is
   emulated by copying items of `storage.sync` between them, so the actual
   synchronization is not tested and no account is required.
@@ -63,6 +64,57 @@ called before the addon is installed.
 
 `TESTS`, `TIMING` and `JOBS` are available same as for tests of tabs and trees.
 `JOBS` is the number of pairs of Firefox instances (2 by default).
+
+## Tests of APIs
+
+`api/suites/` tests APIs described in the
+[wiki](https://github.com/piroor/treestyletab/wiki/API-for-other-addons).
+A test only addon (`api/helper/`) is installed together with TST, to call APIs
+and to receive notifications as another addon. Operations are defined in
+`api/context.js`, in addition to ones of tests of tabs and trees:
+
+```js
+export async function testTreeAttached(t) {
+  await t.register({ listeningTypes: ['tree-attached'] });
+  await t.openTabs(/* ... */);
+  await t.operate('attach', { parent: t.id('A'), child: t.id('B') });
+  await t.waitNotification('tree-attached');
+}
+```
+
+`autoCollapseExpandSubtreeOnAttach` and `autoCollapseExpandSubtreeOnSelect`
+are disabled by default in these tests. A test with the property `freshDevice`
+uses its own Firefox.
+
+The sidebar page is opened in another window instead of the actual sidebar, and
+mouse operations are emulated with synthesized events.
+
+`api/suites/privacy.js` tests that information is not given without
+permissions. Pages provided by `api/secret-server.js` have marked URL, title
+and favicon, and whole of responses and notifications are scanned for the marks,
+so leaks via any property are detected. TST is installed with the permission to
+run in private windows.
+
+Not tested:
+
+* `try-expand-tree-from-long-press-ctrl-key`,
+  `try-expand-tree-from-end-tab-switch` and
+  `try-redirect-focus-from-collaped-tab` (keyboard operations are required)
+* `try-expand-tree-from-focused-bundled-parent`
+* `contextMenu-click` etc. via Firefox's native context menu, and `fake-`
+  prefixed types
+* canceling of the default action of clicks on the blank area of the tab bar
+* behaviors in private windows, except information given to other addons
+* `extra-contents-*` notifications, `set-extra-contents-properties`,
+  `focus-to-extra-contents`, and APIs of sub panels (`override-context`,
+  `get-drag-data` and so on)
+
+## Known problems
+
+A test (or an item of `params`) with the property `todo` is expected to fail, by
+a problem of TST described with its value. Such failures don't make the result
+failed. They are listed after the tests, with errors if `KNOWN_ERRORS=1`. When a
+test with `todo` passes, it is reported to remove the property.
 
 ## Flaky tests
 

@@ -1,6 +1,6 @@
 PACKAGE_NAME = treestyletab
 
-.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors test prepare-test test-tabs-and-trees test-sync test-dom-updater
+.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors test prepare-test test-tabs-and-trees test-sync test-api test-dom-updater
 
 all: xpi
 
@@ -35,6 +35,7 @@ test: prepare-test
 	status=0; \
 	node tests/tabs-and-trees/run.js || status=1; \
 	node tests/sync/run.js || status=1; \
+	node tests/api/run.js || status=1; \
 	exit $$status
 
 prepare-test:
@@ -45,6 +46,9 @@ test-tabs-and-trees: prepare-test
 
 test-sync: prepare-test
 	node tests/sync/run.js
+
+test-api: prepare-test
+	node tests/api/run.js
 
 # Benchmark, not included in "make test"
 test-dom-updater: prepare-test

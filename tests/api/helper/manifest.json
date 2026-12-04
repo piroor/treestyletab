@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "TST API test helper",
+  "version": "1",
+  "description": "Test only addon calling APIs of Tree Style Tab",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "tst-api-test@example.com"
+    }
+  },
+  "permissions": ["storage"],
+  "background": {
+    "scripts": ["background.js"]
+  }
+}

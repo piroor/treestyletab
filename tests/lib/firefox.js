@@ -218,28 +218,56 @@ async function launchFirefox({ name, workDirectory }) {
 
   // Accesses the storage.sync of the addon. This is used both to control the
   // addon and to emulate synchronization by Firefox Sync.
-  const accessStorage = async (method, arg) => {
+  const accessStorage = async (addonId, method, arg) => {
     const { value: result } = await call('WebDriver:ExecuteAsyncScript', {
       script: `const [method, arg, id, done] = arguments;
         const { extensionStorageSync } = ChromeUtils.importESModule('resource://gre/modules/ExtensionStorageSync.sys.mjs');
         extensionStorageSync[method]({ id }, arg, {}).then(value => done({ value }), error => done({ error: String(error) }));`,
-      args: [method, arg, ADDON_ID],
+      args: [method, arg, addonId],
     });
     if (result.error)
       throw new Error(result.error);
     return result.value;
   };
 
-  let lastCommandId = 0;
+  // Operations for an addon. "command" runs a command defined in test-hook.js,
+  // or in a test only addon using the same protocol.
+  const channel = addonId => {
+    let lastCommandId = 0;
+    return {
+      get:    () => accessStorage(addonId, 'get', null),
+      set:    items => accessStorage(addonId, 'set', items),
+      remove: keys => accessStorage(addonId, 'remove', keys),
+      async command(command, args, timeout = 60000) {
+        const id = ++lastCommandId;
+        await this.set({ testcmd: { id, command, args } });
+        for (let elapsed = 0; elapsed < timeout; elapsed += 20) {
+          await wait(20);
+          const items = await this.get();
+          if (items.testresult?.id !== id)
+            continue;
+          const { value, error } = JSON.parse(Array.from(
+            { length: items.testresult.parts },
+            (_value, i) => items[`testresult:${i}`]
+          ).join(''));
+          if (error)
+            throw new Error(error);
+          return value;
+        }
+        throw new Error(`timeout: ${name} ${command}`);
+      },
+    };
+  };
+
+  const tst = channel(ADDON_ID);
   return {
+    ...tst,
     call,
-    get:      () => accessStorage('get', null),
-    set:      items => accessStorage('set', items),
-    remove:   keys => accessStorage('remove', keys),
+    channel,
     messages: async () => Object.fromEntries(
-      Object.entries(await accessStorage('get', null)).filter(([key]) => key.startsWith('message:'))
+      Object.entries(await tst.get()).filter(([key]) => key.startsWith('message:'))
     ),
-    installAddon:     directory => call('Addon:Install', { path: toFirefoxPath(directory), temporary: true }),
+    installAddon:     (directory, options = {}) => call('Addon:Install', { path: toFirefoxPath(directory), temporary: true, ...options }),
     // Grants optional permissions, which are granted by users in actual cases.
     grantPermissions: permissions => call('WebDriver:ExecuteAsyncScript', {
       script: `const [permissions, id, done] = arguments;
@@ -251,25 +279,6 @@ async function launchFirefox({ name, workDirectory }) {
       if (error)
         throw new Error(error);
     }),
-    // Runs a command defined in test-hook.js
-    async command(command, args, timeout = 60000) {
-      const id = ++lastCommandId;
-      await this.set({ testcmd: { id, command, args } });
-      for (let elapsed = 0; elapsed < timeout; elapsed += 20) {
-        await wait(20);
-        const items = await this.get();
-        if (items.testresult?.id !== id)
-          continue;
-        const { value, error } = JSON.parse(Array.from(
-          { length: items.testresult.parts },
-          (_value, i) => items[`testresult:${i}`]
-        ).join(''));
-        if (error)
-          throw new Error(error);
-        return value;
-      }
-      throw new Error(`timeout: ${name} ${command}`);
-    },
     async quit() {
       await Promise.race([call('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), wait(5000)]);
       await wait(500);

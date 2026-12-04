@@ -26,6 +26,8 @@ function testsIn(suite) {
         suite,
         run,
         params,
+        // reason why the test is expected to fail, for known problems
+        todo: params?.todo || run.todo,
       }));
     });
 }
@@ -76,7 +78,7 @@ async function runWorker({ createWorker, queue, onResult, ...options }) {
       const test = queue.shift();
       const startAt = Date.now();
       const error = await worker.run(test).catch(error => error);
-      onResult({ name: test.name, duration: Date.now() - startAt, error });
+      onResult({ name: test.name, duration: Date.now() - startAt, error, todo: test.todo });
     }
   }
   finally {
@@ -137,6 +139,22 @@ function reportFlakyTests(results) {
                       `### Flaky tests\n\n${results.map(({ name }) => `* \`${name}\`\n`).join('')}\n`);
 }
 
+// Reports tests failed by known problems (with the property "todo").
+function reportKnownProblems(results) {
+  const known = results.filter(result => !!result.known);
+  if (known.length > 0) {
+    console.log(`\n${known.length} test(s) failed by known problem(s):`);
+    for (const { name, known: { todo, error } } of known) {
+      console.log(`  ${name}\n    ${todo}`);
+      if (process.env.KNOWN_ERRORS)
+        reportError(name, error);
+    }
+  }
+  for (const { name } of results.filter(result => result.fixed)) {
+    console.log(`\npassed unexpectedly, "todo" can be removed: ${name}`);
+  }
+}
+
 // Firefox instances must not be left even if the runner is interrupted.
 function cleanUpOnSignals(task) {
   let cleaning = false;
@@ -168,9 +186,17 @@ async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon
   });
   try {
     prepare(addon);
-    const onResult = result => {
-      results.push({ ...result, test: tests.find(test => test.name == result.name) });
-      process.stdout.write(!result.error ? '.' : result.error.code == 'ERR_ASSERTION' ? 'F' : 'E');
+    const onResult = ({ todo, error, ...result }) => {
+      // failures of known problems are not errors
+      const expected = !!todo && !!error;
+      results.push({
+        ...result,
+        error: expected ? null : error,
+        known: expected ? { todo, error } : null,
+        fixed: !!todo && !error,
+        test:  tests.find(test => test.name == result.name),
+      });
+      process.stdout.write(expected ? 'T' : !error ? '.' : kindOf(error) == 'Failure' ? 'F' : 'E');
     };
     const workers = await Promise.allSettled(Array.from({ length: Math.min(jobs, tests.length) }, (_value, number) =>
       runWorker({ createWorker, number, addon, workDirectory, queue, onResult })));
@@ -188,6 +214,7 @@ async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon
       await removeWorkDirectory(workDirectory);
       const failures = results.filter(result => !!result.error);
       const flaky = results.filter(result => !!result.flaky && !result.error);
+      reportKnownProblems(results);
       reportFlakyTests(flaky);
       for (const { name, error } of failures) {
         reportError(name, error);

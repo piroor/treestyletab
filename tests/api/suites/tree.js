@@ -1,0 +1,208 @@
+// APIs to modify tree structure
+import assert from 'assert';
+import { TREE } from '../helpers.js';
+
+export async function setup(t) {
+  await t.openTabs(TREE);
+}
+
+export async function testCreate(t) {
+  const item = await t.operate('create', { params: { windowId: t.windowId, url: 'about:blank?new', active: false } });
+  assert.strictEqual(item.windowId, t.windowId);
+  t.ids.set('H', item.id);
+  assert.strictEqual((await t.tab('H')).parentId, null);
+}
+
+export async function testCreateAsChild(t) {
+  const item = await t.operate('create', { params: {
+    windowId:    t.windowId,
+    url:         'about:blank?new',
+    openerTabId: t.id('E'),
+    active:      false,
+  } });
+  t.ids.set('H', item.id);
+  assert.strictEqual((await t.tab('H')).parentId, t.id('E'));
+}
+
+export async function testOpenChildWithOpenerTabId(t) {
+  await t.open('H', { openerTabId: t.id('E'), url: 'about:blank?H', active: false });
+  await t.settle();
+  assert.strictEqual((await t.tab('H')).parentId, t.id('E'));
+}
+
+export async function testIndent(t, { type, followChildren, expected }) {
+  assert.strictEqual(await t.operate(type, { tab: t.id('E'), followChildren }), true);
+  await t.assertTree(expected);
+}
+const INDENTED_ALONE = `
+  A
+    B
+      C
+    D
+    E
+  F
+  G
+`;
+const INDENTED_WITH_CHILDREN = `
+  A
+    B
+      C
+    D
+    E
+      F
+  G
+`;
+testIndent.params = {
+  'indent':                  { type: 'indent', followChildren: false, expected: INDENTED_ALONE },
+  'demote':                  { type: 'demote', followChildren: false, expected: INDENTED_ALONE },
+  'indent with descendants': { type: 'indent', followChildren: true, expected: INDENTED_WITH_CHILDREN },
+};
+
+export async function testOutdent(t, { type, followChildren, expected }) {
+  assert.strictEqual(await t.operate(type, { tab: t.id('B'), followChildren }), true);
+  await t.assertTree(expected);
+}
+testOutdent.params = {
+  'outdent with descendants': { type:           'outdent', followChildren: true, expected:       `
+    A
+      D
+    B
+      C
+    E
+      F
+    G
+  ` },
+  'promote with descendants': { type:           'promote', followChildren: true, expected:       `
+    A
+      D
+    B
+      C
+    E
+      F
+    G
+  ` },
+  'outdent alone': {
+    type:           'outdent',
+    followChildren: false,
+    todo:           'outdent without "followChildren" breaks the order of tabs: the promoted child is left after the outdented tab (background/commands.js)',
+    expected:       ['A', 'A => C', 'A => D', 'B', 'E', 'E => F', 'G'] },
+};
+
+export async function testAttach(t) {
+  assert.strictEqual(await t.operate('attach', { parent: t.id('G'), child: t.id('B') }), true);
+  await t.assertTree(`
+    A
+      D
+    E
+      F
+    G
+      B
+        C
+  `);
+}
+
+export async function testAttachWithPosition(t, { position, reference, expected }) {
+  await t.operate('attach', { parent: t.id('A'), child: t.id('G'), [position]: t.id(reference) });
+  await t.assertTree(expected);
+}
+const ATTACHED_BETWEEN = `
+  A
+    B
+      C
+    G
+    D
+  E
+    F
+`;
+testAttachWithPosition.params = {
+  insertBefore: { position: 'insertBefore', reference: 'D', expected: ATTACHED_BETWEEN },
+  insertAfter:  { position: 'insertAfter', reference: 'C', expected: ATTACHED_BETWEEN },
+};
+
+export async function testAttachWithAliases(t) {
+  await t.activate('G');
+  assert.strictEqual(await t.operate('attach', { parent: t.id('E'), child: 'current' }), true);
+  assert.strictEqual((await t.tab('G')).parentId, t.id('E'));
+}
+testAttachWithAliases.todo = 'aliases are not resolved for "parent" and "child" of "attach" (background/handle-misc.js)';
+
+export async function testDetach(t) {
+  assert.strictEqual(await t.operate('detach', { tab: t.id('B') }), true);
+  assert.strictEqual((await t.tab('B')).parentId, null);
+  assert.strictEqual((await t.tab('C')).parentId, t.id('B'));
+}
+
+export async function testDetachWithAlias(t) {
+  await t.activate('B');
+  assert.strictEqual(await t.operate('detach', { tab: 'current' }), true);
+  assert.strictEqual((await t.tab('B')).parentId, null);
+}
+testDetachWithAlias.todo = 'aliases are not resolved for "tab" of "detach" (background/handle-misc.js)';
+
+const isSubtreeCollapsed = async (t, name) => (await t.tab(name)).states.split(' ').includes('subtree-collapsed');
+const collapsedStates = async t => [await isSubtreeCollapsed(t, 'A'), await isSubtreeCollapsed(t, 'B')];
+
+export async function testCollapseAndExpandTree(t) {
+  assert.strictEqual(await t.operate('collapse-tree', { tab: t.id('A') }), true);
+  assert.deepStrictEqual(await collapsedStates(t), [true, false]);
+  assert.strictEqual(await t.operate('collapse-tree', { tab: t.id('A') }), true, 'already collapsed');
+  assert.strictEqual(await t.operate('collapse-tree', { tab: t.id('G') }), true, 'no child');
+  assert.strictEqual(await t.operate('expand-tree', { tab: t.id('A') }), true);
+  assert.deepStrictEqual(await collapsedStates(t), [false, false]);
+  assert.strictEqual(await t.operate('expand-tree', { tab: t.id('A') }), true, 'already expanded');
+  assert.strictEqual(await t.operate('expand-tree', { tab: t.id('G') }), true, 'no child');
+}
+
+export async function testCollapseAndExpandTreeRecursively(t) {
+  await t.operate('collapse-tree', { tab: t.id('A'), recursively: true });
+  assert.deepStrictEqual(await collapsedStates(t), [true, true]);
+  await t.operate('expand-tree', { tab: t.id('A'), recursively: true });
+  assert.deepStrictEqual(await collapsedStates(t), [false, false]);
+}
+
+export async function testToggleTreeCollapsed(t) {
+  assert.strictEqual(await t.operate('toggle-tree-collapsed', { tab: t.id('A') }), true);
+  assert.strictEqual(await isSubtreeCollapsed(t, 'A'), true);
+  await t.operate('toggle-tree-collapsed', { tab: t.id('A') });
+  assert.strictEqual(await isSubtreeCollapsed(t, 'A'), false);
+  assert.strictEqual(await t.operate('toggle-tree-collapsed', { tab: t.id('G') }), true);
+}
+
+export async function testGetTreeStructure(t) {
+  const structure = await t.request('get-tree-structure', { tabs: '*', window: t.windowId });
+  // the first item is the initial tab of the window
+  assert.deepStrictEqual(structure.map(item => item.parent), [-1, -1, 0, 1, 0, -1, 0, -1]);
+  assert.deepStrictEqual(structure.map(item => typeof item.collapsed), structure.map(() => 'boolean'));
+  assert.deepStrictEqual(structure.map(item => typeof item.id), structure.map(() => 'string'));
+}
+
+export async function testGetTreeStructureOfSomeTabs(t) {
+  const structure = await t.request('get-tree-structure', { tabs: ['E', 'F', 'G'].map(name => t.id(name)) });
+  assert.deepStrictEqual(structure.map(item => item.parent), [-1, 0, -1]);
+}
+
+export async function testSetTreeStructure(t, { structure }) {
+  const tabs = ['E', 'F', 'G'].map(name => t.id(name));
+  assert.strictEqual(await t.operate('set-tree-structure', { tabs, structure }), true);
+  await t.assertTree(`
+    E
+      F
+      G
+  `);
+}
+testSetTreeStructure.params = {
+  'array of integers': { structure: [-1, 0, 0] },
+  'array of objects':  { structure: [{ parent: -1 }, { parent: 0 }, { parent: 0 }] },
+};
+
+export async function testSetTreeStructureToAnotherWindow(t) {
+  const structure = await t.request('get-tree-structure', { tabs: '*', window: t.windowId });
+  const windowId = await t.openWindow();
+  for (let i = 1; i < structure.length; i++) {
+    await t.api('tabs.create', { windowId, url: `about:blank?${i}`, active: false });
+  }
+  await t.settle();
+  await t.operate('set-tree-structure', { tabs: '*', window: windowId, structure });
+  const copied = await t.request('get-tree-structure', { tabs: '*', window: windowId });
+  assert.deepStrictEqual(copied.map(item => item.parent), structure.map(item => item.parent));
+}
