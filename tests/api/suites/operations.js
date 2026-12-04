@@ -277,8 +277,6 @@ testAddAndRemoveTabState.params = {
   'array of states': { state: ['test-state', 'test-another-state'] },
 };
 
-const STICKY_PROBLEM = 'sticky APIs throw "tabs is not iterable": a tab is passed to Commands.toggleSticky() which requires an array (background/handle-misc.js)';
-
 export async function testStickTab(t) {
   assert.strictEqual(await t.operate('stick-tab', { tab: t.id('E') }), true);
   assert.strictEqual(await hasState(t, 'E', 'sticky'), true);
@@ -286,7 +284,6 @@ export async function testStickTab(t) {
   assert.strictEqual(await hasState(t, 'E', 'sticky'), false);
 }
 
-testStickTab.todo = STICKY_PROBLEM;
 
 export async function testToggleStickyState(t) {
   await t.operate('stick-tab', { tab: t.id('G') });
@@ -298,7 +295,6 @@ export async function testToggleStickyState(t) {
   assert.deepStrictEqual([await hasState(t, 'E', 'sticky'), await hasState(t, 'G', 'sticky')], [false, false]);
 }
 
-testToggleStickyState.todo = STICKY_PROBLEM;
 
 export async function testAutoStickyStates(t) {
   // E must be scrolled out to be stuck

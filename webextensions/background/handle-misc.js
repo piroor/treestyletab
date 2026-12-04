@@ -734,7 +734,7 @@ function onMessageExternal(message, sender) {
         const tabs = await TSTAPI.getTargetTabs(message, sender);
         await doProgressively(
           tabs,
-          tab => Commands.toggleSticky(tab, true),
+          tab => Commands.toggleSticky([tab], true),
           message.interval
         );
         return true;
@@ -745,7 +745,7 @@ function onMessageExternal(message, sender) {
         const tabs = await TSTAPI.getTargetTabs(message, sender);
         await doProgressively(
           tabs,
-          tab => Commands.toggleSticky(tab, false),
+          tab => Commands.toggleSticky([tab], false),
           message.interval
         );
         return true;
@@ -760,7 +760,7 @@ function onMessageExternal(message, sender) {
           tab => {
             if (firstTabIsSticky === undefined)
               firstTabIsSticky = tab.$TST.sticky;
-            Commands.toggleSticky(tab, !firstTabIsSticky);
+            Commands.toggleSticky([tab], !firstTabIsSticky);
           },
           message.interval
         );
