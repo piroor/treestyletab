@@ -221,9 +221,21 @@ testActiveTabAfterContextMenuClick.params = {
   'without cache': { cache: false },
   'with cache':    {
     cache: true,
-    todo:  'the cache of exported tree items is not separated by the context tab (common/TreeItem.js, exportForAPI)',
   },
 };
+
+export async function testChildrenOfContextTab(t) {
+  await t.register({ permissions: ['activeTab'] });
+  await t.grantPermissions(['activeTab']);
+  await t.clearNotifications();
+  await t.send({
+    type: 'contextMenu-click',
+    info: { menuItemId: `external-top-level-item:${t.helperId}:item`, contexts: ['tab'] },
+    tab:  { id: t.id('A') },
+  });
+  const clicked = await t.waitNotification('contextMenu-click');
+  assert.deepStrictEqual(secretsIn(clicked.tab), pageSecrets('A'), 'children are not exposed');
+}
 
 export async function testNoSecretInNotifications(t, { permissions, lightTree }) {
   await t.register({ permissions, lightTree, listeningTypes: NOTIFIED_TYPES });

@@ -683,7 +683,8 @@ export class TreeItem {
   // because instances of the class will be very short-lived and increase RAM usage on
   // massive tabs case.
   async exportForAPI({ addonId, light, isContextTab, interval, permissions, cache, cacheKey } = {}) {
-    const permissionsKey = [...permissions].sort().join(',');
+    // context tabs have more information with the "activeTab" permission
+    const permissionsKey = `${[...permissions].sort().join(',')}${isContextTab ? ':context' : ''}`;
     if (!light &&
         configs.cacheAPITreeItems &&
         this.$exportedForAPIWithPermissions.has(permissionsKey))
@@ -693,7 +694,8 @@ export class TreeItem {
     if (!exportedTreeItem) {
       const children = await doProgressively(
         this.raw.$TST.children,
-        child => child.$TST.exportForAPI({ addonId, light, isContextTab, interval, permissions, cache, cacheKey }),
+        // children of the context tab are not context tabs
+        child => child.$TST.exportForAPI({ addonId, light, interval, permissions, cache, cacheKey }),
         interval
       );
 
