@@ -44,7 +44,6 @@
        * `try-collapse-tree-from-collapse-command` にも `recursivelyExpanded` を含めるようにした（`recursivelyCollapsed` も引き続き含みます）
        * `try-expand-tree-from-end-tab-switch` が、サイドバー上のキー操作でも通知されるようにした
  - 4.4.10 (2026.11.18)
- - 4.4.10 (2026.11.18)
    * 事故によりツリー構造の復元に失敗し階層構造が消失したタブについて、ツリー構造の復元を試みるボタンを追加した（ボタンは設定画面の「詳細」配下にあります）
    * ウィンドウをまたいでタブを移動した後の動作について、Tab Session Managerなど他のタブ管理アドオンとの互換性を向上した
    * `openerTabId`の情報を使用する他のタブ管理アドオンとの互換性を向上した
