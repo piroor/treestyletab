@@ -1376,6 +1376,14 @@ export async function getTargetTabs(message, sender) {
   return [];
 }
 
+// resolves an alias or an id to a tab
+export async function getTargetTab(tabQuery, message, sender) {
+  if (!tabQuery)
+    return null;
+  const tabs = await getTargetTabs({ tab: tabQuery, windowId: message.window || message.windowId }, sender);
+  return Array.from(tabs)[0] || null;
+}
+
 export async function getTargetRenderedTabs(message, sender) {
   // Don't touch to this "tabs" until they are finally returned.
   // Populating it to an array while operations will finishes

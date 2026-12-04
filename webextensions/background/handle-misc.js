@@ -809,22 +809,18 @@ function onMessageExternal(message, sender) {
 
     case TSTAPI.kATTACH:
       return (async () => {
-        await Tab.waitUntilTracked([
-          message.child,
-          message.parent,
-          message.insertBefore,
-          message.insertAfter
-        ]);
-        const child  = Tab.get(message.child);
-        const parent = Tab.get(message.parent);
+        const [child, parent, insertBefore, insertAfter] = await Promise.all(
+          [message.child, message.parent, message.insertBefore, message.insertAfter]
+            .map(tab => TSTAPI.getTargetTab(tab, message, sender))
+        );
         if (!child ||
             !parent ||
             child.windowId != parent.windowId)
           return false;
         await Tree.attachTabTo(child, parent, {
-          broadcast:    true,
-          insertBefore: Tab.get(message.insertBefore),
-          insertAfter:  Tab.get(message.insertAfter)
+          broadcast: true,
+          insertBefore,
+          insertAfter
         });
         if (child.$TST.collapsed &&
             !parent.$TST.collapsed &&
@@ -839,8 +835,7 @@ function onMessageExternal(message, sender) {
 
     case TSTAPI.kDETACH:
       return (async () => {
-        await Tab.waitUntilTracked(message.tab);
-        const tab = Tab.get(message.tab);
+        const tab = await TSTAPI.getTargetTab(message.tab, message, sender);
         if (!tab)
           return false;
         await Tree.detachTab(tab, {

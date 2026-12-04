@@ -123,7 +123,6 @@ export async function testAttachWithAliases(t) {
   assert.strictEqual(await t.operate('attach', { parent: t.id('E'), child: 'current' }), true);
   assert.strictEqual((await t.tab('G')).parentId, t.id('E'));
 }
-testAttachWithAliases.todo = 'aliases are not resolved for "parent" and "child" of "attach" (background/handle-misc.js)';
 
 export async function testDetach(t) {
   assert.strictEqual(await t.operate('detach', { tab: t.id('B') }), true);
@@ -136,7 +135,6 @@ export async function testDetachWithAlias(t) {
   assert.strictEqual(await t.operate('detach', { tab: 'current' }), true);
   assert.strictEqual((await t.tab('B')).parentId, null);
 }
-testDetachWithAlias.todo = 'aliases are not resolved for "tab" of "detach" (background/handle-misc.js)';
 
 const isSubtreeCollapsed = async (t, name) => (await t.tab(name)).states.split(' ').includes('subtree-collapsed');
 const collapsedStates = async t => [await isSubtreeCollapsed(t, 'A'), await isSubtreeCollapsed(t, 'B')];
