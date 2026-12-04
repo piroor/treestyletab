@@ -384,7 +384,7 @@ function registerAddon(id, addon) {
   }
   // Only permissions requested by the addon are effective, even if the record of
   // others is kept.
-  addon.grantedPermissions = new Set(grantedPermissions.filter(permission => addon.requestedPermissions.has(permission.replace(/^!s*/, ''))));
+  addon.grantedPermissions = new Set(grantedPermissions.filter(permission => addon.requestedPermissions.has(permission.replace(/^!\s*/, ''))));
 
   if (Constants.IS_BACKGROUND &&
       !addon.bypassPermissionCheck &&
