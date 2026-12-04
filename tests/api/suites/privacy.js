@@ -406,3 +406,43 @@ testPrivateWindowInNotifications.params = {
   },
   'allowed': { privateAllowed: true },
 };
+
+// ===== behaviors in private windows =====
+
+const privateTree = async (t, name) => {
+  const item = await t.request('get-tree', { tab: t.id(name) });
+  return {
+    parent:    item.ancestorTabIds[0] == t.id('P'),
+    collapsed: item.states.includes('subtree-collapsed'),
+    active:    !!item.active,
+  };
+};
+
+export async function testOperationsInPrivateWindow(t) {
+  const windowId = await openPrivateTabs(t);
+  await useAllPermissions(t, { privateAllowed: true });
+  assert.strictEqual((await privateTree(t, 'Q')).parent, true, 'the tab opened as a child');
+
+  await t.operate('collapse-tree', { tab: t.id('P') });
+  assert.strictEqual((await privateTree(t, 'P')).collapsed, true);
+  await t.operate('expand-tree', { tab: t.id('P') });
+  assert.strictEqual((await privateTree(t, 'P')).collapsed, false);
+  await t.operate('detach', { tab: t.id('Q') });
+  assert.strictEqual((await privateTree(t, 'Q')).parent, false);
+  await t.operate('attach', { parent: t.id('P'), child: t.id('Q') });
+  assert.strictEqual((await privateTree(t, 'Q')).parent, true);
+  await t.operate('focus', { tab: t.id('Q') });
+  assert.strictEqual((await privateTree(t, 'Q')).active, true);
+
+  const created = await t.operate('create', { params: { windowId, url: t.secretUrl('R'), active: false } });
+  assert.strictEqual(created.windowId, windowId);
+}
+
+export async function testNoSecretInOperationsOnPrivateWindow(t) {
+  const windowId = await openPrivateTabs(t);
+  await useAllPermissions(t, { privateAllowed: false });
+  assertNoSecret(await t.operate('create', { params: { windowId, url: t.secretUrl('R'), active: false } }), 'create');
+  for (const type of ['collapse-tree', 'expand-tree', 'focus', 'duplicate', 'detach']) {
+    assertNoSecret(await t.operate(type, { tab: t.id('P') }), type);
+  }
+}
