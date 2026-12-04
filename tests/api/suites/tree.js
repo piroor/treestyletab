@@ -213,3 +213,43 @@ export async function testSetTreeStructureToAnotherWindow(t) {
   const copied = await t.request('get-tree-structure', { tabs: '*', window: windowId });
   assert.deepStrictEqual(copied.map(item => item.parent), structure.map(item => item.parent));
 }
+
+// Children of a pinned tab are grouped under a group tab, and it is "bundled"
+// with the pinned tab: activating the pinned tab also expands the group.
+export async function testTryExpandTreeFromBundledParent(t, { cancel }) {
+  const type = 'try-expand-tree-from-focused-bundled-parent';
+  await t.configure({
+    autoGroupNewTabsFromPinned:        true,
+    autoCollapseExpandSubtreeOnSelect: true,
+  });
+  await t.openTabs(`
+    P pinned
+  `);
+  await t.openAll([
+    ['Q', { openerTabId: t.id('P'), active: false }],
+    ['R', { openerTabId: t.id('P'), active: false }],
+  ], { parallel: true });
+  const findGroup = async () => {
+    const tabs = await t.tabs();
+    return tabs.find(tab => tab.id == t.id('Q'))?.parentId;
+  };
+  const groupId = await t.waitFor(findGroup, id => !!id, 5000);
+  assert(groupId, 'the children must be grouped');
+  t.ids.set('G', groupId);
+  await t.settle({ quiet: 1000 });
+  await t.collapse('G');
+  await t.register({ listeningTypes: [type] });
+  await t.reply({ [type]: cancel });
+  await t.clearNotifications();
+
+  await t.activate('P');
+  const message = await t.waitNotification(type);
+  assert.strictEqual(message.tab.id, groupId);
+  await t.settle({ quiet: 1000 });
+  const collapsed = async () => (await t.request('get-tree', { tab: groupId })).states.includes('subtree-collapsed');
+  assert.strictEqual(await collapsed(), cancel);
+}
+testTryExpandTreeFromBundledParent.params = {
+  'allowed':  { cancel: false },
+  'canceled': { cancel: true },
+};

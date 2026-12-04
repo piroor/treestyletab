@@ -496,3 +496,23 @@ testTryExpandTreeFromEndOfTabSwitching.params = {
   'pressed on the sidebar, released on the page': { startOnSidebar: true },
 };
 testTryExpandTreeFromEndOfTabSwitching.freshDevice = true;
+
+// ===== the blank area of the tab bar =====
+
+// the default action of a middle click on the blank area is opening a new tab
+export async function testCancelTabbarClick(t, { type, cancel }) {
+  await t.register({ listeningTypes: [type] });
+  await t.reply({ [type]: cancel });
+  await t.clearNotifications();
+  const count = (await t.tabs()).length;
+  await realClick(t, '#tabbar', { button: 1 });
+  await t.waitNotification(type);
+  await t.settle({ quiet: 1000 });
+  assert.strictEqual((await t.tabs()).length - count, cancel ? 0 : 1);
+}
+testCancelTabbarClick.params = {
+  'allowed':            { type: 'tabbar-mousedown', cancel: false },
+  'canceled mousedown': { type: 'tabbar-mousedown', cancel: true },
+  'canceled mouseup':   { type: 'tabbar-mouseup', cancel: true },
+  'canceled click':     { type: 'tabbar-clicked', cancel: true },
+};

@@ -259,8 +259,8 @@ export async function testTabbarClicked(t) {
   }
 }
 
-// The default action of clicks on the tab bar (opening a new tab) cannot be
-// emulated with synthesized events, so canceling of it is not tested.
+// Canceling of the default action of clicks on the tab bar is tested in
+// real-input.js, because it cannot be emulated with synthesized events.
 export async function testCancelNewTabButtonClick(t, { cancel }) {
   await t.reply({ 'new-tab-button-mousedown': cancel });
   await t.openSidebar();
@@ -342,3 +342,94 @@ testExtraContents.params = {
   ...Object.fromEntries(Object.keys(EXTRA_CONTENTS).map(key => [key, { key, clearType: 'clear-extra-contents' }])),
   'clear all': { key: 'tab', clearType: 'clear-all-extra-contents' },
 };
+
+// "fake-" prefixed types are for addons using the same code for other APIs.
+export async function testFakeContextMenuTypes(t) {
+  await t.openSidebar();
+  await listen(t, 'fake-contextMenu-shown', 'fake-contextMenu-hidden');
+  await t.request('fake-contextMenu-create', {
+    params: { id: 'test-item', type: 'normal', title: 'test item', contexts: ['tab'] },
+  });
+  await t.sleep(300);
+  await t.request('fake-contextMenu-open', { window: t.windowId, tab: t.id('A'), left: 10, top: 10 });
+  assert.strictEqual((await t.waitNotification('fake-contextMenu-shown')).tab.id, t.id('A'));
+  assert.match((await t.waitDom(MENU_ITEM, item => !!item))?.text || '', /test item/);
+
+  await t.request('fake-contextMenu-update', { params: ['test-item', { title: 'updated item' }] });
+  await openMenu(t);
+  assert.match((await t.waitDom(MENU_ITEM, item => item?.text.includes('updated')))?.text || '', /updated item/);
+
+  await t.sleep(1000); // clicks are ignored while the menu is being opened
+  await t.click(MENU_ITEM, { button: 0 });
+  const clicked = await t.waitNotification('fake-contextMenu-click');
+  assert.strictEqual(clicked.info.menuItemId, 'test-item');
+  assert.strictEqual(clicked.tab.id, t.id('A'));
+  await t.waitNotification('fake-contextMenu-hidden');
+}
+
+export async function testFakeContextMenuRemove(t, { type, params }) {
+  await t.openSidebar();
+  await t.register();
+  await t.request('fake-contextMenu-create', { params: { id: 'test-item', title: 'test item', contexts: ['tab'] } });
+  await t.sleep(300);
+  await openMenu(t);
+  assert(await t.waitDom(MENU_ITEM, item => !!item), 'added');
+  await t.request(type, params ? { params } : {});
+  await openMenu(t);
+  assert.strictEqual(await t.waitDom(MENU_ITEM, item => !item), null, 'removed');
+}
+testFakeContextMenuRemove.params = {
+  'fake-contextMenu-remove':     { type: 'fake-contextMenu-remove', params: 'test-item' },
+  'fake-contextMenu-remove-all': { type: 'fake-contextMenu-remove-all' },
+};
+
+// ===== drag data of extra contents =====
+
+const DRAGGABLE = data => `<span part="draggable" draggable="true" data-drag-data='${JSON.stringify(data)}'>drag</span>`;
+const TREE_DROP_TYPE = 'application/x-treestyletab-tree';
+
+async function dragExtraContents(t, data, init) {
+  await t.openSidebar();
+  await t.register();
+  await t.request('set-extra-contents', { place: 'tabbar-bottom', contents: DRAGGABLE(data) });
+  await t.sleep(500);
+  return t.command('sidebarDrag', {
+    windowId: t.windowId,
+    selector: '#tabbar-bottom .extra-items-container',
+    shadow:   '[part~="draggable"]',
+    init,
+  });
+}
+
+export async function testDragDataOfText(t, { data, init, expected }) {
+  const dragged = await dragExtraContents(t, data(), init);
+  assert.strictEqual(dragged['text/plain'], expected);
+}
+testDragDataOfText.params = {
+  'one':           { data: () => ({ type: 'text/plain', data: 'one' }), expected: 'one' },
+  'array':         { data: () => [{ type: 'text/plain', data: 'one' }], expected: 'one' },
+  'default key':   { data: () => ({ default: { type: 'text/plain', data: 'one' }, shift: { type: 'text/plain', data: 'two' } }), expected: 'one' },
+  'with modifier': { data: () => ({ default: { type: 'text/plain', data: 'one' }, shift: { type: 'text/plain', data: 'two' } }), init: { shiftKey: true }, expected: 'two' },
+};
+
+export async function testDragDataOfTab(t, { asTree, expected }) {
+  const dragged = await dragExtraContents(t, { type: 'tab', data: { id: t.id('A'), asTree } });
+  const type = Object.keys(dragged).find(type => type.startsWith(TREE_DROP_TYPE));
+  assert(type, Object.keys(dragged).join(', '));
+  assert.deepStrictEqual(t.names(JSON.parse(dragged[type]).tabs), expected);
+}
+testDragDataOfTab.params = {
+  'single tab': { asTree: false, expected: ['A'] },
+  'tree':       { asTree: true, expected: ['A', 'B', 'C', 'D'] },
+};
+
+export async function testGetDragData(t) {
+  const dragged = await dragExtraContents(t, { type: 'tab', data: { id: t.id('D') } });
+  const type = Object.keys(dragged).find(type => type.startsWith('application/x-treestyletab-drag-data;'));
+  assert(type, Object.keys(dragged).join(', '));
+  const id = type.match(/id=([^;&]+)/)[1];
+  const data = await t.request('get-drag-data', { id });
+  assert.strictEqual(data['text/plain'], 'about:blank?D');
+  assert.match(data['text/x-moz-url'], /^about:blank\?D\n/);
+  assert.strictEqual(await t.request('get-drag-data', { id: 'unknown' }), null);
+}

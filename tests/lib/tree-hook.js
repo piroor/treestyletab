@@ -179,6 +179,21 @@ export const commands = {
       center:       { x: center.clientX, y: center.clientY },
     };
   },
+  // Starts dragging of an element in the sidebar with a synthesized event,
+  // because drag sessions cannot be started by emulated mouse operations.
+  // Returns data set to the drag session.
+  async sidebarDrag({ windowId, selector, shadow, init }) {
+    const view = browser.extension.getViews({ type: 'sidebar', windowId })[0] ||
+      browser.extension.getViews().find(view =>
+        view.location.pathname.startsWith('/sidebar/') &&
+        new URLSearchParams(view.location.search).get('windowId') == windowId);
+    let element = view.document.querySelector(selector);
+    if (shadow)
+      element = (element.shadowRoot || element.openOrClosedShadowRoot).querySelector(shadow);
+    const dataTransfer = new view.DataTransfer();
+    element.dispatchEvent(new view.DragEvent('dragstart', { bubbles: true, cancelable: true, composed: true, view, dataTransfer, ...init }));
+    return Object.fromEntries(Array.from(dataTransfer.types, type => [type, dataTransfer.getData(type)]));
+  },
   async reload() {
     setTimeout(() => browser.runtime.reload(), 500);
   },
