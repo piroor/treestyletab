@@ -123,4 +123,3 @@ testStatesFilter.params = {
   states:    { param: 'states', expected: [true, false] },
   statesNot: { param: 'statesNot', expected: [false, true] },
 };
-testStatesFilter.todo = '"states" and "statesNot" are ignored: getTargetTabs() reads them from an empty object (common/tst-api.js)';

@@ -1335,44 +1335,31 @@ export async function getTargetTabs(message, sender) {
     await Tab.waitUntilTrackedAll(windowId);
 
   const queryOptions = {};
-  if (Array.isArray(queryOptions.states)) {
-    queryOptions.states = queryOptions.states || [];
-    queryOptions.states.push(...queryOptions.states.map(state => [state, true]));
-  }
-  if (Array.isArray(queryOptions.statesNot)) {
-    queryOptions.states = queryOptions.statesNot || [];
-    queryOptions.states.push(...queryOptions.statesNot.map(state => [state, false]));
-  }
+  const states    = [message.states || []].flat();
+  const statesNot = [message.statesNot || []].flat();
+  const filterByStates = tabs => (states.length == 0 && statesNot.length == 0) ?
+    tabs :
+    Array.from(tabs).filter(tab =>
+      states.every(state => tab.$TST.states.has(state)) &&
+      !statesNot.some(state => tab.$TST.states.has(state)));
 
   if (Array.isArray(tabQuery))
-    return getTabsByQueries(tabQuery, { windowId, queryOptions, sender });
+    return filterByStates(await getTabsByQueries(tabQuery, { windowId, queryOptions, sender }));
 
   if (windowId) {
     if (tabQuery == '*')
-      return Tab.getAllTabs(windowId, { ...queryOptions, iterator: true });
+      return filterByStates(Tab.getAllTabs(windowId, { iterator: true }));
     else if (!tabQuery)
-      return Tab.getRootTabs(windowId, { ...queryOptions, iterator: true });
+      return filterByStates(Tab.getRootTabs(windowId, { iterator: true }));
   }
   if (tabQuery == '*') {
     const win = await browser.windows.getLastFocused({
       windowTypes: ['normal']
     }).catch(ApiTabs.createErrorHandler());
-    return Tab.getAllTabs(win.id, { ...queryOptions, iterator: true });
+    return filterByStates(Tab.getAllTabs(win.id, { iterator: true }));
   }
-  if (tabQuery) {
-    let tabs = await getTabsByQueries([tabQuery], { windowId, queryOptions, sender });
-    if (queryOptions.states)
-      tabs = tabs.filter(tab => {
-        const unified = tab.$TST.states.union(new Set(queryOptions.states));
-        return unified.size == tab.$TST.states.size;
-      });
-    if (queryOptions.statesNot)
-      tabs = tabs.filter(tab => {
-        const unified = tab.$TST.states.union(new Set(queryOptions.statesNot));
-        return unified.size > tab.$TST.states.size;
-      });
-    return tabs;
-  }
+  if (tabQuery)
+    return filterByStates(await getTabsByQueries([tabQuery], { windowId, queryOptions, sender }));
   return [];
 }
 
