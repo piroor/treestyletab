@@ -329,12 +329,14 @@ async function launchFirefox({ name, workDirectory }) {
       win.SidebarController.show(sidebarId).then(() => done(null), error => done(String(error)));`, ADDON_ID),
     // Performs real input events (see "WebDriver:PerformActions") to the browser.
     // Coordinates are relative to the front window.
-    async performActions(actions) {
+    // Keys and buttons are kept pressed after the actions, if "release" is false.
+    async performActions(actions, { release = true } = {}) {
       const { value: initial } = await call('WebDriver:GetWindowHandle');
       await selectFrontWindow();
       try {
         await call('WebDriver:PerformActions', { actions });
-        await call('WebDriver:ReleaseActions');
+        if (release)
+          await call('WebDriver:ReleaseActions');
       }
       finally {
         // other commands fail if the selected window is closed

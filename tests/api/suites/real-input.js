@@ -372,21 +372,6 @@ async function switchTabs(t, { count = 1, hold = 1500 } = {}) {
   await t.request('set-extra-contents', { place: 'tabbar-bottom', contents: FIELDS });
   await t.sleep(500);
   await field(t, 'field');
-  // The first switching from the sidebar in a window is ignored by TST, so
-  // switches tabs forward and back at first.
-  await t.device.performActions([{
-    type:    'key', id:      'keyboard',
-    actions: [
-      down('Control'),
-      down('Tab'), up('Tab'),
-      { type: 'pause', duration: 500 },
-      down('Shift'), down('Tab'), up('Tab'), up('Shift'),
-      { type: 'pause', duration: 500 },
-      up('Control'),
-    ],
-  }]);
-  await t.activate('Z');
-  await field(t, 'field');
   await t.clearNotifications();
   const tab = [down('Tab'), up('Tab'), { type: 'pause', duration: 500 }];
   await t.device.performActions([{
@@ -424,9 +409,44 @@ testTryExpandTreeFromKeyboard.params = {
   'collapsed descendant': { type: 'try-redirect-focus-from-collaped-tab', count: 2, skip: true, child: true },
 };
 
-// This is sent only for keys pressed on web pages, which requires the permission
-// to access all sites.
-export async function testTryExpandTreeFromEndOfTabSwitching(t) {
+// Tabs opened or closed after a switching must not disturb the next one.
+export async function testTabSwitchingAfterTabsAreChanged(t) {
+  const type = 'try-expand-tree-from-long-press-ctrl-key';
+  await t.configure({ skipCollapsedTabsForTabSwitchingShortcuts: false });
+  await prepareCollapsedTree(t, type);
+  await switchTabs(t);
+  assert((await t.notificationsOf(type)).length > 0, 'the first switching');
+  await t.open('C', { url: 'about:blank?C', active: false });
+  await t.settle();
+  await switchTabs(t);
+  assert((await t.notificationsOf(type)).length > 0, 'after a tab is opened');
+}
+
+const END_OF_SWITCHING = 'try-expand-tree-from-end-tab-switch';
+
+// Switching tabs moves the focus to the web page, so this returns the focus to
+// the sidebar before Control is released.
+export async function testEndOfTabSwitchingOnSidebar(t) {
+  await t.configure({
+    skipCollapsedTabsForTabSwitchingShortcuts: true,
+    autoCollapseExpandSubtreeOnSelect:         true,
+  });
+  await prepareCollapsedTree(t, END_OF_SWITCHING);
+  await t.request('set-extra-contents', { place: 'tabbar-bottom', contents: FIELDS });
+  await t.sleep(500);
+  await field(t, 'field');
+  await t.clearNotifications();
+  const keys = (...actions) => t.device.performActions([{ type: 'key', id: 'keyboard', actions }], { release: false });
+  await keys(down('Control'), { type: 'pause', duration: 200 }, down('Tab'), up('Tab'));
+  await t.sleep(1000);
+  await field(t, 'field');
+  await keys(up('Control'));
+  const message = await t.waitNotification(END_OF_SWITCHING);
+  assert.strictEqual(message.tab.id, t.id('A'));
+}
+
+// Keys pressed on web pages are detected with the permission to access all sites.
+export async function testTryExpandTreeFromEndOfTabSwitching(t, { startOnSidebar }) {
   await t.device.grantPermissions([], ['<all_urls>']);
   await t.configure({
     skipCollapsedTabsForTabSwitchingShortcuts: true,
@@ -443,11 +463,18 @@ export async function testTryExpandTreeFromEndOfTabSwitching(t) {
   await t.operate('collapse-tree', { tab: t.id('Q') });
   await t.activate('P');
   await t.sleep(1000);
-  const { x, y } = await t.device.contentPosition();
-  await t.device.performActions([{
-    type:       'pointer', id:         'mouse', parameters: { pointerType: 'mouse' },
-    actions:    [{ type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }],
-  }]);
+  if (startOnSidebar) {
+    await t.request('set-extra-contents', { place: 'tabbar-bottom', contents: FIELDS });
+    await t.sleep(500);
+    await field(t, 'field');
+  }
+  else {
+    const { x, y } = await t.device.contentPosition();
+    await t.device.performActions([{
+      type:       'pointer', id:         'mouse', parameters: { pointerType: 'mouse' },
+      actions:    [{ type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }],
+    }]);
+  }
   await t.clearNotifications();
   await t.device.performActions([{
     type:    'key', id:      'keyboard',
@@ -456,4 +483,8 @@ export async function testTryExpandTreeFromEndOfTabSwitching(t) {
   const message = await t.waitNotification('try-expand-tree-from-end-tab-switch');
   assert.strictEqual(message.tab.id, t.id('Q'));
 }
+testTryExpandTreeFromEndOfTabSwitching.params = {
+  'keys pressed on a web page':                   { startOnSidebar: false },
+  'pressed on the sidebar, released on the page': { startOnSidebar: true },
+};
 testTryExpandTreeFromEndOfTabSwitching.freshDevice = true;

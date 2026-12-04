@@ -65,6 +65,11 @@
     return stringifyModifier(event);
   }
 
+  // Sidebars are not tabs, so they need to tell which window they are in. This
+  // API is not available on content scripts.
+  let mWindowId = null;
+  browser.windows?.getCurrent().then(win => mWindowId = win.id);
+
   function onKeyDown(event) {
     const modifier             = stringifySoloModifier(event);
     const mayTabSwitchModifier = stringifyMayTabSwitchModifier(event);
@@ -72,6 +77,7 @@
         mayTabSwitchModifier)
       browser.runtime.sendMessage({
         type:     'treestyletab:notify-may-start-tab-switch',
+        windowId: mWindowId,
         modifier: modifier || mayTabSwitchModifier
       });
   }
@@ -85,6 +91,7 @@
          !mayTabSwitchModifier))
       browser.runtime.sendMessage({
         type:     'treestyletab:notify-may-end-tab-switch',
+        windowId: mWindowId,
         modifier: modifier || stringifyModifier(event)
       });
   }

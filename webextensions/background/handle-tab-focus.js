@@ -428,8 +428,9 @@ function onMessage(message, sender) {
         const win = TabsStore.windows.get(sender.tab.windowId);
         win.lastActiveTab = sender.tab.id;
       }
-      if (sender.tab)
-        mLastTabsCountInWindow.set(sender.tab.windowId, Tab.getAllTabs(sender.tab.windowId).length);
+      const windowId = sender.tab?.windowId || message.windowId;
+      if (windowId)
+        mLastTabsCountInWindow.set(windowId, Tab.getAllTabs(windowId).length);
     }; break;
     case Constants.kCOMMAND_NOTIFY_MAY_END_TAB_SWITCH:
       if (message.modifier != (configs.accelKey || (isMacOS() ? 'meta' : 'control')))
@@ -438,13 +439,18 @@ function onMessage(message, sender) {
       return (async () => {
         if (mTabSwitchedByShortcut &&
             configs.skipCollapsedTabsForTabSwitchingShortcuts &&
-            sender.tab) {
-          await Tab.waitUntilTracked(sender.tab.id);
-          let tab = Tab.get(sender.tab.id);
+            (sender.tab || message.windowId)) {
+          let tab = null;
+          if (sender.tab) {
+            await Tab.waitUntilTracked(sender.tab.id);
+            tab = Tab.get(sender.tab.id);
+          }
           if (!tab) {
-            let tabs = await browser.tabs.query({ currentWindow: true, active: true }).catch(ApiTabs.createErrorHandler());
+            // the sidebar is not a tab, so the active tab of its window is the target
+            const queryOptions = sender.tab ? { currentWindow: true } : { windowId: message.windowId };
+            let tabs = await browser.tabs.query({ ...queryOptions, active: true }).catch(ApiTabs.createErrorHandler());
             if (tabs.length == 0)
-              tabs = await browser.tabs.query({ currentWindow: true }).catch(ApiTabs.createErrorHandler());
+              tabs = await browser.tabs.query(queryOptions).catch(ApiTabs.createErrorHandler());
             await Tab.waitUntilTracked(tabs[0].id);
             tab = Tab.get(tabs[0].id);
           }
