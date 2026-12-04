@@ -399,6 +399,9 @@ async function onNewTabTracked(tab, info) {
   const positionedBySelf     = win.toBeOpenedTabsWithPositions > 0;
   const openedWithCookieStoreId = win.toBeOpenedTabsWithCookieStoreId > 0;
   const duplicatedInternally = win.duplicatingTabsCount > 0;
+  // Duplicated tabs are created in the order of requests. This must be taken
+  // synchronously, to keep the order.
+  const internalSourceTabId = duplicatedInternally ? win.duplicatingSourceTabIds.shift() : null;
   const maybeOrphan          = win.toBeOpenedOrphanTabs > 0;
   const activeTab            = Tab.getActiveTab(win.id);
   const fromExternal         = !mAppIsActive && !tab.openerTabId;
@@ -719,7 +722,7 @@ async function onNewTabTracked(tab, info) {
       TSTAPI.broadcastMessage({
         type:        TSTAPI.kNOTIFY_NEW_TAB_PROCESSED,
         tab,
-        originalTab: duplicated && Tab.get(uniqueId.originalTabId),
+        originalTab: duplicated && Tab.get(internalSourceTabId || uniqueId.originalTabId),
         restored,
         duplicated,
         fromExternal,

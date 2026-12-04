@@ -69,7 +69,6 @@ export async function testOriginalTabOfDuplicatedTab(t) {
   const message = await t.waitNotification('new-tab-processed', message => message.tab.id == t.id('H'));
   assert.strictEqual(message.originalTab?.id, t.id('G'));
 }
-testOriginalTabOfDuplicatedTab.todo = '"originalTab" is not provided for tabs duplicated by TST (background/api-tabs-listener.js)';
 
 export async function testTryHandleNewTab(t, { cancel }) {
   // autofixing also must be suppressed to prevent attaching

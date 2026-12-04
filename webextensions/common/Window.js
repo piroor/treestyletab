@@ -52,6 +52,7 @@ export default class Window {
       this.subTreeChildrenMovingCount =
       this.doingIntelligentlyCollapseExpandCount =
       this.duplicatingTabsCount = 0;
+    this.duplicatingSourceTabIds = [];
 
     this.internallyFocusingTabs = new Set();
     this.internallyFocusingByMouseTabs = new Set();

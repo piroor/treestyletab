@@ -115,11 +115,13 @@ const DUPLICATED_AS_SIBLING = `
   G
 `;
 testDuplicate.params = {
-  'sibling': {
-    as:       'sibling',
-    expected: DUPLICATED_AS_SIBLING,
-    todo:     'a tab duplicated "as: sibling" from a root tab is placed at the end of the tab bar, not just next to the source tab',
-  },
+  // a sibling of a root tab is placed at the end of the tab bar
+  'sibling': { as:       'sibling', expected: `
+    E
+      F
+    G
+    X
+  ` },
   'nextSibling': { as: 'nextSibling', expected: DUPLICATED_AS_SIBLING },
   'first-child': { as:       'first-child', expected: `
     E
@@ -140,6 +142,16 @@ testDuplicate.params = {
     X
   ` },
 };
+
+export async function testDuplicateChildAsSibling(t) {
+  await t.newTabs(['X'], () => t.request('duplicate', { tab: t.id('F'), as: 'sibling' }));
+  await t.assertTree(`
+    E
+      F
+      X
+    G
+  `);
+}
 
 export async function testDuplicateAsChild(t) {
   await t.newTabs(['X'], () => t.request('duplicate', { tab: t.id('E'), as: 'child' }));

@@ -1569,6 +1569,7 @@ export async function moveTabs(tabs, { duplicate, ...options } = {}) {
             sourceWindow.toBeOpenedTabsWithPositions += tabs.length;
             sourceWindow.toBeOpenedOrphanTabs += tabs.length;
             sourceWindow.duplicatingTabsCount += tabs.length;
+            sourceWindow.duplicatingSourceTabIds.push(...movedTabIds);
           }
           if (isAcrossWindows) {
             for (const tab of tabs) {
