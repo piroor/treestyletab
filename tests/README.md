@@ -28,8 +28,9 @@ This document describes common things first, then each suite:
 
 ## How it works
 
-* Headless Firefox instances are launched with temporary profiles, and controlled
-  via Marionette (`lib/firefox.js`).
+* Firefox instances are launched with temporary profiles, and controlled via
+  Marionette (`lib/firefox.js`). They are headless, except ones of
+  [integration tests](#integration-tests).
 * A copy of the addon with test only modules (`lib/test-hook.js` and so on) is
   installed temporarily. The original source is not modified.
 * Tests run on Node.js. Test only modules in the background page just operate and
