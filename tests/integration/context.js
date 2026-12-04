@@ -96,11 +96,19 @@ class IntegrationTestContext extends TestContext {
 
   // fails if another window is at one of points
   async assertOperable(...points) {
-    await this.input.send('raise', this.processId);
+    // Firefox, and other windows used by the test
+    for (const processId of this.processIds) {
+      await this.input.send('raise', processId);
+    }
     for (const point of points) {
       const owner = Number(await this.input.send('owner', ...point));
-      if (!this.processIds.has(owner))
-        assert.fail(`another window is at ${point} (process ${owner}: ${processName(owner)})`);
+      if (this.processIds.has(owner))
+        continue;
+      const windows = [];
+      for (const processId of this.processIds) {
+        windows.push(`${processName(processId)} ${processId} [${await this.input.send('windows', processId)}]`);
+      }
+      assert.fail(`another window is at ${point} (process ${owner}: ${processName(owner)}), expected: ${windows.join(', ')}`);
     }
   }
 

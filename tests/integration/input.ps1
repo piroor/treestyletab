@@ -19,6 +19,8 @@ public static class Native {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out RECT rect);
   [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
 
   public static void Mouse(uint flags, int x, int y) {
@@ -37,17 +39,35 @@ public static class Native {
     Mouse(0x0001 | 0x8000 | 0x4000, (int)Math.Ceiling((x - left) * 65536.0 / width), (int)Math.Ceiling((y - top) * 65536.0 / height));
   }
 
-  // moves all windows of the process to the front
-  public static void Raise(uint processId) {
+  static List<IntPtr> WindowsOf(uint processId) {
     var windows = new List<IntPtr>();
     EnumWindows((window, parameter) => {
       uint owner;
       GetWindowThreadProcessId(window, out owner);
-      if (owner == processId && IsWindowVisible(window))
+      if (owner == processId)
         windows.Add(window);
       return true;
     }, IntPtr.Zero);
-    foreach (var window in windows) {
+    return windows;
+  }
+
+  // positions of windows of the process, to investigate failures
+  public static string Describe(uint processId) {
+    var descriptions = new List<string>();
+    foreach (var window in WindowsOf(processId)) {
+      RECT rect;
+      GetWindowRect(window, out rect);
+      if (rect.Right > rect.Left && rect.Bottom > rect.Top)
+        descriptions.Add(String.Format("{0},{1}-{2},{3}{4}", rect.Left, rect.Top, rect.Right, rect.Bottom, IsWindowVisible(window) ? "" : " (hidden)"));
+    }
+    return String.Join("; ", descriptions.ToArray());
+  }
+
+  // moves all windows of the process to the front
+  public static void Raise(uint processId) {
+    foreach (var window in WindowsOf(processId)) {
+      if (!IsWindowVisible(window))
+        continue;
       // topmost, then not topmost: NOSIZE | NOMOVE
       SetWindowPos(window, new IntPtr(-1), 0, 0, 0, 0, 3);
       SetWindowPos(window, new IntPtr(-2), 0, 0, 0, 0, 3);
@@ -107,6 +127,7 @@ try {
           $result = "ok $processId"
         }
         'raise' { [Native]::Raise([uint32]$a) }
+        'windows' { $result = "ok $([Native]::Describe([uint32]$a))" }
         'reset' { Reset-Input }
       }
     }
