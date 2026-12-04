@@ -74,6 +74,7 @@ export async function testDropTabOnItsDescendant(t) {
 export async function testDropTabToCopy(t) {
   const count = (await t.tabs()).length;
   const result = await drop(t, { from: substance(t, 'C'), to: substance(t, 'A'), dropEffect: 'copy', init: { ctrlKey: true } });
+  assert.strictEqual(result.enterDropEffect, 'copy', 'on entering');
   assert.strictEqual(result.dropEffect, 'copy');
   const tabs = await t.waitFor(() => t.tabs(), tabs => tabs.length > count);
   const copy = tabs.find(tab => tab.url == 'about:blank?C' && tab.id != t.id('C'));

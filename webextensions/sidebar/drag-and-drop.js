@@ -413,7 +413,7 @@ function getDropAction(event) {
     }
     return info.dropPosition == kDROP_ON_SELF && (info.inlineDropPosition == kDROP_HEAD || (configs.enlargeDropAreaToCreateNewGroupWithShiftKey && event.shiftKey));
   };
-  info.defineGetter('EventUtils.isCopyAction', () => EventUtils.isCopyAction(event));
+  info.defineGetter('isCopyAction', () => EventUtils.isCopyAction(event));
   info.defineGetter('dropEffect', () => getDropEffectFromDropAction(info));
 
   if (!targetItem) {

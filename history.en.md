@@ -18,6 +18,7 @@
      * Don't overwrite or roll back newer values by synchronized or older values.
    * Fix tab switching with keys pressed on the sidebar: the first switching after tabs were opened or closed was ignored, and the end of switching was not handled. (They affected skipping of collapsed tabs and auto-expansion of trees.)
    * Don't break tree structure nor positions of tabs by indenting or outdenting a tab without its children.
+   * Treat dragging with the Ctrl key (the Command key on macOS) as copying, not moving, also at the moment it enters an item in the sidebar.
    * Remove the features to run automated tests and the benchmark from the options page. (The optional permission `tabHide` and `ext+treestyletab:testrunner` are also removed.)
    * Don't block clicks on contents under the color line of containers on tabs, like extra tab contents of other addons.
    * Changes of the API for other addons:
