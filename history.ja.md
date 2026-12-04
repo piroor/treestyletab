@@ -42,6 +42,7 @@
        * `open-all-bookmarks-with-structure` の `recursively` パラメーターが無視されていたのを修正
        * 複数のウィンドウでサイドバーを開いていると、`scroll` と `stop-scroll` の結果が返らないことがあったのを修正（`contextMenu-open` も、対象でないサイドバーは応答しないようにした）
        * 滑らかなスクロールが無効な時に `scroll` がエラーになっていたのを修正
+       * `contextMenu-open` が、メニューを開けた場合は `true`、開けなかった場合は `false` を返すようにした。指定のタブが存在しない場合などは、メニューを開かないようにした
        * `wait-for-shutdown` が、TSTの終了時に常にrejectされるようにした（サイドバーなどを開いていると、値なしでresolveされていました）
        * `tabbar-mousedown` や `new-tab-button-mousedown` でのキャンセルが、応答より先にマウスボタンが離されると無視されていたのを修正
      * 通知

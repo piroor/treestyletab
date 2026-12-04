@@ -1821,6 +1821,18 @@ export function onMessageExternal(message, sender) {
     return;
 
   switch (message.type) {
+    // Menus are opened by sidebars, so the background page responds only for
+    // windows without the sidebar accessible by the addon.
+    case TSTAPI.kCONTEXT_MENU_OPEN:
+    case TSTAPI.kFAKE_CONTEXT_MENU_OPEN: {
+      const tab      = message.tab ? Tab.get(message.tab) : null;
+      const windowId = message.window || tab?.windowId;
+      if (!windowId ||
+          !SidebarConnection.isOpen(windowId) ||
+          !TSTAPI.isSafeAtIncognito(sender.id, { windowId, tab }))
+        return Promise.resolve(false);
+    }; break;
+
     case TSTAPI.kCONTEXT_MENU_CREATE:
     case TSTAPI.kFAKE_CONTEXT_MENU_CREATE: {
       log('TSTAPI.kCONTEXT_MENU_CREATE:', message, { id: sender.id, url: sender.url });

@@ -42,6 +42,7 @@
        * Apply the `recursively` parameter of `open-all-bookmarks-with-structure`.
        * Return results of `scroll` and `stop-scroll` also while sidebars are open in multiple windows. (Sidebars not targeted by `contextMenu-open` also don't respond anymore.)
        * Fix errors of `scroll` while the smooth scrolling is disabled.
+       * Return `true` from `contextMenu-open` if the menu is opened, otherwise `false`. The menu is not opened in cases like the specified tab doesn't exist.
        * Always reject `wait-for-shutdown` when TST is unloaded. (It was resolved with no value if a page like the sidebar was open.)
        * Fix cancellation at `tabbar-mousedown` and `new-tab-button-mousedown` ignored when the mouse button was released before the response.
      * Notifications

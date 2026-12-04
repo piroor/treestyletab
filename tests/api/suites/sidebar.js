@@ -460,3 +460,23 @@ testScrollResponses.params = {
   'animated':     { smooth: true },
   'not animated': { smooth: false },
 };
+
+export async function testContextMenuOpenResult(t, { type }) {
+  await t.openSidebar();
+  const otherWindow = await t.openWindow({});
+  const open = params => t.request(type, { left: 10, top: 10, ...params });
+  assert.strictEqual(await open({ window: t.windowId, tab: t.id('A') }), true, 'window and tab');
+  assert.strictEqual(await open({ tab: t.id('A') }), true, 'tab');
+  assert.strictEqual(await open({ window: t.windowId }), true, 'window');
+  assert.strictEqual(await open({ window: 999999 }), false, 'no such window');
+  assert.strictEqual(await open({ window: t.windowId, tab: 999999 }), false, 'no such tab');
+  assert.strictEqual(await open({ tab: 999999 }), false, 'only no such tab');
+  assert.strictEqual(await open({}), false, 'no target');
+  await t.device.hideSidebars();
+  await t.sleep(1000);
+  assert.strictEqual(await open({ window: otherWindow }), false, 'no sidebar');
+}
+testContextMenuOpenResult.params = {
+  'contextMenu-open':      { type: 'contextMenu-open' },
+  'fake-contextMenu-open': { type: 'fake-contextMenu-open' },
+};

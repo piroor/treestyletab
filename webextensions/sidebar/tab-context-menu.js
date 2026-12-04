@@ -574,6 +574,26 @@ function importExtraItems(importedItems) {
   }
 }
 
+// returns whether the menu is opened for the specified target
+async function openByAPI(message, windowId) {
+  let tab = null;
+  if (message.tab) {
+    if (typeof message.tab == 'number')
+      await Tab.waitUntilTracked(message.tab);
+    tab = Tab.get(message.tab);
+    if (tab?.windowId != windowId)
+      return false;
+  }
+  await onShown(tab);
+  await wait(25);
+  await open({
+    tab,
+    left: message.left,
+    top:  message.top
+  });
+  return mUI.opened;
+}
+
 let mReservedOverrideContext = null;
 
 function onMessageExternal(message, sender) {
@@ -583,18 +603,11 @@ function onMessageExternal(message, sender) {
       log('TSTAPI.kCONTEXT_MENU_OPEN:', message, { id: sender.id, url: sender.url });
       const tab      = message.tab ? Tab.get(message.tab) : null ;
       const windowId = message.window || tab?.windowId;
-      // sidebars which are not the target must not respond
+      // Sidebars which are not the target must not respond. The background page
+      // responds if there is no target sidebar.
       if (windowId != TabsStore.getCurrentWindowId())
         return;
-      return (async () => {
-        await onShown(tab);
-        await wait(25);
-        return open({
-          tab,
-          left: message.left,
-          top:  message.top
-        });
-      })();
+      return openByAPI(message, windowId);
     }
 
     case TSTAPI.kOVERRIDE_CONTEXT:
