@@ -72,9 +72,9 @@ async function type(t, ...keys) {
   await t.sleep(500);
 }
 
-async function insertFields(t, { listeningTypes = EVENT_TYPES, place = 'tabbar-bottom', tab } = {}) {
+async function insertFields(t, { listeningTypes = EVENT_TYPES, place = 'tabbar-bottom', tab, contents = FIELDS } = {}) {
   await t.register({ listeningTypes });
-  await t.request('set-extra-contents', { place, tab, contents: FIELDS });
+  await t.request('set-extra-contents', { place, tab, contents });
   await t.sleep(500);
   await t.clearNotifications();
 }
@@ -111,7 +111,15 @@ export async function testDoubleClickOnExtraContents(t) {
 
 export async function testMouseEventOnExtraContentsOfTab(t, { cancel }) {
   await t.activate('A');
-  await insertFields(t, { place: 'tab-front', tab: t.id('B') });
+  // Contents on a tab must be narrow: ones wrapped to the next line go out of
+  // the tab, depending on the width of the sidebar. And its center must not be
+  // near the top of the tab, where the (maybe invisible) marker of the container
+  // receives clicks.
+  await insertFields(t, {
+    place:    'tab-front',
+    tab:      t.id('B'),
+    contents: '<span part="label" style="display: inline-block; width: 24px; height: 30px">x</span>',
+  });
   if (cancel)
     await t.reply({ 'extra-contents-mousedown': true });
   await realClick(t, `${t.tabSelector('B')} .extra-items-container.front`, { shadow: '[part~="label"]' });
