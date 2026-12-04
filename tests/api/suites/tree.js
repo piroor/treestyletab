@@ -124,6 +124,16 @@ export async function testAttachWithAliases(t) {
   assert.strictEqual((await t.tab('G')).parentId, t.id('E'));
 }
 
+export async function testAttachWithPositionAliases(t, { position, active }) {
+  await t.activate(active);
+  await t.operate('attach', { parent: t.id('A'), child: t.id('G'), [position]: 'current' });
+  await t.assertTree(ATTACHED_BETWEEN);
+}
+testAttachWithPositionAliases.params = {
+  insertBefore: { position: 'insertBefore', active: 'D' },
+  insertAfter:  { position: 'insertAfter', active: 'C' },
+};
+
 export async function testDetach(t) {
   assert.strictEqual(await t.operate('detach', { tab: t.id('B') }), true);
   assert.strictEqual((await t.tab('B')).parentId, null);

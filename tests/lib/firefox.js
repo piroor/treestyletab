@@ -281,6 +281,12 @@ async function launchFirefox({ name, workDirectory }) {
       AddonManager.getAddonByID(id)
         .then(addon => enabled ? addon.enable() : addon.disable())
         .then(() => done(null), error => done(String(error)));`, addonId, enabled),
+    // "method" is "reload" or "uninstall"
+    stopAddon: (addonId, method) => runScript(`const [id, method, done] = arguments;
+      const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
+      AddonManager.getAddonByID(id)
+        .then(addon => addon[method]())
+        .then(() => done(null), error => done(String(error)));`, addonId, method),
     // Closes all sidebars and tabs showing pages of TST.
     closeAddonPages: () => runScript(`const [id, done] = arguments;
       const base = 'moz-extension://' + WebExtensionPolicy.getByID(id).mozExtensionHostname + '/';

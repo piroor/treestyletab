@@ -65,6 +65,55 @@ export async function testRequestedPermissions(t) {
   assert.strictEqual(addon.permissionsGranted, false);
 }
 
+const granted = async t => (await t.register()).grantedPermissions;
+
+export async function testRequestedPermissionsAreChanged(t) {
+  await t.register({ permissions: ['tabs'] });
+  await t.grantPermissions(['tabs']);
+  // a permission added later is not granted automatically
+  assert.deepStrictEqual((await t.register({ permissions: ['tabs', 'cookies'] })).grantedPermissions, ['tabs']);
+  // a permission no longer requested is revoked
+  assert.deepStrictEqual((await t.register({ permissions: ['cookies'] })).grantedPermissions, []);
+  assert.deepStrictEqual((await t.register({ permissions: ['tabs', 'cookies'] })).grantedPermissions, []);
+}
+
+export async function testPermissionsAreKeptWhenOmitted(t) {
+  await t.register({ permissions: ['tabs'] });
+  await t.grantPermissions(['tabs']);
+  assert.deepStrictEqual(await granted(t), ['tabs']);
+}
+
+export async function testPermissionsAfterUnregistration(t, { params, expected }) {
+  await t.register({ permissions: ['tabs'] });
+  await t.grantPermissions(['tabs']);
+  await t.request('unregister-self');
+  assert.deepStrictEqual((await t.register(params)).grantedPermissions, expected);
+}
+// The record of granted permissions is kept after the unregistration, and it is
+// effective again unless the addon explicitly requests other permissions.
+testPermissionsAfterUnregistration.params = {
+  'requested again':   { params: { permissions: ['tabs'] }, expected: ['tabs'] },
+  'not specified':     { params: {}, expected: ['tabs'] },
+  'requested nothing': { params: { permissions: [] }, expected: [] },
+};
+
+export async function testPermissionsAfterRestartOfTST(t, { params, expected }) {
+  await t.register({ permissions: ['tabs'] });
+  await t.grantPermissions(['tabs']);
+  await t.sleep(1000); // wait until the record is saved
+  await t.device.setAddonEnabled('treestyletab@piro.sakura.ne.jp', false);
+  await t.device.setAddonEnabled('treestyletab@piro.sakura.ne.jp', true);
+  await t.sleep(10000); // wait until TST is initialized again
+  await t.command('environment'); // reopen the page to send messages
+  assert.deepStrictEqual((await t.register(params)).grantedPermissions, expected);
+}
+testPermissionsAfterRestartOfTST.params = {
+  'requested again':   { params: { permissions: ['tabs'] }, expected: ['tabs'] },
+  'not specified':     { params: {}, expected: ['tabs'] },
+  'requested nothing': { params: { permissions: [] }, expected: [] },
+};
+testPermissionsAfterRestartOfTST.freshDevice = true;
+
 export async function testPermissionsChangedNotification(t) {
   await t.register({ permissions: ['tabs'] });
   await t.clearNotifications();

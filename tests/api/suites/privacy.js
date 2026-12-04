@@ -224,6 +224,22 @@ testActiveTabAfterContextMenuClick.params = {
   },
 };
 
+// "favIconUrl" is given for the context tab, but "effectiveFavIconUrl" is not.
+export async function testEffectiveFavIconOfContextTab(t) {
+  await t.register({ permissions: ['activeTab'] });
+  await t.grantPermissions(['activeTab']);
+  await t.clearNotifications();
+  await t.send({
+    type: 'contextMenu-click',
+    info: { menuItemId: `external-top-level-item:${t.helperId}:item`, contexts: ['tab'] },
+    tab:  { id: t.id('B') },
+  });
+  const clicked = await t.waitNotification('contextMenu-click');
+  assert(clicked.tab.favIconUrl);
+  assert(clicked.tab.effectiveFavIconUrl);
+}
+testEffectiveFavIconOfContextTab.todo = '"effectiveFavIconUrl" is null for an inactive context tab';
+
 export async function testChildrenOfContextTab(t) {
   await t.register({ permissions: ['activeTab'] });
   await t.grantPermissions(['activeTab']);
