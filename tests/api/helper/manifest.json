@@ -9,6 +9,7 @@
     }
   },
   "permissions": ["storage"],
+  "web_accessible_resources": ["panel.html"],
   "background": {
     "scripts": ["background.js"]
   }

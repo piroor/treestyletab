@@ -22,12 +22,25 @@ const send = message => browser.runtime.sendMessage(TST_ID, message).then(
   error => ({ error: error.message })
 );
 
+// state of the sub panel, see panel.js
+let mPanelLoadedCount = 0;
+browser.runtime.onMessage.addListener(message => {
+  if (message?.type == 'panel-loaded')
+    mPanelLoadedCount++;
+});
+
 let mPage = null;
 browser.runtime.onConnect.addListener(port => {
   mPage?.(port);
 });
 
 const commands = {
+  panelURL() {
+    return browser.runtime.getURL('panel.html');
+  },
+  panel() {
+    return { loadedCount: mPanelLoadedCount };
+  },
   send({ message }) {
     return send(message);
   },
@@ -73,6 +86,7 @@ const commands = {
   },
   async reset() {
     commands.disconnect();
+    mPanelLoadedCount = 0;
     mReplies = {};
     mPending = {};
     for (const type of ['unblock-grouping', 'scroll-unlock', 'contextMenu-remove-all', 'clear-all-extra-contents']) {

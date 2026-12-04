@@ -150,9 +150,11 @@ export const commands = {
   },
   // inspects an element in a sidebar page, and dispatches events to it
   async sidebarDom({ windowId, selector, shadow, events }) {
-    const view = browser.extension.getViews().find(view =>
-      view.location.pathname.startsWith('/sidebar/') &&
-      new URLSearchParams(view.location.search).get('windowId') == windowId);
+    // the actual sidebar of the window, or a sidebar page opened in another window
+    const view = browser.extension.getViews({ type: 'sidebar', windowId })[0] ||
+      browser.extension.getViews().find(view =>
+        view.location.pathname.startsWith('/sidebar/') &&
+        new URLSearchParams(view.location.search).get('windowId') == windowId);
     if (!view)
       throw new Error('no sidebar page');
     let element = view.document.querySelector(selector);
@@ -173,6 +175,8 @@ export const commands = {
       scrollTop:    element.scrollTop,
       scrollTopMax: element.scrollTopMax,
       height:       rect.height,
+      src:          element.getAttribute('src'),
+      center:       { x: center.clientX, y: center.clientY },
     };
   },
   async reload() {

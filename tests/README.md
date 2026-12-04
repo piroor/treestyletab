@@ -87,7 +87,10 @@ are disabled by default in these tests. A test with the property `freshDevice`
 uses its own Firefox.
 
 The sidebar page is opened in another window instead of the actual sidebar, and
-mouse operations are emulated with synthesized events.
+mouse operations are emulated with synthesized events, except tests in
+`api/suites/real-input.js`. They test things caused by operations of users, with
+real mouse and key events (`device.performActions()`) on the actual sidebar and
+web pages.
 
 `api/suites/privacy.js` tests that information is not given without
 permissions. Pages provided by `api/secret-server.js` have marked URL, title
@@ -97,17 +100,16 @@ run in private windows.
 
 Not tested:
 
-* `try-expand-tree-from-long-press-ctrl-key`,
-  `try-expand-tree-from-end-tab-switch` and
-  `try-redirect-focus-from-collaped-tab` (keyboard operations are required)
+* drag and drop (`data-drag-data`, `get-drag-data`): such events do not start
+  drag sessions
+* context menu items for bookmarks on sub panels and extra contents: they didn't
+  appear in this environment, and the reason is unknown
+* `override-context` sent while the right button is pressed: the menu is opened
+  immediately by emulated events, so it is sent before the click
 * `try-expand-tree-from-focused-bundled-parent`
-* `contextMenu-click` etc. via Firefox's native context menu, and `fake-`
-  prefixed types
+* `fake-` prefixed types
 * canceling of the default action of clicks on the blank area of the tab bar
 * behaviors in private windows, except information given to other addons
-* `extra-contents-*` notifications, `set-extra-contents-properties`,
-  `focus-to-extra-contents`, and APIs of sub panels (`override-context`,
-  `get-drag-data` and so on)
 
 ## Known problems
 

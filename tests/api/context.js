@@ -34,6 +34,9 @@ class ApiTestContext extends TestContext {
 
   async tearDown() {
     await this.resetHelper().catch(() => {});
+    // otherwise windows opened later also have the sidebar
+    if (this.usesActualSidebar)
+      await this.device.hideSidebars();
     await super.tearDown();
   }
 

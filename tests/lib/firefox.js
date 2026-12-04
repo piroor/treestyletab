@@ -267,6 +267,20 @@ async function launchFirefox({ name, workDirectory }) {
       throw new Error(error);
   };
 
+  // Input events are given to the window selected for the session.
+  const selectFrontWindow = async () => {
+    const handles = await call('WebDriver:GetWindowHandles');
+    for (const handle of handles) {
+      await call('WebDriver:SwitchToWindow', { handle, focus: false });
+      const { value: isFront } = await call('WebDriver:ExecuteScript', {
+        script: `return window == Services.wm.getMostRecentWindow('navigator:browser');`,
+      });
+      if (isFront)
+        return;
+    }
+    throw new Error('cannot select the front window');
+  };
+
   const tst = channel(ADDON_ID);
   return {
     ...tst,
@@ -303,18 +317,63 @@ async function launchFirefox({ name, workDirectory }) {
       const win = Services.wm.getMostRecentWindow('navigator:browser');
       win.gBrowser.addTrustedTab('moz-extension://' + WebExtensionPolicy.getByID(id).mozExtensionHostname + path);
       done(null);`, ADDON_ID, path),
+    hideSidebars: () => runScript(`const [done] = arguments;
+      for (const win of Services.wm.getEnumerator('navigator:browser')) {
+        win.SidebarController.hide();
+      }
+      done(null);`),
     // Opens the actual sidebar of TST in the front window.
     showSidebar: () => runScript(`const [id, done] = arguments;
       const win = Services.wm.getMostRecentWindow('navigator:browser');
       const sidebarId = Array.from(win.SidebarController.sidebars.keys()).find(key => key.includes('treestyletab'));
       win.SidebarController.show(sidebarId).then(() => done(null), error => done(String(error)));`, ADDON_ID),
+    // Performs real input events (see "WebDriver:PerformActions") to the browser.
+    // Coordinates are relative to the front window.
+    async performActions(actions) {
+      const { value: initial } = await call('WebDriver:GetWindowHandle');
+      await selectFrontWindow();
+      try {
+        await call('WebDriver:PerformActions', { actions });
+        await call('WebDriver:ReleaseActions');
+      }
+      finally {
+        // other commands fail if the selected window is closed
+        await call('WebDriver:SwitchToWindow', { handle: initial, focus: false });
+      }
+    },
+    // Inputs a text with a composition session of IME, to the focused field.
+    compose: text => runScript(`const [text, done] = arguments;
+      const win = Services.wm.getMostRecentWindow('navigator:browser');
+      const processor = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor);
+      if (!processor.beginInputTransactionForTests(win))
+        return done('cannot begin an input transaction');
+      processor.setPendingCompositionString(text);
+      processor.appendClauseToPendingComposition(text.length, processor.ATTR_RAW_CLAUSE);
+      processor.setCaretInPendingComposition(text.length);
+      processor.flushPendingComposition();
+      win.setTimeout(() => {
+        processor.commitComposition();
+        done(null);
+      }, 300);`, text),
+    // center of the web page shown in the front window
+    contentPosition: () => call('WebDriver:ExecuteScript', {
+      script: `const win = Services.wm.getMostRecentWindow('navigator:browser');
+        const { x, y, width, height } = win.gBrowser.selectedBrowser.getBoundingClientRect();
+        return { x: Math.round(x + (width / 2)), y: Math.round(y + (height / 2)) };`,
+    }).then(({ value }) => value),
+    // position of the contents of the actual sidebar in the front window
+    sidebarPosition: () => call('WebDriver:ExecuteScript', {
+      script: `const win = Services.wm.getMostRecentWindow('navigator:browser');
+        const { x, y } = win.SidebarController.browser.getBoundingClientRect();
+        return { x, y };`,
+    }).then(({ value }) => value),
     // Grants optional permissions, which are granted by users in actual cases.
-    grantPermissions: permissions => call('WebDriver:ExecuteAsyncScript', {
-      script: `const [permissions, id, done] = arguments;
+    grantPermissions: (permissions, origins = []) => call('WebDriver:ExecuteAsyncScript', {
+      script: `const [permissions, origins, id, done] = arguments;
         const { ExtensionPermissions } = ChromeUtils.importESModule('resource://gre/modules/ExtensionPermissions.sys.mjs');
-        ExtensionPermissions.add(id, { permissions, origins: [] }, WebExtensionPolicy.getByID(id).extension)
+        ExtensionPermissions.add(id, { permissions, origins }, WebExtensionPolicy.getByID(id).extension)
           .then(() => done(null), error => done(String(error)));`,
-      args: [permissions, ADDON_ID],
+      args: [permissions, origins, ADDON_ID],
     }).then(({ value: error }) => {
       if (error)
         throw new Error(error);
