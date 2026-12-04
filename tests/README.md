@@ -159,8 +159,8 @@ Optionally (also for tests of APIs):
 
 `tabs-and-trees/suites/drag-and-drop.js` tests dropping on the sidebar with
 synthesized drag events (`lib/dom-operations.js`). Behaviors of Firefox itself
-about drag sessions are not tested, and moving tabs between windows by dropping
-on another sidebar is not tested.
+about drag sessions are not tested: for another window, data of the session is
+passed to its sidebar by the test.
 
 ## Tests of sending tabs to devices
 

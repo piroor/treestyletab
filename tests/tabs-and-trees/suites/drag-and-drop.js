@@ -126,3 +126,28 @@ export async function testDropTabOnBlankArea(t) {
     B
   `);
 }
+
+// Data of the drag session started in a sidebar is dropped on the sidebar of
+// another window, like Firefox does.
+export async function testDropTreeOnAnotherWindow(t) {
+  await drop(t, { from: substance(t, 'B'), to: substance(t, 'A') });
+  const sourceWindow = t.windowId;
+  const data = await t.command('sidebarDrag', { windowId: sourceWindow, selector: substance(t, 'A') });
+
+  const windowId = await t.openWindow({});
+  t.windowId = windowId;
+  await openSidebar(t);
+  await t.openTabs('X');
+  await t.sleep(500);
+  await drop(t, { to: substance(t, 'X'), data });
+
+  const find = (tabs, name) => tabs.find(tab => tab.id == t.id(name));
+  const tabs = await t.waitFor(
+    () => t.command('tabs', {}),
+    tabs => find(tabs, 'A')?.windowId == windowId && find(tabs, 'B')?.windowId == windowId
+  );
+  assert.strictEqual(find(tabs, 'A').windowId, windowId);
+  assert.strictEqual(find(tabs, 'A').parentId, t.id('X'));
+  assert.strictEqual(find(tabs, 'B').parentId, t.id('A'));
+  assert.strictEqual(find(tabs, 'C').windowId, sourceWindow);
+}
