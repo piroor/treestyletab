@@ -89,13 +89,26 @@ export async function testPermissionsAfterUnregistration(t, { params, expected }
   await t.request('unregister-self');
   assert.deepStrictEqual((await t.register(params)).grantedPermissions, expected);
 }
-// The record of granted permissions is kept after the unregistration, and it is
-// effective again unless the addon explicitly requests other permissions.
+// The record of granted permissions is kept after the unregistration, but it is
+// effective only for permissions requested by the addon.
 testPermissionsAfterUnregistration.params = {
   'requested again':   { params: { permissions: ['tabs'] }, expected: ['tabs'] },
-  'not specified':     { params: {}, expected: ['tabs'] },
+  'not specified':     { params: {}, expected: [] },
   'requested nothing': { params: { permissions: [] }, expected: [] },
 };
+
+export async function testPermissionsRequestedAgainAfterOmitted(t) {
+  await t.openTabs(`
+    A
+  `);
+  await t.register({ permissions: ['tabs'] });
+  await t.grantPermissions(['tabs']);
+  await t.request('unregister-self');
+  assert.deepStrictEqual((await t.register()).grantedPermissions, []);
+  assert.strictEqual('url' in await t.request('get-tree', { tab: t.id('A') }), false);
+  // the user doesn't need to grant it again
+  assert.deepStrictEqual((await t.register({ permissions: ['tabs'] })).grantedPermissions, ['tabs']);
+}
 
 export async function testPermissionsAfterRestartOfTST(t, { params, expected }) {
   await t.register({ permissions: ['tabs'] });
@@ -109,7 +122,7 @@ export async function testPermissionsAfterRestartOfTST(t, { params, expected }) 
 }
 testPermissionsAfterRestartOfTST.params = {
   'requested again':   { params: { permissions: ['tabs'] }, expected: ['tabs'] },
-  'not specified':     { params: {}, expected: ['tabs'] },
+  'not specified':     { params: {}, expected: [] },
   'requested nothing': { params: { permissions: [] }, expected: [] },
 };
 testPermissionsAfterRestartOfTST.freshDevice = true;
