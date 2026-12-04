@@ -147,8 +147,10 @@ export async function testPermissionsNoLongerRequested(t) {
   await t.grantPermissions(permissions);
   await t.register({ permissions: [] });
   assertNoSecret(await t.request('get-tree', { tab: t.id('A') }));
+  // they must be granted again
+  await t.register({ permissions });
+  assertNoSecret(await t.request('get-tree', { tab: t.id('A') }), 'requested again');
 }
-testPermissionsNoLongerRequested.todo = 'granted permissions stay effective after the addon stops requesting them (common/tst-api.js, registerAddon)';
 
 export async function testOnlyGrantedPermissionsAreEffective(t, { granted, expected }) {
   await t.register({ permissions: ['tabs', 'cookies'] });

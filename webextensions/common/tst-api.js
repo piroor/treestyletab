@@ -366,7 +366,22 @@ function registerAddon(id, addon) {
   if (!Array.isArray(requestedPermissions))
     requestedPermissions = [requestedPermissions];
   addon.requestedPermissions = new Set(requestedPermissions);
-  const grantedPermissions = configs.grantedExternalAddonPermissions[id] || [];
+  let grantedPermissions = configs.grantedExternalAddonPermissions[id] || [];
+  // Permissions not requested anymore are revoked, and the user needs to grant
+  // them again if they are requested again. Note that "permissions" is unknown
+  // when the addon never specified it since TST was started.
+  if ('permissions' in addon) {
+    // revoked permissions are stored with the prefix "!"
+    const stillRequested = grantedPermissions.filter(permission => addon.requestedPermissions.has(permission.replace(/^!\s*/, '')));
+    if (stillRequested.length != grantedPermissions.length) {
+      grantedPermissions = stillRequested;
+      if (Constants.IS_BACKGROUND)
+        configs.grantedExternalAddonPermissions = {
+          ...JSON.parse(JSON.stringify(configs.grantedExternalAddonPermissions)),
+          [id]: grantedPermissions,
+        };
+    }
+  }
   addon.grantedPermissions = new Set(grantedPermissions);
 
   if (Constants.IS_BACKGROUND &&
