@@ -73,5 +73,5 @@ export async function testWaitForShutdown(t) {
   assert.strictEqual(result.done, true, 'the promise must be settled when TST is unloaded');
   assert(result.error, 'the promise must be rejected');
 }
-testWaitForShutdown.todo = 'the promise is resolved (not rejected) when TST is reloaded (common/tst-api.js)';
+testWaitForShutdown.todo = 'the response is resolved with no value (not rejected): Firefox does so for pending responses of an unloaded addon, so TST cannot reject it';
 testWaitForShutdown.freshDevice = true;

@@ -233,18 +233,14 @@ testRemoveTabKeepingChildren.params = {
         S
         T
   ` },
-  'promote-intelligently with a sibling': {
-    method:   'promote-intelligently',
-    sibling:  true,
-    todo:     '"promote-intelligently" does not check siblings of the closed tab (common/tree-behavior.js)',
-    expected: `
+  // "promote-all" is used for a tab with a parent, regardless of its siblings
+  'promote-intelligently with a sibling': { method:   'promote-intelligently', sibling:  true, expected: `
     P
       R
         S
-        T
-  `,
-  },
-  // "promote-all" is used for a tab without sibling
+      T
+      U
+  ` },
   'promote-intelligently without sibling': { method:   'promote-intelligently', expected: `
     P
       R
