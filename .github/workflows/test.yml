@@ -1,7 +1,8 @@
 name: Automated Tests
 
 # Tests take time, so only one of TEST_INTERVAL groups of tests succeeded in the
-# last run is run again, unless their files are changed. All tests are run:
+# last run is run again, unless their files are changed. All tests are run (except
+# integration tests, which are always run entirely):
 #  * when a pull request is merged
 #  * when the workflow is run manually
 #  * when there is no record of the last run on the branch
@@ -76,10 +77,9 @@ jobs:
         if-no-files-found: ignore
         overwrite: true
 
-  # Tests with real mouse operations, run only manually for now. All of them are
-  # run without the record.
+  # Tests with real mouse operations. All of them are run every time, without the
+  # record.
   integration-test:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 30
     env:
