@@ -1,10 +1,10 @@
 name: Automated Tests
 
-# Tests take time, so tests succeeded in the last run are skipped, except:
+# Tests take time, so tests succeeded in the last run are run again only once per
+# TEST_INTERVAL pushes unless their files are changed. All tests are run:
 #  * when a pull request is merged
 #  * when the workflow is run manually
-#  * once per TEST_INTERVAL pushes
-# All tests are run also when there is no record of the last run on the branch.
+#  * when there is no record of the last run on the branch
 # See tests/README.md.
 on:
   push:
@@ -43,8 +43,6 @@ jobs:
             --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$GITHUB_SHA\")] | length") || merged=unknown
           if [ "$merged" != 0 ]; then
             reason="merged pull requests: $merged"
-          elif [ $((GITHUB_RUN_NUMBER % TEST_INTERVAL)) -eq 0 ]; then
-            reason="periodic run (#$GITHUB_RUN_NUMBER)"
           else
             # Only the record of the latest run is used: older ones may be
             # obsolete.
@@ -60,21 +58,15 @@ jobs:
         if [ -n "$reason" ]; then
           echo "all tests are run: $reason" | tee -a "$GITHUB_STEP_SUMMARY"
         else
-          echo "tests succeeded in the run $last are skipped (#$GITHUB_RUN_NUMBER)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "some of tests succeeded in the run $last are skipped (#$GITHUB_RUN_NUMBER)" | tee -a "$GITHUB_STEP_SUMMARY"
         fi
-    - name: count tests to be run
-      id: pending
-      run: |
-        count=$(node tests/lib/count-pending.js)
-        echo "count=$count" >> "$GITHUB_OUTPUT"
-        echo "tests to be run: $count" | tee -a "$GITHUB_STEP_SUMMARY"
     - name: show version of Firefox
-      if: steps.pending.outputs.count != '0'
       run: firefox --version
     - name: run tests
-      if: steps.pending.outputs.count != '0'
+      env:
+        TEST_TURN: ${{ github.run_number }}
       run: make test
-    # The record is passed to the next run, also when no test is run.
+    # The record is passed to the next run, also when tests are failed.
     - name: save the record
       if: always()
       uses: actions/upload-artifact@v7

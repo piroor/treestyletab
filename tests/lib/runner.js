@@ -5,6 +5,7 @@
 // them. Tests are distributed to multiple workers running in parallel. Specific
 // tests can be chosen with the environment variable "TESTS", with comma
 // separated names or regular expressions.
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -32,6 +33,8 @@ function testsIn(suite) {
     });
 }
 
+const hashOf = text => crypto.createHash('sha1').update(text).digest('hex');
+
 async function loadTests(directory) {
   const matchers = (process.env.TESTS || '')
     .split(',')
@@ -45,9 +48,13 @@ async function loadTests(directory) {
     });
   const suites = await Promise.all(fs.readdirSync(directory)
     .sort()
-    .map(file => import(pathToFileURL(path.join(directory, file)))));
+    .map(async name => {
+      const file = path.join(directory, name);
+      const hash = hashOf(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+      return testsIn(await import(pathToFileURL(file))).map(test => ({ ...test, hash }));
+    }));
   return suites
-    .flatMap(testsIn)
+    .flat()
     .filter(test => matchers.length == 0 || matchers.some(matcher => matcher.test(test.name)));
 }
 
@@ -172,8 +179,20 @@ function cleanUpOnSignals(task) {
   }
 }
 
-// With the environment variable TEST_RESULTS_DIR, names of succeeded tests are
-// recorded in a file per suite there, and recorded tests are not run again.
+// Succeeded tests are divided into "interval" groups by their names, and one of
+// them is chosen by "turn". The group of a test is not changed by addition or
+// removal of other tests.
+function isInTurn(name, { interval, turn }) {
+  if (!interval)
+    return false;
+  return parseInt(hashOf(name).slice(0, 8), 16) % interval == turn % interval;
+}
+
+// With the environment variable TEST_RESULTS_DIR, succeeded tests are recorded
+// in a file per suite there, and recorded tests are not run again unless the
+// files defining them are changed.
+// With TEST_INTERVAL and TEST_TURN (a serial number of the run) also, recorded
+// ones are run again once per TEST_INTERVAL turns.
 // A test is removed from the record before it is run, so failed or interrupted
 // ones are run next time. Remove the directory to run all tests.
 async function loadPendingTests(directory) {
@@ -183,19 +202,24 @@ async function loadPendingTests(directory) {
     return { tests, skipped: 0, recordSuccess() {} };
 
   const file = path.join(resultsDirectory, `${path.basename(path.dirname(path.resolve(directory)))}.json`);
-  let succeeded;
+  let succeeded; // test name => hash of the file at the success
   try {
-    succeeded = new Set(JSON.parse(fs.readFileSync(file, 'utf8')));
+    succeeded = new Map(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8'))));
   }
   catch(error) {
     if (error.code != 'ENOENT')
       console.log(`all tests are run, because of a broken record: ${error.message}`);
-    succeeded = new Set();
+    succeeded = new Map();
   }
-  const pending = tests.filter(test => !succeeded.has(test.name));
+  const rotation = {
+    interval: Number(process.env.TEST_INTERVAL || 0),
+    turn:     Number(process.env.TEST_TURN || 0),
+  };
+  const pending = tests.filter(test => succeeded.get(test.name) != test.hash || isInTurn(test.name, rotation));
+  pending.forEach(test => succeeded.delete(test.name));
   const save = () => {
     fs.mkdirSync(resultsDirectory, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify([...succeeded], null, 2));
+    fs.writeFileSync(file, JSON.stringify(Object.fromEntries(succeeded), null, 2));
   };
   return {
     tests:   pending,
@@ -204,7 +228,7 @@ async function loadPendingTests(directory) {
     // no test succeeds.
     recordSuccess(name) {
       if (name)
-        succeeded.add(name);
+        succeeded.set(name, tests.find(test => test.name == name).hash);
       save();
     },
   };
@@ -276,4 +300,4 @@ async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon
   }
 }
 
-export { loadPendingTests, runSuites, runWithTimeout };
+export { runSuites, runWithTimeout };

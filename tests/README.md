@@ -30,17 +30,23 @@ Tests are run on GitHub Actions (`.github/workflows/test.yml`) for each push.
 All tests are run:
 
 * when a pull request is merged,
-* when they are run manually from the "Actions" tab,
-* once per 5 pushes (`TEST_INTERVAL`), and
+* when they are run manually from the "Actions" tab, and
 * when there is no record of the last run on the branch.
 
-Otherwise only tests not succeeded last time are run: failed ones, ones not
-finished, and new ones. So breakage of tests succeeded before is not detected
-until all tests are run again.
+Otherwise only these tests are run:
+
+* ones not succeeded last time: failed ones, ones not finished, and new ones,
+* ones in changed files of `*/suites/`, and
+* about a fifth of other succeeded ones, chosen in rotation.
+
+So every test is run at least once per 5 pushes (`TEST_INTERVAL`), and breakage
+of a test succeeded before may be detected a few pushes later. Changes of common
+files of tests (`context.js`, `lib/` and so on) are not detected.
 
 The record is the directory specified with the environment variable
 `TEST_RESULTS_DIR`, passed to the next run as an artifact (`test-results`).
-It works also on local: tests recorded as succeeded there are skipped.
+It works also on local: tests recorded as succeeded there are skipped, except
+ones in turn of `TEST_TURN` if `TEST_INTERVAL` is also specified.
 
 ## How it works
 
