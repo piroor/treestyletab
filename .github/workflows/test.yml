@@ -2,6 +2,7 @@ name: Automated Tests
 
 # Tests take time, so they are run only:
 #  * when a pull request is merged
+#  * when the last tests on the branch are failed
 #  * once per TEST_INTERVAL pushes otherwise
 #  * when the workflow is run manually
 on:
@@ -11,6 +12,7 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  actions: read
 
 env:
   TEST_INTERVAL: 5
@@ -26,6 +28,22 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
+        # Result of the latest tests on the branch. Runs which skipped tests are
+        # ignored. "unknown" if it cannot be known.
+        last_result() {
+          local ids id result
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?branch=$GITHUB_REF_NAME&status=completed&per_page=20" \
+            --jq '.workflow_runs[].id') || { echo unknown; return; }
+          for id in $ids; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+              --jq '.jobs[] | select(.name == "test") | .conclusion') || { echo unknown; return; }
+            case "$result" in
+              success|failure|timed_out) echo "$result"; return;;
+            esac
+          done
+          echo none
+        }
+
         if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
           reason="run manually"
         else
@@ -37,6 +55,11 @@ jobs:
             reason="merged pull requests: $merged"
           elif [ $((GITHUB_RUN_NUMBER % TEST_INTERVAL)) -eq 0 ]; then
             reason="periodic run (#$GITHUB_RUN_NUMBER)"
+          else
+            last=$(last_result)
+            if [ "$last" != success ] && [ "$last" != none ]; then
+              reason="result of the last tests: $last"
+            fi
           fi
         fi
         echo "run=$([ -n "$reason" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"

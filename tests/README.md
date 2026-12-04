@@ -26,8 +26,9 @@ Scenarios for manual tests are in `scenario.md`.
 ## CI
 
 Tests are run on GitHub Actions (`.github/workflows/test.yml`) when a pull
-request is merged, and once per 5 pushes otherwise (`TEST_INTERVAL`). They can be
-run also manually from the "Actions" tab.
+request is merged, when the last tests on the branch are failed, and once per 5
+pushes otherwise (`TEST_INTERVAL`). They can be run also manually from the
+"Actions" tab.
 
 ## How it works
 
