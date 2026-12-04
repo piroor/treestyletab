@@ -3042,21 +3042,25 @@ export class Tab extends TreeItem {
   }
 
   async exportFullTreeItemProperties(fullExportedTreeItem, { isContextTab, permissions, cache } = {}) {
-    const favIconUrl = await (
-      (!permissions ||
-       (!permissions.has(kPERMISSION_TABS) &&
-        (!permissions.has(kPERMISSION_ACTIVE_TAB) ||
-         !this.raw?.active))) ?
-        null :
-        (this.raw?.id in cache.effectiveFavIconUrls) ?
-          cache.effectiveFavIconUrls[this.raw?.id] :
-          this.raw?.favIconUrl?.startsWith('data:') ?
-            this.raw?.favIconUrl :
-            TabFavIconHelper.getLastEffectiveFavIconURL(this.raw).catch(ApiTabs.handleMissingTabError)
+    // "favIconUrl", "title" and "url" are specially allowed with "tabs" or
+    // "activeTab" permission
+    const tabPropertiesAllowed = !!permissions && (
+      permissions.has(kPERMISSION_TABS) ||
+      (permissions.has(kPERMISSION_ACTIVE_TAB) &&
+       (this.raw?.active ||
+        isContextTab))
     );
 
-    if (!(this.raw.id in cache.effectiveFavIconUrls))
-      cache.effectiveFavIconUrls[this.raw.id] = favIconUrl;
+    // The cache is shared with addons having different permissions, so only
+    // values actually retrieved are cached.
+    let favIconUrl = null;
+    if (tabPropertiesAllowed) {
+      if (!(this.raw.id in cache.effectiveFavIconUrls))
+        cache.effectiveFavIconUrls[this.raw.id] = this.raw.favIconUrl?.startsWith('data:') ?
+          this.raw.favIconUrl :
+          TabFavIconHelper.getLastEffectiveFavIconURL(this.raw).catch(ApiTabs.handleMissingTabError);
+      favIconUrl = await cache.effectiveFavIconUrls[this.raw.id];
+    }
 
     const allowedProperties = new Set([
       // basic tabs.Tab properties
@@ -3086,11 +3090,7 @@ export class Tab extends TreeItem {
       //'windowId',
     ]);
 
-    if (permissions.has(kPERMISSION_TABS) ||
-        (permissions.has(kPERMISSION_ACTIVE_TAB) &&
-         (this.raw.active ||
-          isContextTab))) {
-      // specially allowed with "tabs" or "activeTab" permission
+    if (tabPropertiesAllowed) {
       allowedProperties.add('favIconUrl');
       allowedProperties.add('title');
       allowedProperties.add('url');
