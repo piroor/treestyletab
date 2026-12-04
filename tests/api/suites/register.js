@@ -7,8 +7,6 @@ export async function testRegisterSelf(t) {
   assert.strictEqual((await t.registeredAddon())?.label, 'My Addon');
 }
 
-const UNREGISTER_PROBLEM = '"unregister-self" is not processed: the handler for it in background/tab-context-menu.js responds before common/tst-api.js';
-
 export async function testUnregisterSelf(t) {
   await t.register({ listeningTypes: ['tree-attached'] });
   assert.strictEqual(await t.request('unregister-self'), true);
@@ -20,7 +18,6 @@ export async function testUnregisterSelf(t) {
   `);
   await t.assertNoNotification('tree-attached');
 }
-testUnregisterSelf.todo = UNREGISTER_PROBLEM;
 
 export async function testOptionsAreSticky(t) {
   await t.register({ name: 'sticky', listeningTypes: ['tree-attached'] });
@@ -60,7 +57,6 @@ export async function testExtraStyleIsRemovedOnUnregistration(t) {
   assert.doesNotMatch(await t.waitFor(styles, text => !text.includes('test-api-style')), /test-api-style/,
                       'the style must be removed on unregistration');
 }
-testExtraStyleIsRemovedOnUnregistration.todo = UNREGISTER_PROBLEM;
 
 export async function testRequestedPermissions(t) {
   await t.register({ permissions: ['tabs', 'cookies'] });

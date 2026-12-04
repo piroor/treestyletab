@@ -1953,10 +1953,15 @@ export function onMessageExternal(message, sender) {
     }; break;
 
     case TSTAPI.kCONTEXT_MENU_REMOVE_ALL:
-    case TSTAPI.kFAKE_CONTEXT_MENU_REMOVE_ALL:
-    case TSTAPI.kUNREGISTER_SELF: {
+    case TSTAPI.kFAKE_CONTEXT_MENU_REMOVE_ALL: {
       mExtraItems.delete(sender.id);
       return reserveNotifyUpdated();
+    }; break;
+
+    case TSTAPI.kUNREGISTER_SELF: {
+      mExtraItems.delete(sender.id);
+      reserveNotifyUpdated();
+      // don't respond here, it is processed by TSTAPI
     }; break;
   }
 }
