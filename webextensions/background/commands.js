@@ -525,7 +525,7 @@ export async function indent(tab, options = {}) {
     return false;
 
   if (!options.followChildren)
-    Tree.detachAllChildren(tab, {
+    await Tree.detachAllChildren(tab, {
       broadcast: true,
       behavior:  Constants.kPARENT_TAB_OPERATION_BEHAVIOR_PROMOTE_FIRST_CHILD
     });
@@ -544,13 +544,15 @@ export async function outdent(tab, options = {}) {
     return false;
 
   const newParent = parent.$TST.parent;
+  // this must be determined before children are detached, because they are
+  // not moved in the tab bar by detaching
+  const insertAfter = parent.$TST.lastDescendant || parent;
   if (!options.followChildren)
-    Tree.detachAllChildren(tab, {
+    await Tree.detachAllChildren(tab, {
       broadcast: true,
       behavior:  Constants.kPARENT_TAB_OPERATION_BEHAVIOR_PROMOTE_FIRST_CHILD
     });
   if (newParent) {
-    const insertAfter = parent.$TST.lastDescendant || parent;
     await Tree.attachTabTo(tab, newParent, {
       broadcast:   true,
       forceExpand: true,
@@ -561,10 +563,10 @@ export async function outdent(tab, options = {}) {
     await Tree.detachTab(tab, {
       broadcast: true,
     });
-    const insertAfter = parent.$TST.lastDescendant || parent;
-    await Tree.moveTabSubtreeAfter(tab, insertAfter, {
-      broadcast: true,
-    });
+    if (insertAfter != tab)
+      await Tree.moveTabSubtreeAfter(tab, insertAfter, {
+        broadcast: true,
+      });
   }
   return true;
 }

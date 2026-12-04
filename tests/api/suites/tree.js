@@ -84,7 +84,6 @@ testOutdent.params = {
   'outdent alone': {
     type:           'outdent',
     followChildren: false,
-    todo:           'outdent without "followChildren" breaks the order of tabs: the promoted child is left after the outdented tab (background/commands.js)',
     expected:       ['A', 'A => C', 'A => D', 'B', 'E', 'E => F', 'G'] },
 };
 
