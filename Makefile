@@ -1,6 +1,6 @@
 PACKAGE_NAME = treestyletab
 
-.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors test prepare-test test-tabs-and-trees test-sync test-api test-dom-updater
+.PHONY: all xpi install_hook update_extlib lint format knip fix_locale_errors test prepare-test test-tabs-and-trees test-sync test-api test-integration test-dom-updater
 
 all: xpi
 
@@ -49,6 +49,11 @@ test-sync: prepare-test
 
 test-api: prepare-test
 	node tests/api/run.js
+
+# Tests with real mouse operations on Windows, not included in "make test"
+# because they occupy the mouse of the desktop while running.
+test-integration: prepare-test
+	node tests/integration/run.js
 
 # Benchmark, not included in "make test"
 test-dom-updater: prepare-test

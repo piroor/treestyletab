@@ -1,29 +1,23 @@
-// Registers a sub panel and a context menu item to TST, and logs notifications.
+// Registers a sub panel and a context menu item to TST.
 'use strict';
 
 const TST_ID = 'treestyletab@piro.sakura.ne.jp';
 
 async function register() {
   await browser.runtime.sendMessage(TST_ID, {
-    type:           'register-self',
-    name:           'manual test',
-    listeningTypes: ['contextMenu-shown'],
-    subPanel:       { title: 'manual test', url: browser.runtime.getURL('panel.html') },
+    type:     'register-self',
+    name:     'integration test',
+    subPanel: { title: 'integration test', url: browser.runtime.getURL('panel.html') },
   });
   await browser.runtime.sendMessage(TST_ID, {
     type:   'contextMenu-create',
-    params: { id: 'manual-item', title: 'item of the sub panel', contexts: ['tab'], viewTypes: ['sidebar'] },
+    params: { id: 'integration-item', title: 'item of the sub panel', contexts: ['tab'], viewTypes: ['sidebar'] },
   });
 }
 
 browser.runtime.onMessageExternal.addListener((message, sender) => {
-  if (sender.id != TST_ID)
-    return;
-  if (message.type == 'ready') {
+  if (sender.id == TST_ID && message.type == 'ready')
     register();
-    return;
-  }
-  console.log(message.type, message);
 });
 
 // the sub panel cannot get information of the window by itself

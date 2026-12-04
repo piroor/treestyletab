@@ -5,10 +5,10 @@ import { globals, languageOptions, plugins, rules } from '../webextensions/eslin
 const ADDON_MODULES = [
   'api/helper/*.js',
   'dom-updater/benchmark.js',
+  'integration/helper/*.js',
   'lib/relay.js',
   'lib/test-hook.js',
   'lib/tree-hook.js',
-  'manual-helper/*.js',
 ];
 
 export default [{

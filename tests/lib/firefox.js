@@ -65,6 +65,13 @@ function powershellPath() {
   return toUnixPath('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
 }
 
+// Runs PowerShell on Windows asynchronously, to communicate via its stdio.
+function spawnPowerShell(args, options) {
+  const allArgs = ['-NoProfile', '-NonInteractive', ...args];
+  const [command, commandArgs] = isWSL ? windowsCommand(powershellPath(), allArgs) : [powershellPath(), allArgs];
+  return spawn(command, commandArgs, { ...options, cwd: isWSL ? '/mnt/c' : undefined });
+}
+
 function runPowerShell(script) {
   const args = ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${script}`];
   const [command, commandArgs] = isWSL ? windowsCommand(powershellPath(), args) : [powershellPath(), args];
@@ -167,7 +174,7 @@ function createClient(connection) {
   });
 }
 
-async function launchFirefox({ name, workDirectory }) {
+async function launchFirefox({ name, workDirectory, headless = true, prefs = {} }) {
   const profile = path.join(workDirectory, `profile-${name}`);
   fs.mkdirSync(profile);
   fs.writeFileSync(path.join(profile, 'user.js'), Object.entries({
@@ -177,10 +184,11 @@ async function launchFirefox({ name, workDirectory }) {
     'app.update.disabledForTesting':              true,
     'datareporting.policy.dataSubmissionEnabled': false,
     'privacy.userContext.enabled':                true,
+    ...prefs,
   }).map(([key, value]) => `user_pref(${JSON.stringify(key)}, ${JSON.stringify(value)});`).join('\n'));
 
   const executable = findFirefox();
-  const args = ['-marionette', '-headless', '-no-remote', '-profile', toFirefoxPath(profile), '--remote-allow-system-access'];
+  const args = ['-marionette', ...(headless ? ['-headless'] : []), '-no-remote', '-profile', toFirefoxPath(profile), '--remote-allow-system-access'];
   if (platform != 'linux')
     args.push('-wait-for-browser');
   const [command, commandArgs] = isWSL ? windowsCommand(executable, args) : [executable, args];
@@ -436,4 +444,4 @@ async function removeWorkDirectory(workDirectory) {
   }
 }
 
-export { platform, wait, createWorkDirectory, removeWorkDirectory, launchFirefox };
+export { platform, wait, toFirefoxPath, runPowerShell, spawnPowerShell, createWorkDirectory, removeWorkDirectory, launchFirefox };

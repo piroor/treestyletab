@@ -1,0 +1,65 @@
+// Integration tests with real mouse and keyboard operations. Run with
+// "make test-integration". The mouse is occupied while running.
+//
+// Options are same to tests of tabs and trees, except "JOBS".
+import path from 'path';
+import { platform, wait, launchFirefox } from '../lib/firefox.js';
+import { runSuites, runWithTimeout } from '../lib/runner.js';
+import { startInput } from './input.js';
+import { IntegrationTestContext } from './context.js';
+
+if (platform != 'windows' && !platform.startsWith('wsl')) {
+  console.log(`integration tests are not supported on this platform: ${platform}`);
+  process.exit(1);
+}
+
+console.log('The mouse and the keyboard are used by tests. Don\'t touch them until tests finish.');
+console.log('Move the mouse to abort them.');
+
+let lastDevice = 0;
+
+// A new Firefox is used for each test.
+function createWorker({ addon, workDirectory }) {
+  const input = startInput();
+  return {
+    async run({ suite, run, params }) {
+      if (input.aborted)
+        return new Error(`aborted: ${input.aborted}`);
+      const name = `integration${++lastDevice}`;
+      const device = await launchFirefox({
+        name,
+        workDirectory,
+        headless: false,
+        // the notification bar moves positions of targets
+        prefs:    { 'browser.crashReports.unsubmittedCheck.enabled': false },
+      });
+      try {
+        await device.installAddon(addon);
+        await wait(10000); // wait until the addon is initialized
+        if (run.withHelper)
+          await device.installAddon(path.join(import.meta.dirname, 'helper'));
+        const context = new IntegrationTestContext(device, await device.command('environment'), input, `profile-${name}`);
+        return await runWithTimeout(async () => {
+          await context.setUp([{
+            autoCollapseExpandSubtreeOnAttach: false,
+            autoCollapseExpandSubtreeOnSelect: false,
+          }, suite.configs, run.configs]);
+          await context.setUpWindow();
+          await context.showSidebar();
+          await run(context, params);
+        });
+      }
+      finally {
+        await input.send('reset').catch(() => {});
+        await device.quit();
+      }
+    },
+    close: () => input.close(),
+  };
+}
+
+runSuites({
+  directory: path.join(import.meta.dirname, 'suites'),
+  jobs:      1,
+  createWorker,
+});

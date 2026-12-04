@@ -8,15 +8,14 @@ Run `make test` at the root of the project.
 | `make test-tabs-and-trees` | behaviors of tabs and trees (`tests/tabs-and-trees/`) |
 | `make test-sync` | features to send tabs to other devices (`tests/sync/`) |
 | `make test-api` | APIs for other addons (`tests/api/`) |
+| `make test-integration` | behaviors with real mouse operations (`tests/integration/`, on Windows, not included in `make test`) |
 | `make test-dom-updater` | benchmark of DOMUpdater and morphdom (`tests/dom-updater/`, not included in `make test`) |
-
-Scenarios for manual tests are in `scenario.md`, including things which cannot be
-tested automatically (with a helper addon in `manual-helper/`).
 
 This document describes common things first, then each suite:
 [tabs and trees](#tests-of-tabs-and-trees),
 [sending tabs to devices](#tests-of-sending-tabs-to-devices),
-[APIs](#tests-of-apis) and the [benchmark](#benchmark).
+[APIs](#tests-of-apis), [integration tests](#integration-tests) and the
+[benchmark](#benchmark).
 
 ## Requirements
 
@@ -160,8 +159,9 @@ Optionally (also for tests of APIs):
 
 `tabs-and-trees/suites/drag-and-drop.js` tests dropping on the sidebar with
 synthesized drag events (`lib/dom-operations.js`). Behaviors of Firefox itself
-about drag sessions are not tested: for another window, data of the session is
-passed to its sidebar by the test.
+about drag sessions are not covered by them: for another window, data of the
+session is passed to its sidebar by the test. They are covered by
+[integration tests](#integration-tests).
 
 ## Tests of sending tabs to devices
 
@@ -225,16 +225,37 @@ assumption that Firefox guarantees TST works same in private windows. All APIs
 which give information of tabs, including ones added in future, need to be tested
 with private windows.
 
-Not tested:
+Actual drag and drop operations, and `override-context` sent while the right
+button is pressed, cannot be emulated: they are tested by
+[integration tests](#integration-tests).
 
-* actual drag and drop operations: emulated mouse events do not start drag
-  sessions. Data set for the session (`data-drag-data`), `get-drag-data` and
-  dropping are tested with synthesized drag events (see also
-  `tabs-and-trees/suites/drag-and-drop.js`).
-* `override-context` sent while the right button is pressed: with emulated
-  events, the menu of the page in the sub panel is opened on releasing the button,
-  so it is sent before the click. It is unknown whether it is same with a real
-  mouse.
+## Integration tests
+
+`make test-integration` tests things which need real operations of the mouse and
+the keyboard. This is the most expensive one:
+
+* **The mouse and the keyboard are occupied** for several minutes. Don't touch
+  them while it is running.
+* A Firefox with visible windows is launched for each test, one by one (`JOBS` is
+  ignored).
+* It works only on Windows (including WSL) with an unlocked desktop. So it is not
+  included in `make test` nor run on CI.
+
+Run it when changes may affect drag and drop, or context menus opened from sub
+panels.
+
+Input events are sent with `SendInput` by PowerShell (`integration/input.ps1`),
+while Marionette is used to find positions of targets and to verify results.
+Tests are written in `integration/suites/`, with operations defined in
+`integration/context.js`. A helper addon in `integration/helper/` provides a sub
+panel, to tests with the property `withHelper`.
+
+For safety, a test fails without clicking if another window is at the target
+position, and all of remaining tests are aborted if the pointer is moved by
+someone else. So move the mouse to abort them.
+
+Not tested: the shape of the pointer while dragging, and operations on Linux and
+macOS.
 
 ## Benchmark
 

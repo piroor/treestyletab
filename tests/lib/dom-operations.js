@@ -15,7 +15,10 @@ export function inspectElement(view, { selector, shadow, events }) {
     const EventClass = type == 'wheel' ? view.WheelEvent : view.MouseEvent;
     element.dispatchEvent(new EventClass(type, { bubbles: true, cancelable: true, composed: true, view, detail: 1, ...center, ...init }));
   }
+  // false if the element is covered by another one or scrolled out
+  const topmost = view.document.elementFromPoint(center.clientX, center.clientY);
   return {
+    reachable:    !!topmost && element.contains(topmost),
     text:         element.textContent,
     title:        element.getAttribute('title'),
     classes:      Array.from(element.classList),
