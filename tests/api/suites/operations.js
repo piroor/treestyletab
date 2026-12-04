@@ -325,7 +325,6 @@ export async function testTooltipText(t, { force }) {
   assert.notStrictEqual(await t.waitFor(tooltip, title => title != 'custom tooltip'), 'custom tooltip');
 }
 testTooltipText.configs = { tabPreviewTooltip: false };
-testTooltipText.todo = 'tooltip texts are never sent to the sidebar: Tab.broadcastTooltipText.enabled is always false (common/TreeItem.js)';
 testTooltipText.params = {
   'force':     { force: true },
   'not force': { force: false },

@@ -921,8 +921,15 @@ BackgroundConnection.onMessage.addListener(async message => {
         const tab = Tab.get(change.tabId);
         if (!tab)
           continue;
-        tab.$TST.registerTooltipText(browser.runtime.id, change.high, true);
-        tab.$TST.registerTooltipText(browser.runtime.id, change.low, false);
+        // Texts of both priorities are registered by different owners, because
+        // one owner can have only one text.
+        for (const [priority, text] of [['high', change.high], ['low', change.low]]) {
+          const ownerId = `${browser.runtime.id}:${priority}`;
+          if (typeof text == 'string')
+            tab.$TST.registerTooltipText(ownerId, text, priority == 'high');
+          else
+            tab.$TST.unregisterTooltipText(ownerId);
+        }
         tab.$TST.invalidateElement(TabInvalidationTarget.Tooltip);
       }
     }; break;

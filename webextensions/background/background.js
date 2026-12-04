@@ -195,6 +195,7 @@ export async function init() {
   mInitialized = true;
   UniqueId.completeRestoration();
   Tab.broadcastState.enabled = true;
+  Tab.broadcastTooltipText.enabled = true;
   onReady.dispatch();
   BackgroundCache.activate();
   TreeStructure.startTracking();
