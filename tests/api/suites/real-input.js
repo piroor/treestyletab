@@ -516,3 +516,44 @@ testCancelTabbarClick.params = {
   'canceled mouseup':   { type: 'tabbar-mouseup', cancel: true },
   'canceled click':     { type: 'tabbar-clicked', cancel: true },
 };
+
+// ===== context menu for bookmarks =====
+
+// Items of the addon providing the sub panel are available on it.
+export async function testContextMenuItemForBookmarkOnSubPanel(t) {
+  const bookmark = await t.api('bookmarks.create', { title: 'target bookmark', url: 'about:blank?bookmark' });
+  await registerSubPanel(t);
+  await t.request('contextMenu-create', {
+    params: { id: 'bookmark-item', title: 'bookmark item', contexts: ['bookmark'], viewTypes: ['sidebar'] },
+  });
+  await t.sleep(500);
+  await t.request('override-context', { context: 'bookmark', bookmarkId: bookmark.id, windowId: t.windowId });
+  await t.sleep(500);
+  await t.clearNotifications();
+  await realClick(t, '#subpanel', { button: 2 });
+  await activateNativeMenuItem(t, 'bookmark-item');
+  const clicked = await t.waitNotification('contextMenu-click');
+  assert.strictEqual(clicked.info.menuItemId, 'bookmark-item');
+  assert.strictEqual(clicked.info.bookmarkId, bookmark.id);
+}
+// Same to testOverrideContextFromSubPanel, this fails after other tests.
+testContextMenuItemForBookmarkOnSubPanel.freshDevice = true;
+
+// "data-bookmark-id" opens the context menu of the bookmark. It has the command
+// of TST for folders.
+export async function testContextMenuForBookmarkOnExtraContents(t) {
+  await t.configure({ context_openAllBookmarksWithStructure: true });
+  const folder = await t.api('bookmarks.create', { title: 'target folder' });
+  await t.api('bookmarks.create', { parentId: folder.id, title: 'child', url: 'about:blank?child-of-folder' });
+  await t.register();
+  await t.request('set-extra-contents', {
+    place:    'tabbar-bottom',
+    contents: `<span part="bookmark" data-bookmark-id="${folder.id}" style="display: inline-block; width: 60px; height: 24px">bookmark</span>`,
+  });
+  await t.sleep(500);
+  await realClick(t, BOTTOM, { shadow: '[part~="bookmark"]', button: 2 });
+  await activateNativeMenuItem(t, 'openAllBookmarksWithStructure');
+  const opened = async () => (await t.tabs()).some(tab => tab.url == 'about:blank?child-of-folder');
+  assert(await t.waitFor(opened, opened => opened, 5000), 'the bookmark in the folder must be opened');
+}
+testContextMenuForBookmarkOnExtraContents.freshDevice = true;
