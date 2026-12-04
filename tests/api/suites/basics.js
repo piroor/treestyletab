@@ -1,6 +1,8 @@
 // get-version, ping, wait-for-shutdown, and ways to send messages
 import assert from 'assert';
 
+const TST_ID = 'treestyletab@piro.sakura.ne.jp';
+
 export async function testPing(t) {
   assert.strictEqual(await t.request('ping'), true);
 }
@@ -48,7 +50,7 @@ export async function testBulkMessagesViaConnect(t) {
   }
 }
 
-// TST is reloaded by these tests, to emulate that it is disabled.
+// TST is reloaded by the test, to emulate that it is started.
 async function reloadTST(t) {
   await t.command('reload');
   await t.sleep(10000); // wait until TST is initialized again
@@ -63,15 +65,30 @@ export async function testReady(t) {
 }
 testReady.freshDevice = true;
 
-export async function testWaitForShutdown(t) {
+// The pending response is settled differently by Firefox, depending on whether
+// other pages of TST like the sidebar are open.
+export async function testWaitForShutdown(t, { sidebar }) {
+  await t.device.closeAddonPages();
+  if (sidebar)
+    await t.device.showSidebar();
+  await t.sleep(3000);
   await t.helper.command('sendDetached', { name: 'shutdown', message: { type: 'wait-for-shutdown' } });
   await t.sleep(500);
   assert.strictEqual((await t.helper.command('pending', { name: 'shutdown' })).done, false,
                      'the response must not be returned while TST is working');
-  await reloadTST(t);
-  const result = await t.helper.command('pending', { name: 'shutdown' });
-  assert.strictEqual(result.done, true, 'the promise must be settled when TST is unloaded');
-  assert(result.error, 'the promise must be rejected');
+  await t.device.setAddonEnabled(TST_ID, false);
+  const result = await t.waitFor(() => t.helper.command('pending', { name: 'shutdown' }), result => result.done);
+  // restore for the cleanup
+  await t.device.setAddonEnabled(TST_ID, true);
+  await t.sleep(10000); // wait until TST is initialized again
+  await t.command('environment'); // reopen the page to send messages
+  if (sidebar)
+    assert.deepStrictEqual(result, { done: true, value: null, undefined: true });
+  else
+    assert.match(result.error || '', /Receiving end does not exist/);
 }
-testWaitForShutdown.todo = 'the response is resolved with no value (not rejected): Firefox does so for pending responses of an unloaded addon, so TST cannot reject it';
+testWaitForShutdown.params = {
+  'without pages of TST': { sidebar: false },
+  'with the sidebar':     { sidebar: true },
+};
 testWaitForShutdown.freshDevice = true;

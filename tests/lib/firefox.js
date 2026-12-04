@@ -259,6 +259,14 @@ async function launchFirefox({ name, workDirectory }) {
     };
   };
 
+  // runs a script in the browser, which gives an error message or null to the
+  // callback
+  const runScript = async (script, ...args) => {
+    const { value: error } = await call('WebDriver:ExecuteAsyncScript', { script, args });
+    if (error)
+      throw new Error(error);
+  };
+
   const tst = channel(ADDON_ID);
   return {
     ...tst,
@@ -267,7 +275,28 @@ async function launchFirefox({ name, workDirectory }) {
     messages: async () => Object.fromEntries(
       Object.entries(await tst.get()).filter(([key]) => key.startsWith('message:'))
     ),
-    installAddon:     (directory, options = {}) => call('Addon:Install', { path: toFirefoxPath(directory), temporary: true, ...options }),
+    installAddon:    (directory, options = {}) => call('Addon:Install', { path: toFirefoxPath(directory), temporary: true, ...options }),
+    setAddonEnabled: (addonId, enabled) => runScript(`const [id, enabled, done] = arguments;
+      const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
+      AddonManager.getAddonByID(id)
+        .then(addon => enabled ? addon.enable() : addon.disable())
+        .then(() => done(null), error => done(String(error)));`, addonId, enabled),
+    // Closes all sidebars and tabs showing pages of TST.
+    closeAddonPages: () => runScript(`const [id, done] = arguments;
+      const base = 'moz-extension://' + WebExtensionPolicy.getByID(id).mozExtensionHostname + '/';
+      for (const win of Services.wm.getEnumerator('navigator:browser')) {
+        win.SidebarController.hide();
+        for (const tab of Array.from(win.gBrowser.tabs)) {
+          if (tab.linkedBrowser.currentURI.spec.startsWith(base))
+            win.gBrowser.removeTab(tab);
+        }
+      }
+      done(null);`, ADDON_ID),
+    // Opens the actual sidebar of TST in the front window.
+    showSidebar: () => runScript(`const [id, done] = arguments;
+      const win = Services.wm.getMostRecentWindow('navigator:browser');
+      const sidebarId = Array.from(win.SidebarController.sidebars.keys()).find(key => key.includes('treestyletab'));
+      win.SidebarController.show(sidebarId).then(() => done(null), error => done(String(error)));`, ADDON_ID),
     // Grants optional permissions, which are granted by users in actual cases.
     grantPermissions: permissions => call('WebDriver:ExecuteAsyncScript', {
       script: `const [permissions, id, done] = arguments;
