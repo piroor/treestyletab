@@ -39,6 +39,7 @@
        * `indent`、`demote`、`outdent`、`promote` で、子タブの繰り上げの完了を待ってから処理するようにした
        * `open-all-bookmarks-with-structure` の `recursively` パラメーターが無視されていたのを修正
        * `wait-for-shutdown` が、TSTの終了時に常にrejectされるようにした（サイドバーなどを開いていると、値なしでresolveされていました）
+       * `tabbar-mousedown` や `new-tab-button-mousedown` でのキャンセルが、応答より先にマウスボタンが離されると無視されていたのを修正
      * 通知
        * `extra-contents-change` が通知されなかったのを修正
        * `new-tab-processed` で、TSTが複製したタブの `originalTab` が複製元になるようにした

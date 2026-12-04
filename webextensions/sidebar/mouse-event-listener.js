@@ -516,9 +516,9 @@ async function onMouseUp(event) {
     }
   }
 
-  let promisedCanceled = null;
-  if (lastMousedown.tab && lastMousedown.detail.targetType == 'tab')
-    promisedCanceled = lastMousedown.promisedMousedownNotified;
+  // This must be got before any "await", because the mousedown can be canceled
+  // by other addons on any area, not only on tabs.
+  const promisedCanceled = lastMousedown.promisedMousedownNotified;
 
   const lastMousedownTab = lastMousedown.detail.tabType == TreeItem.TYPE_GROUP ?
     TabGroup.get(lastMousedown.detail.tabId) :
@@ -536,7 +536,7 @@ async function onMouseUp(event) {
     return;
   }
 
-  if (promisedCanceled && await promisedCanceled) {
+  if (await promisedCanceled) {
     log('onMouseUp: canceled / by other addons');
     return;
   }

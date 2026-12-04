@@ -39,6 +39,7 @@
        * Wait for promotion of children on `indent`, `demote`, `outdent` and `promote`.
        * Apply the `recursively` parameter of `open-all-bookmarks-with-structure`.
        * Always reject `wait-for-shutdown` when TST is unloaded. (It was resolved with no value if a page like the sidebar was open.)
+       * Fix cancellation at `tabbar-mousedown` and `new-tab-button-mousedown` ignored when the mouse button was released before the response.
      * Notifications
        * Send `extra-contents-change` correctly.
        * Provide the source tab as `originalTab` of `new-tab-processed` for tabs duplicated by TST.
