@@ -39,9 +39,14 @@ Otherwise only these tests are run:
 * ones in changed files of `*/suites/`, and
 * about a fifth of other succeeded ones, chosen in rotation.
 
-So every test is run at least once per 5 pushes (`TEST_INTERVAL`), and breakage
-of a test succeeded before may be detected a few pushes later. Changes of common
-files of tests (`context.js`, `lib/` and so on) are not detected.
+The rotation is based on the run number of the workflow: tests are divided into
+5 groups (`TEST_INTERVAL`) by their names, and the group matching the number is
+run. So breakage of a test succeeded before may be detected only some pushes
+later. The number is shared by all branches and not changed by re-running, so it
+is not guaranteed that every test is run within 5 pushes to a branch.
+
+Changes of common files of tests (`context.js`, `lib/` and so on) are not
+detected.
 
 The record is the directory specified with the environment variable
 `TEST_RESULTS_DIR`, passed to the next run as an artifact (`test-results`).
