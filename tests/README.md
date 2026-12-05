@@ -101,9 +101,9 @@ result is successful.
 
 ## CI
 
-Tests are run on GitHub Actions (`.github/workflows/test.yml`) for each push.
-This section is about tests run by `make test`: see
-[integration tests](#integration-tests) for them. All tests are run:
+Tests are run on GitHub Actions (`.github/workflows/test.yml`) for each push,
+including [integration tests](#integration-tests) in another job. All tests are
+run:
 
 * when a pull request is merged,
 * when they are run manually from the "Actions" tab, and
@@ -125,7 +125,8 @@ Changes of common files of tests (`context.js`, `lib/` and so on) are not
 detected.
 
 The record is the directory specified with the environment variable
-`TEST_RESULTS_DIR`, passed to the next run as an artifact (`test-results`).
+`TEST_RESULTS_DIR`, passed to the next run as an artifact (`test-results`, or
+`integration-test-results` for integration tests).
 It works also on local: tests recorded as succeeded there are skipped, except
 ones in turn of `TEST_TURN` if `TEST_INTERVAL` is also specified.
 
@@ -249,9 +250,10 @@ pinned tabs area, and the API to follow dragging on tabs (`tab-dragstart` and so
 on).
 
 On GitHub Actions, it runs on Windows for each push, in parallel with other tests.
-All tests are run every time (see [CI](#ci) for others), and images of the screen
-on failures are saved as an artifact (`integration-test-screenshots`, with the
-environment variable `SCREENSHOTS_DIR`).
+Tests to be run are chosen in the same way as others (see [CI](#ci)), with its own
+record (the artifact `integration-test-results`). Images of the screen on failures
+are saved as an artifact (`integration-test-screenshots`, with the environment
+variable `SCREENSHOTS_DIR`).
 
 Input events are sent with `SendInput` by PowerShell (`integration/input.ps1`),
 while Marionette is used to find positions of targets and to verify results.

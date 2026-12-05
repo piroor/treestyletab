@@ -1,0 +1,43 @@
+name: Restore the record of tests
+description: >
+  Restores the record of tests succeeded in the last run into TEST_RESULTS_DIR,
+  unless all tests need to be run.
+inputs:
+  artifact:
+    description: name of the artifact of the record
+    required: true
+runs:
+  using: composite
+  steps:
+  - name: restore the record of the last run
+    shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARTIFACT: ${{ inputs.artifact }}
+    run: |
+      if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+        reason="run manually"
+      else
+        # Number of pull requests merged by the pushed commit. All tests are
+        # run also if it cannot be known.
+        merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+          --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$GITHUB_SHA\")] | length") || merged=unknown
+        if [ "$merged" != 0 ]; then
+          reason="merged pull requests: $merged"
+        else
+          # Only the record of the latest run is used: older ones may be
+          # obsolete.
+          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow test.yml --branch "$GITHUB_REF_NAME" \
+            --status completed --limit 1 --json databaseId --jq '.[0].databaseId') || last=
+          if [ -z "$last" ] ||
+             ! gh run download "$last" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT" --dir "$TEST_RESULTS_DIR"; then
+            rm -rf "$TEST_RESULTS_DIR"
+            reason="no record of the last run"
+          fi
+        fi
+      fi
+      if [ -n "$reason" ]; then
+        echo "all tests are run: $reason" | tee -a "$GITHUB_STEP_SUMMARY"
+      else
+        echo "some of tests succeeded in the run $last are skipped (#$GITHUB_RUN_NUMBER)" | tee -a "$GITHUB_STEP_SUMMARY"
+      fi
