@@ -78,15 +78,8 @@ export async function testTreeChangeInAnotherWindowDuringTransaction(t, { change
     await assertParentInSidebar(t, otherWindowId, 'D', 'C', 'the sidebar of another window must be updated');
 }
 testTreeChangeInAnotherWindowDuringTransaction.params = {
-  // The sidebar waits for tabs of another window to be tracked, up to 10 minutes.
-  'window of the transaction': {
-    changedWindow: 'transaction',
-    todo:          'the sidebar receives tabs of another window, and cannot apply changes while waiting for them',
-  },
-  'another window': {
-    changedWindow: 'another',
-    todo:          'changes in other windows are merged into the transaction, and sent only to the first window',
-  },
+  'window of the transaction': { changedWindow: 'transaction' },
+  'another window':            { changedWindow: 'another' },
 };
 
 export async function testTreeChangeSentWhenTransactionFails(t) {
@@ -98,4 +91,3 @@ export async function testTreeChangeSentWhenTransactionFails(t) {
   assert.strictEqual((await t.tab('B')).parentId, t.id('A'));
   await assertParentInSidebar(t, t.windowId, 'B', 'A', 'the sidebar must agree with the background');
 }
-testTreeChangeSentWhenTransactionFails.todo = 'changes are not sent to the sidebar, but not reverted in the background';

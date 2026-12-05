@@ -32,8 +32,9 @@ let mActiveTransaction = null;
 
 // Run a callback inside a transaction. All attach/detach calls
 // within the callback accumulate snapshots instead of sending immediately.
-// On successful completion, one merged message is sent to the sidebar.
-// On exception, accumulated snapshots are discarded and the error is re-thrown.
+// On completion, one merged message is sent to the sidebar of each window.
+// Messages are sent also on exception, because changes of the tree are not
+// reverted, and the error is re-thrown.
 export async function run(callback, options = {}) {
   if (mActiveTransaction) {
     // Reentrant: just run the callback; attach/detach accumulate
@@ -44,14 +45,12 @@ export async function run(callback, options = {}) {
   mActiveTransaction = { snapshots: [], tabMap: new Map() };
   try {
     await callback();
-    const { snapshots, tabMap } = mActiveTransaction;
-    if (snapshots.length === 0)
-      return;
-    const merged = mergeSnapshots(snapshots);
-    sendSidebarMessage(tabMap, merged, options);
   }
   finally {
+    const { snapshots, tabMap } = mActiveTransaction;
     mActiveTransaction = null;
+    if (snapshots.length > 0)
+      sendSidebarMessage(tabMap, mergeSnapshots(snapshots), options);
   }
 }
 
@@ -173,16 +172,36 @@ function updateLevels(tabMap) {
   }
 }
 
+// A transaction can include changes in multiple windows, so each sidebar must
+// receive only its own tabs. Otherwise it waits for tabs of other windows to be
+// tracked, and cannot apply the changes.
 function sendSidebarMessage(tabMap, snapshot, options) {
-  if (tabMap.size === 0)
-    return;
-  const windowId = tabMap.values().next().value.windowId;
-  SidebarConnection.sendMessage({
-    type:     Constants.kCOMMAND_APPLY_TREE_TRANSACTION,
-    windowId,
-    tabIds:   [...tabMap.keys()],
-    children: snapshot.children ?? {},
-    detached: snapshot.detached ?? [],
-    justNow:  !!options.justNow,
-  });
+  const messages = new Map(); // window ID => message
+  const messageFor = tabId => {
+    const { windowId } = tabMap.get(tabId);
+    if (!messages.has(windowId))
+      messages.set(windowId, {
+        type:     Constants.kCOMMAND_APPLY_TREE_TRANSACTION,
+        windowId,
+        tabIds:   [],
+        children: {},
+        detached: [],
+        justNow:  !!options.justNow,
+      });
+    return messages.get(windowId);
+  };
+
+  for (const tabId of tabMap.keys()) {
+    messageFor(tabId).tabIds.push(tabId);
+  }
+  for (const [parentId, childIds] of Object.entries(snapshot.children ?? {})) {
+    messageFor(Number(parentId)).children[parentId] = childIds;
+  }
+  for (const tabId of (snapshot.detached ?? [])) {
+    messageFor(tabId).detached.push(tabId);
+  }
+
+  for (const message of messages.values()) {
+    SidebarConnection.sendMessage(message);
+  }
 }
