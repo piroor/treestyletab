@@ -177,10 +177,14 @@ export async function testScrollWhileDragging(t) {
   const a = await t.tabPoint('T1');
   const box = await t.pointOf('#normal-tabs-container', { at: 1, reachable: false });
   const edge = [a[0], box[1] - await t.pixels(5)];
+  const below = [a[0], box[1] + await t.pixels(15)];
   await longPressAndDrag(t, [a, edge], {
+    // It is scrolled only when the pointer enters an element near the edge, not
+    // by movements inside an element.
     async whileDragging() {
-      for (let i = 0; i < 10; i++) {
-        await t.moveTo([edge[0] + (i % 2), edge[1]]);
+      for (let i = 0; i < 5; i++) {
+        await t.moveTo(below);
+        await t.moveTo(edge);
       }
     },
   });
