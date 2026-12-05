@@ -603,8 +603,8 @@
   "config_autoAttachOnNewTabCommand_sibling": { "message": "Sibling of the current tab" },
   "config_autoAttachOnNewTabCommand_nextSibling": { "message": "Next Sibling of the current tab" },
   "config_autoAttachOnNewTabCommand_after": { "message": "\u200b" },
-  "config_guessNewOrphanTabAsOpenedByNewTabCommandTitle_before": { "message": "Guess a newly opened tab as opened by \"New Blank Tab\" action, when it is opened with title(s) " },
-  "config_guessNewOrphanTabAsOpenedByNewTabCommandUrl_before": { "message": " or URL(s) " },
+  "config_guessNewOrphanTabAsOpenedByNewTabCommandTitle_before": { "message": "Guess a newly opened tab as opened by \"New Blank Tab\" action, when its title is any of " },
+  "config_guessNewOrphanTabAsOpenedByNewTabCommandUrl_before": { "message": " or the name of new tabs of Firefox, or its URL is any of " },
   "config_guessNewOrphanTabAsOpenedByNewTabCommandUrl_after": { "message": "(*You can list multiple values with a separator \"|\")" },
 
   "config_autoAttachOnNewTabButtonMiddleClick_before": { "message": "For middle click, open new blank tab as" },

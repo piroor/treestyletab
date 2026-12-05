@@ -83,3 +83,25 @@ export async function testReopenedWithPositionByAnotherAddonImmediatelyWhileCrea
     B
   `, 'reopened tab must be attached from its position');
 }
+
+export async function testTitlesOfNewTabsInLanguagesOfFirefox(t) {
+  const titlesFor = language => t.command('callModule', { module: '/common/new-tab-titles.js', name: 'getNewTabTitles', args: [language] });
+  assert.deepStrictEqual(await titlesFor('fr'), ['Nouvel onglet', 'Nouvel onglet privé']);
+  assert.deepStrictEqual(await titlesFor('fr-FR'), await titlesFor('fr'), 'the language without region must be used as the fallback');
+  assert.deepStrictEqual(await titlesFor('x-unknown'), []);
+}
+
+// Titles of Firefox are used even if the user defines other titles.
+export async function testDetectNewTabWithCustomizedTitles(t) {
+  await t.configure({
+    autoAttachOnNewTabCommand:                     t.k.kNEWTAB_OPEN_AS_CHILD,
+    guessNewOrphanTabAsOpenedByNewTabCommandTitle: 'custom title',
+    guessNewOrphanTabAsOpenedByNewTabCommandUrl:   'about:unused',
+  });
+  await t.openTabs(`
+    A active
+    B
+  `);
+  const [newTab] = await t.newTabs(['new'], () => t.open('new'));
+  assert.strictEqual(newTab.openerTabId, t.id('A'), 'the new tab must be detected with its title');
+}

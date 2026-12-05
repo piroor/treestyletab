@@ -9,6 +9,7 @@ import Configs from '/extlib/Configs.js';
 import EventListenerManager from '/extlib/EventListenerManager.js';
 
 import * as Constants from './constants.js';
+import { getNewTabTitles } from './new-tab-titles.js';
 
 export const DEVICE_SPECIFIC_CONFIG_KEYS = mapAndFilter(`
   blockStartupOperations
@@ -1328,7 +1329,11 @@ export function getWindowParamsFromSource(sourceWindow, { left, top, width, heig
 }
 
 export function isNewTabCommandTab(tab) {
-  const newTabTitles = new Set(configs.guessNewOrphanTabAsOpenedByNewTabCommandTitle.split('|'));
+  // Titles defined by the user are used in addition to titles of Firefox.
+  const newTabTitles = new Set([
+    ...configs.guessNewOrphanTabAsOpenedByNewTabCommandTitle.split('|'),
+    ...getNewTabTitles(browser.i18n.getUILanguage()),
+  ]);
   const newTabUrls   = new Set(configs.guessNewOrphanTabAsOpenedByNewTabCommandUrl.split('|'));
   return newTabTitles.has(tab?.title) || newTabUrls.has(tab?.url);
 }

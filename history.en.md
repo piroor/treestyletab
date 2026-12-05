@@ -21,6 +21,7 @@
    * Treat dragging with the Ctrl key (the Command key on macOS) as copying, not moving, also at the moment it enters an item in the sidebar.
    * Remove the features to run automated tests and the benchmark from the options page. (The optional permission `tabHide` and `ext+treestyletab:testrunner` are also removed.)
    * Don't block clicks on contents under the color line of containers on tabs, like extra tab contents of other addons.
+   * Detect tabs opened by the new tab command also in languages TST is not translated to, so they are placed as configured.
    * Keep the position in the tree when the left tab of a split view is closed, or tabs in a split view are swapped.
    * Changes of the API for other addons:
      * Attach tabs to the left tab of a split view, when the right one is specified as the parent for `attach`.
