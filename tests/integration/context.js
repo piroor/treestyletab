@@ -183,6 +183,16 @@ class IntegrationTestContext extends TestContext {
     await this.sleep(500);
   }
 
+  async doubleClick(point) {
+    await this.assertOperable(point);
+    await this.moveTo(point);
+    for (let i = 0; i < 2; i++) {
+      await this.press('left');
+      await this.release('left');
+    }
+    await this.sleep(1000);
+  }
+
   // Drags from a point to another one. "whileDragging" is called before the
   // button is released.
   async drag(from, to, { whileDragging } = {}) {
