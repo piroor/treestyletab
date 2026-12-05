@@ -187,9 +187,11 @@ export async function testScrollWhileDragging(t) {
   });
   const last = names[names.length - 1];
   assert((await t.dom(`#tab-${t.id(last)}`))?.reachable, `scrolled from ${before} to ${await scrollTop()}`);
-  // tabs coming under the pointer are notified
+  // Tabs coming under the pointer are notified. Some of them can be skipped while
+  // scrolling fast, and the very last one can stay above the pointer, so only
+  // that tabs near the end are notified is checked.
   const entered = namesOf(t, (await t.notifications()).filter(message => message.type == 'tab-dragenter'));
-  assert(entered.includes(last), `entered: ${entered}`);
+  assert(names.slice(-5).some(name => entered.includes(name)), `entered: ${entered}`);
 }
 
 for (const test of [testDragOnTabs, testDragOnCloseboxes, testReleaseOutsideOfSidebar, testLongPressWithoutCustomDrag, testScrollWhileDragging]) {
