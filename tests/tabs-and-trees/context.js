@@ -191,6 +191,24 @@ class TestContext {
     }
   }
 
+  // creates a split view with two tabs, like the context menu on the tab bar
+  async split(left, right) {
+    await this.device.splitView('create', this.idsOf([left, right]));
+    await this.settle();
+  }
+
+  // removes the split view including the tab
+  async unsplit(name) {
+    await this.device.splitView('unsplit', [this.id(name)]);
+    await this.settle();
+  }
+
+  // swaps positions of tabs in the split view including the tab
+  async reverseSplit(name) {
+    await this.device.splitView('reverse', [this.id(name)]);
+    await this.settle();
+  }
+
   async discard(...names) {
     await this.api('tabs.discard', this.idsOf(names));
     await this.settle({ quiet: 150 });
@@ -308,6 +326,19 @@ class TestContext {
       items.map(item => item.chain),
       message
     );
+  }
+
+  // Compares split views written like ['B C', 'E F'], in the order of tabs.
+  async assertSplits(expected, message = 'unexpected split views') {
+    const splits = new Map();
+    for (const tab of await this.tabs()) {
+      if (tab.splitViewId === undefined || tab.splitViewId == -1)
+        continue;
+      if (!splits.has(tab.splitViewId))
+        splits.set(tab.splitViewId, []);
+      splits.get(tab.splitViewId).push(this.nameOf(tab.id) || '?');
+    }
+    assert.deepStrictEqual(Array.from(splits.values(), names => names.join(' ')), expected, message);
   }
 
   async assertActive(name, message) {

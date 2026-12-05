@@ -28,10 +28,10 @@ browser.storage.onChanged.addListener(changes => {
 
 async function getTabs(windowId) {
   const tabs = await browser.tabs.query(windowId ? { windowId } : {});
-  return tabs.map(({ id, windowId, index, active, hidden, discarded, pinned, openerTabId, cookieStoreId, status, url }) => {
+  return tabs.map(({ id, windowId, index, active, hidden, discarded, pinned, openerTabId, cookieStoreId, splitViewId, groupId, status, url }) => {
     const tracked = Tab.get(id);
     return {
-      id, windowId, index, active, hidden, discarded, pinned, openerTabId, cookieStoreId, status,
+      id, windowId, index, active, hidden, discarded, pinned, openerTabId, cookieStoreId, splitViewId, groupId, status,
       url:                 url.slice(0, 120),
       parentId:            tracked?.$TST.parent?.id || null,
       states:              tracked ? Array.from(tracked.$TST.states).sort().join(' ') : '',

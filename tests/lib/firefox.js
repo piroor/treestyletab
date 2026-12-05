@@ -318,6 +318,27 @@ async function launchFirefox({ name, workDirectory, headless = true, prefs = {} 
 
   const tst = channel(ADDON_ID);
   return {
+    // There is no WebExtensions API to create or remove split views yet, so
+    // features of Firefox are called directly. "operation" is one of "create",
+    // "unsplit" and "reverse".
+    splitView:       (operation, tabIds) => runScript(`const [operation, ids, addonId, done] = arguments;
+      try {
+        const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+        const tabs = ids.map(id => ExtensionParent.apiManager.global.tabTracker.getTab(id));
+        const gBrowser = tabs[0].ownerDocument.defaultView.gBrowser;
+        if (operation == 'create') {
+          if (!gBrowser.addTabSplitView(tabs, { insertBefore: tabs[0] }))
+            return done('cannot create a split view');
+        }
+        else if (operation == 'unsplit')
+          tabs[0].splitview.unsplitTabs();
+        else
+          tabs[0].splitview.reverseTabs();
+        done(null);
+      }
+      catch(error) {
+        done(String(error));
+      }`, operation, tabIds, ADDON_ID),
     runInPage,
     ...tst,
     call,
