@@ -118,7 +118,6 @@ export function endMultiDrag(tab, coordinates) {
     window.removeEventListener('mouseover', onTSTAPIDragEnter, { capture: true });
     window.removeEventListener('mouseout',  onTSTAPIDragExit, { capture: true });
     stopTSTAPIDragAutoScroll();
-    document.releaseCapture();
 
     TSTAPI.broadcastMessage({
       type:     TSTAPI.kNOTIFY_TAB_DRAGEND,
@@ -966,7 +965,6 @@ function onDragStart(event, options = {}) {
     window.addEventListener('mouseover', onTSTAPIDragEnter, { capture: true });
     window.addEventListener('mouseout',  onTSTAPIDragExit, { capture: true });
     startTSTAPIDragAutoScroll();
-    document.body.setCapture(false);
     mCapturingForDragging = true;
     return;
   }
