@@ -12,6 +12,11 @@
   --throbber-animation-steps: steps(30); /* The FPS is reduced from 60 to 30 at https://bugzilla.mozilla.org/show_bug.cgi?id=1511095 */
   --tab-burster-size: 5px;
   --tab-burster-translation: translate(calc(var(--tab-size) / 2), calc(var(--tab-size) / 2 - var(--tab-burster-size)));
+  --throbber-position: left center;
+
+  &.rtl {
+    --throbber-position: right center;
+  }
 }
 
 tab-item.faviconized {
@@ -54,104 +59,79 @@ tab-item:not(.collapsed) .throbber {
   animation: throbber 1.05s var(--throbber-animation-steps) infinite;
 }
 
-:root.blocking-throbber #blocking-screen .throbber::before,
-#tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber::before,
-:root.have-loading-tab #conductor-throbber {
-  content: "";
-  height: var(--throbber-size);
-  position: absolute;
-  width: var(--throbber-size);
-}
-:root.animation.blocking-throbber #blocking-screen .throbber::before,
-:root.animation #tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber::before,
-:root.animation.have-loading-tab #conductor-throbber {
-  width: calc(var(--throbber-size) * 60);
-}
-
-
-:root.blocking-throbber #blocking-screen .throbber::before,
-#tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber::before {
-  fill: var(--throbber-color);
-  box-shadow: 0 0 2px var(--throbber-shadow-color);
-}
-:root.simulate-svg-context-fill.blocking-throbber #blocking-screen .throbber::before,
-:root.simulate-svg-context-fill #tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber::before,
-#tabbar tab-item:not(.collapsed) tab-item-substance.loading.throbber-unsynchronized .throbber::before {
-  background: var(--throbber-color);
-}
-
-:root.blocking-throbber #blocking-screen .throbber::before,
-#tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber::before {
-  -moz-context-properties: fill;
-  background: url("/resources/icons/hourglass.svg") no-repeat;
-}
-:root.simulate-svg-context-fill:not(.rtl) {
-  &.blocking-throbber #blocking-screen .throbber::before,
-  #tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber::before {
-    background-image: none;
-    mask: url("/resources/icons/hourglass.svg") no-repeat left center / 100%;
+/* throbbers of loading tabs and of the blocking screen */
+:root.blocking-throbber #blocking-screen .throbber,
+#tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber {
+  &::before {
+    -moz-context-properties: fill;
+    background: url("/resources/icons/hourglass.svg") no-repeat;
+    box-shadow: var(--throbber-box-shadow, 0 0 2px var(--throbber-shadow-color));
+    content: "";
+    fill: var(--throbber-color);
+    height: var(--throbber-size);
+    position: absolute;
+    width: var(--throbber-size);
   }
-}
-:root.simulate-svg-context-fill.rtl {
-  &.blocking-throbber #blocking-screen .throbber::before,
-  #tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber::before {
+  :root.simulate-svg-context-fill &::before {
+    background: var(--throbber-color);
     background-image: none;
-    mask: url("/resources/icons/hourglass.svg") no-repeat right center / 100%;
+    mask: url("/resources/icons/hourglass.svg") no-repeat var(--throbber-position) / 100%;
+  }
+
+  :root.animation &::before {
+    background-image: url("./throbber.svg");
+    width: calc(var(--throbber-size) * 60);
+  }
+  :root.animation.simulate-svg-context-fill &::before {
+    background-image: none;
+    mask-image: url("./throbber.svg");
   }
 }
 
-:root.animation.blocking-throbber #blocking-screen .throbber::before,
-:root.animation #tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber::before {
-  background-image: url("./throbber.svg");
-}
-:root.animation.simulate-svg-context-fill.blocking-throbber #blocking-screen .throbber::before,
-:root.animation.simulate-svg-context-fill #tabbar tab-item:not(.collapsed) tab-item-substance.loading .throbber::before {
-  background-image: none;
-  mask-image: url("./throbber.svg");
-}
-
-#tabbar tab-item:not(.collapsed) tab-item-substance.loading.throbber-unsynchronized .throbber::before {
-  background-image: none;
-}
-:root:not(.rtl)
-  #tabbar tab-item:not(.collapsed) tab-item-substance.loading.throbber-unsynchronized .throbber::before {
-  mask: -moz-element(#conductor-throbber) no-repeat left center / 100%;
-}
-:root.rtl
-  #tabbar tab-item:not(.collapsed) tab-item-substance.loading.throbber-unsynchronized .throbber::before {
-  mask: -moz-element(#conductor-throbber) no-repeat right center / 100%;
-}
-:root.simulate-svg-context-fill
-  #tabbar tab-item:not(.collapsed) tab-item-substance.loading.throbber-unsynchronized .throbber::before {
-  mask: -moz-element(#conductor-throbber-container) no-repeat;
+/* throbbers not synchronized yet refer the image of the conductor */
+#tabbar tab-item:not(.collapsed) tab-item-substance.loading.throbber-unsynchronized .throbber {
+  &::before {
+    background: var(--throbber-color);
+    background-image: none;
+  }
+  :root &::before {
+    mask: -moz-element(#conductor-throbber) no-repeat var(--throbber-position) / 100%;
+  }
+  :root.simulate-svg-context-fill &::before {
+    mask: -moz-element(#conductor-throbber-container) no-repeat;
+  }
 }
 
-:root:not(.rtl) #conductor-throbber {
-  background: url("/resources/icons/hourglass.svg") no-repeat left center;
-}
-:root.rtl #conductor-throbber {
-  background: url("/resources/icons/hourglass.svg") no-repeat right center;
-}
-:root.animation:not(.rtl) #conductor-throbber,
-:root.animation.rtl #conductor-throbber {
-  background-image: url("./throbber.svg");
+#conductor-throbber {
+  :root & {
+    background: url("/resources/icons/hourglass.svg") no-repeat var(--throbber-position);
+  }
+  :root.have-loading-tab & {
+    content: "";
+    height: var(--throbber-size);
+    position: absolute;
+    width: var(--throbber-size);
+  }
+  :root.animation & {
+    background-image: url("./throbber.svg");
+  }
+  :root.animation.have-loading-tab & {
+    width: calc(var(--throbber-size) * 60);
+  }
 }
 
 
-
+/* the throbber of the blocking screen is larger */
 :root.blocking-throbber #blocking-screen .throbber {
   inset-inline-start: calc(50% - var(--throbber-size));
   position: absolute;
   top: calc(50% - var(--throbber-size));
   transform: scale(2, 2);
-}
 
-:root.blocking-throbber #blocking-screen .throbber::before {
-  fill: white;
-  box-shadow: 0 0 0.5em rgba(0, 0, 0, 0.35);
-}
-:root.simulate-svg-context-fill.blocking-throbber  #blocking-screen .throbber::before {
-  background: white;
+  /* variables are used instead of overriding "::before", because the rule for it
+     above has higher specificity */
+  --throbber-color: white;
+  --throbber-box-shadow: 0 0 0.5em rgba(0, 0, 0, 0.35);
 }
 
 #blocking-screen progress {
