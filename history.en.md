@@ -50,6 +50,7 @@
        * Provide the source tab as `originalTab` of `new-tab-processed` for tabs duplicated by TST.
        * Include `recursivelyExpanded` also in `try-collapse-tree-from-collapse-command`. (`recursivelyCollapsed` is still included.)
        * Send `try-expand-tree-from-end-tab-switch` also for keys pressed on the sidebar.
+   * Don't leave empty rows in the area of pinned tabs resized by the user, when pinned tabs are unpinned or moved to another window.
  - 4.4.10 (2026.11.18)
    * Introduce a tree structure recovery command for lost tree structure which were accidentally lost and flattened. It is available under the "Advanced" section of the options page.
    * Fix incompatibility with other tab management addons like Tab Session Manager around trees moved across windows.

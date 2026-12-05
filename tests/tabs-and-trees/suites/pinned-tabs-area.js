@@ -93,9 +93,15 @@ export async function testShrinkAutomatically(t, { operation }) {
 }
 const closeTab = (t, name) => t.close(name);
 const unpinTab = (t, name) => t.update(name, { pinned: false });
+const moveTabToAnotherWindow = async (t, name) => {
+  const windowId = await t.openWindow({});
+  await t.api('tabs.move', t.id(name), { windowId, index: 0 });
+  await t.settle();
+};
 testShrinkAutomatically.params = {
-  'closed':   { operation: closeTab },
-  'unpinned': { operation: unpinTab },
+  'closed':                  { operation: closeTab },
+  'unpinned':                { operation: unpinTab },
+  'moved to another window': { operation: moveTabToAnotherWindow },
 };
 
 export async function testNoAreaWithoutPinnedTabs(t) {
@@ -169,8 +175,9 @@ export async function testShrinkResizedAreaForRemovedRows(t, { operation }) {
   await assertHeight(t, (row * 2) + offset, 'no empty row');
 }
 testShrinkResizedAreaForRemovedRows.params = {
-  'closed':   { operation: closeTab },
-  'unpinned': { operation: unpinTab, todo: 'the area resized by the user is not shrunk on unpinning, and empty rows are left' },
+  'closed':                  { operation: closeTab },
+  'unpinned':                { operation: unpinTab },
+  'moved to another window': { operation: moveTabToAnotherWindow },
 };
 
 // The last row is revealed entirely, when more than half of it is visible.

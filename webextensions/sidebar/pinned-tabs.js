@@ -192,9 +192,13 @@ export function reposition(options = {}) {
 export function reserveToReposition(options = {}) {
   if (reserveToReposition.waiting)
     clearTimeout(reserveToReposition.waiting);
+  // it must not be forgotten by other requests following immediately
+  reserveToReposition.canAutoResize = reserveToReposition.canAutoResize || !!options.canAutoResize;
   reserveToReposition.waiting = setTimeout(() => {
     delete reserveToReposition.waiting;
-    reposition(options);
+    const canAutoResize = reserveToReposition.canAutoResize;
+    reserveToReposition.canAutoResize = false;
+    reposition({ ...options, canAutoResize });
   }, 10);
 }
 
@@ -342,7 +346,7 @@ BackgroundConnection.onMessage.addListener(async message => {
     case Constants.kCOMMAND_NOTIFY_TAB_DETACHED_FROM_WINDOW:
       BackgroundConnection.clearBufferedMessagesForKey(`${BUFFER_KEY_PREFIX}${message.tabId}`);
       if (message.wasPinned)
-        reserveToReposition();
+        reserveToReposition({ canAutoResize: true });
       break;
 
     case Constants.kCOMMAND_NOTIFY_TAB_PINNED:
@@ -357,9 +361,11 @@ BackgroundConnection.onMessage.addListener(async message => {
       if (!tab ||
           !lastMessage)
         return;
-      if (lastMessage.message.type == Constants.kCOMMAND_NOTIFY_TAB_UNPINNED)
+      const unpinned = lastMessage.message.type == Constants.kCOMMAND_NOTIFY_TAB_UNPINNED;
+      if (unpinned)
         clearStyle(tab);
-      reserveToReposition();
+      // empty rows must not be left, even if the height is resized by the user
+      reserveToReposition({ canAutoResize: unpinned });
     }; break;
   }
 });
