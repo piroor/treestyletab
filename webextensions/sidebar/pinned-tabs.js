@@ -370,10 +370,19 @@ BackgroundConnection.onMessage.addListener(async message => {
   }
 });
 
+// Mouse events are also dispatched to the element while it captures the pointer.
+// The capture is released automatically when the button is released.
+mContainerResizer.addEventListener('pointerdown', event => {
+  mContainerResizer.setPointerCapture(event.pointerId);
+});
+
+mContainerResizer.addEventListener('lostpointercapture', _event => {
+  mContainerResizer.removeEventListener('mousemove', onMouseMove);
+});
+
 mContainerResizer.addEventListener('mousedown', event => {
   event.stopPropagation();
   event.preventDefault();
-  mContainerResizer.setCapture(true);
   mDragStartY = event.clientY;
   mDragStartHeight = mAreaHeight;
   mContainerResizer.addEventListener('mousemove', onMouseMove);
@@ -383,7 +392,6 @@ mContainerResizer.addEventListener('mouseup', event => {
   mContainerResizer.removeEventListener('mousemove', onMouseMove);
   event.stopPropagation();
   event.preventDefault();
-  document.releaseCapture();
   mFixedContainerHeight = Math.max(
     getTabHeight(),
     Math.min(

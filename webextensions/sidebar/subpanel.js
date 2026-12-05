@@ -309,12 +309,24 @@ function isResizable() {
   return !provider || !provider.subPanel || !('fixedHeight' in provider.subPanel);
 }
 
+// Mouse events are also dispatched to the element while it captures the pointer.
+// The capture is released automatically when the button is released.
+mHeader.addEventListener('pointerdown', event => {
+  // buttons on the header must receive their events by themselves
+  if (isFiredOnClickable(event))
+    return;
+  mHeader.setPointerCapture(event.pointerId);
+});
+
+mHeader.addEventListener('lostpointercapture', _event => {
+  mHeader.removeEventListener('mousemove', onMouseMove);
+});
+
 mHeader.addEventListener('mousedown', event => {
   if (isFiredOnClickable(event))
     return;
   event.stopPropagation();
   event.preventDefault();
-  mHeader.setCapture(true);
   mDragStartY = event.clientY;
   mDragStartHeight = mHeight;
   mHeader.addEventListener('mousemove', onMouseMove);
@@ -326,7 +338,6 @@ mHeader.addEventListener('mouseup', event => {
   mHeader.removeEventListener('mousemove', onMouseMove);
   event.stopPropagation();
   event.preventDefault();
-  document.releaseCapture();
   if (!isResizable())
     return;
   mHeight = mDragStartHeight - (event.clientY - mDragStartY);
