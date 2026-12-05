@@ -58,6 +58,7 @@ export class TreeItemLabelElement extends HTMLElement {
     // We should initialize private properties with blank value for better performance with a fixed shape.
     this.__unwatch     = null;
     this._throttled    = false;
+    this._overflowUpdateReserved = false;
   }
 
   connectedCallback() {
@@ -164,11 +165,13 @@ export class TreeItemLabelElement extends HTMLElement {
     // Accessing the real size of the element triggers layouting and hurts performance,
     // like https://github.com/piroor/treestyletab/issues/3477 .
     // So we need to throttle the process for better performance.
-    if (this.updateOverflow.invoked)
+    // This must be a flag of each instance, otherwise only one of labels
+    // updated at the same time is processed.
+    if (this._overflowUpdateReserved)
       return;
-    this.updateOverflow.invoked = true;
+    this._overflowUpdateReserved = true;
     window.requestAnimationFrame(() => {
-      this.updateOverflow.invoked = false;
+      this._overflowUpdateReserved = false;
       if (!this.closest('body')) // already detached from document!
         return;
       if (!this.checkVisibility({ visibilityProperty: false, opacityProperty: false }))
@@ -182,7 +185,7 @@ export class TreeItemLabelElement extends HTMLElement {
   }
 
   invalidateOverflow() {
-    this.updateOverflow.invoked = false;
+    this._overflowUpdateReserved = false;
   }
 
   get _content() {

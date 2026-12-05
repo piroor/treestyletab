@@ -92,6 +92,25 @@ testSaveButtonOfTabGroupMenu.params = {
   'blank tabs':         { urls: ['about:blank', 'about:blank'], disabled: true },
 };
 
+export async function testUpdateOverflowOfMultipleLabels(t) {
+  await t.openTabs(`
+    A
+    B
+  `);
+  await t.sleep(1000);
+  const classes = await t.device.runInPage(`/sidebar/sidebar.html?windowId=${t.windowId}`, view => {
+    const labels = Array.from(view.document.querySelectorAll('tab-item tab-label')).slice(-2);
+    for (const label of labels) {
+      label.classList.add('overflow'); // stale state
+    }
+    for (const label of labels) {
+      (label.wrappedJSObject || label).updateOverflow();
+    }
+    return new view.Promise(resolve => view.setTimeout(() => resolve(labels.map(label => label.classList.contains('overflow'))), 1000));
+  }, []);
+  assert.deepStrictEqual(classes, [false, false], 'all labels updated at the same time must be processed');
+}
+
 // Short labels are aligned to the start side of the UI, but characters are laid
 // out in the direction of the title. Overflowed labels show the beginning of the
 // title.

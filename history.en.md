@@ -31,6 +31,7 @@
    * Keep the order of characters (like positions of punctuations) of short tab labels whose text direction differs from one of the UI.
    * Update labels of the emulated tab context menu to match the latest translations of Firefox.
    * Keep trees in sidebars up to date when trees are changed in multiple windows at the same time, or an operation on trees fails.
+   * Fix that some tabs could keep the wrong style of overflowed labels (like short right-to-left titles aligned to the wrong side), when labels of multiple tabs were updated at the same time.
    * Changes of the API for other addons:
      * Attach tabs to the left tab of a split view, when the right one is specified as the parent for `attach`.
      * End custom dragging started with `start-custom-drag` correctly, even if the mouse button is released on the sub panel.
