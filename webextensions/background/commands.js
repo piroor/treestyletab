@@ -1766,7 +1766,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
           }).catch(ApiTabs.createErrorHandler())) === false;
           if (canceled)
             return;
-          TabsInternalOperation.removeTabs(members);
+          TabsInternalOperation.removeTabs(members, { discardGroups: message.command == 'deleteGroup' });
         })(); break;
 
         case 'ungroupTabs':

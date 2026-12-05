@@ -120,7 +120,19 @@ export function removeTab(tab) {
   return removeTabs([tab]);
 }
 
-export async function removeTabs(tabs, { keepDescendants, keepDescendantsBehavior, byMouseOperation, originalStructure, triggerTab } = {}) {
+// ungroups native tab groups whose all members are in the given tabs
+async function ungroupWholeGroups(tabs) {
+  const ids = new Set(tabs.map(tab => tab.id));
+  const groupIds = new Set(tabs.map(tab => tab.groupId).filter(id => id > -1));
+  for (const groupId of groupIds) {
+    const members = await browser.tabs.query({ windowId: tabs[0].windowId, groupId }).catch(ApiTabs.createErrorHandler());
+    if (!members?.every(tab => ids.has(tab.id)))
+      continue;
+    await browser.tabs.ungroup(members.map(tab => tab.id)).catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
+  }
+}
+
+export async function removeTabs(tabs, { keepDescendants, keepDescendantsBehavior, byMouseOperation, originalStructure, triggerTab, discardGroups } = {}) {
   if (!Constants.IS_BACKGROUND)
     throw new Error('TabsInternalOperation.removeTabs is available only on the background page, use a `kCOMMAND_REMOVE_TABS_INTERNALLY` message instead.');
 
@@ -178,6 +190,11 @@ export async function removeTabs(tabs, { keepDescendants, keepDescendantsBehavio
 
   const sortedTabs = TreeItem.sort(Array.from(tabs));
   Tab.onMultipleTabsRemoving.dispatch(sortedTabs, { triggerTab, originalStructure });
+
+  // Firefox saves a native tab group when all of its members are removed at
+  // once. It must not happen for a group to be discarded. Moreover Firefox
+  // refuses to save groups of private windows, and it blocks the removal.
+  await ungroupWholeGroups(tabs.filter(tab => discardGroups || tab.incognito));
 
   const promisedRemoved = browser.tabs.remove(tabIds).catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
   if (win) {
