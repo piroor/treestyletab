@@ -117,6 +117,7 @@ export function endMultiDrag(tab, coordinates) {
   if (mCapturingForDragging) {
     window.removeEventListener('mouseover', onTSTAPIDragEnter, { capture: true });
     window.removeEventListener('mouseout',  onTSTAPIDragExit, { capture: true });
+    stopTSTAPIDragAutoScroll();
     document.releaseCapture();
 
     TSTAPI.broadcastMessage({
@@ -964,6 +965,7 @@ function onDragStart(event, options = {}) {
     }, { tabProperties: ['item', 'tab'] }).catch(_error => {});
     window.addEventListener('mouseover', onTSTAPIDragEnter, { capture: true });
     window.addEventListener('mouseout',  onTSTAPIDragExit, { capture: true });
+    startTSTAPIDragAutoScroll();
     document.body.setCapture(false);
     mCapturingForDragging = true;
     return;
@@ -1867,8 +1869,36 @@ function updateLastDragEventCoordinates(event = null) {
 
 const mDragExitTimeoutForTarget = new WeakMap();
 
+// Unlike "dragover" of native drag and drop, mouse events are not repeated while
+// the pointer stays, so tabs are scrolled with a timer.
+let mTSTAPIDragPosition = null;
+let mTSTAPIDragAutoScrollTimer = null;
+
+function startTSTAPIDragAutoScroll() {
+  stopTSTAPIDragAutoScroll();
+  window.addEventListener('mousemove', onTSTAPIDragMove, { capture: true });
+  mTSTAPIDragAutoScrollTimer = window.setInterval(() => {
+    if (!mTSTAPIDragPosition)
+      return;
+    const { clientX, clientY } = mTSTAPIDragPosition;
+    const target = document.elementFromPoint(clientX, clientY); // null outside of the sidebar
+    if (target)
+      Scroll.autoScrollOnMouseEvent({ target, clientX, clientY });
+  }, 50);
+}
+
+function stopTSTAPIDragAutoScroll() {
+  window.removeEventListener('mousemove', onTSTAPIDragMove, { capture: true });
+  window.clearInterval(mTSTAPIDragAutoScrollTimer);
+  mTSTAPIDragAutoScrollTimer = null;
+  mTSTAPIDragPosition = null;
+}
+
+function onTSTAPIDragMove(event) {
+  mTSTAPIDragPosition = { clientX: event.clientX, clientY: event.clientY };
+}
+
 function onTSTAPIDragEnter(event) {
-  Scroll.autoScrollOnMouseEvent(event);
   const item = EventUtils.getTreeItemFromEvent(event);
   if (!item)
     return;

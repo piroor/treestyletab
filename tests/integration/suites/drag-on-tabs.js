@@ -29,10 +29,10 @@ const LONG_PRESS = 1000;
 
 const closebox = (t, name) => `#tab-${t.id(name)} tab-closebox`;
 
-async function setUp(t, tabs = TABS) {
+async function setUp(t, tabs = TABS, types = LISTENING_TYPES) {
   await t.openTabs(tabs);
   await t.activate('A');
-  await t.listen(LISTENING_TYPES);
+  await t.listen(types);
 }
 
 // names of tabs of notifications, without continuous repetitions
@@ -170,25 +170,26 @@ export async function testLongPressWithoutCustomDrag(t) {
 
 export async function testScrollWhileDragging(t) {
   const names = Array.from({ length: 40 }, (_value, i) => `T${i}`);
-  await setUp(t, ['A', ...names].join('\n'));
+  // only a type, because there are too many notifications of others
+  await setUp(t, ['A', ...names].join('\n'), ['tab-dragenter']);
   await t.api('tabs.update', t.id('A'), { active: true });
   const scrollTop = async () => (await t.dom('#normal-tabs-container')).scrollTop;
   const before = await scrollTop();
   const a = await t.tabPoint('T1');
   const box = await t.pointOf('#normal-tabs-container', { at: 1, reachable: false });
   const edge = [a[0], box[1] - await t.pixels(5)];
-  const below = [a[0], box[1] + await t.pixels(15)];
+  await t.clearNotifications();
   await longPressAndDrag(t, [a, edge], {
-    // It is scrolled only when the pointer enters an element near the edge, not
-    // by movements inside an element.
+    // it is scrolled to the end, even while the pointer stays
     async whileDragging() {
-      for (let i = 0; i < 5; i++) {
-        await t.moveTo(below);
-        await t.moveTo(edge);
-      }
+      await t.sleep(5000);
     },
   });
-  assert(await scrollTop() > before, `scrolled from ${before} to ${await scrollTop()}`);
+  const last = names[names.length - 1];
+  assert((await t.dom(`#tab-${t.id(last)}`))?.reachable, `scrolled from ${before} to ${await scrollTop()}`);
+  // tabs coming under the pointer are notified
+  const entered = namesOf(t, (await t.notifications()).filter(message => message.type == 'tab-dragenter'));
+  assert(entered.includes(last), `entered: ${entered}`);
 }
 
 for (const test of [testDragOnTabs, testDragOnCloseboxes, testReleaseOutsideOfSidebar, testLongPressWithoutCustomDrag, testScrollWhileDragging]) {
