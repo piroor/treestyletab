@@ -159,8 +159,8 @@ body,
   }
   :root:not(.rtl).inverted &.start,
   :root:not(.rtl).inverted &.end,
-  :root.rtl.inverted &.start,
-  :root.rtl.inverted &.end {
+  :root.rtl.regular &.start,
+  :root.rtl.regular &.end {
     background-image: radial-gradient(ellipse at left,
                                       rgba(0,0,0,0.1) 0%,
                                       rgba(0,0,0,0.1) 7.6%,
