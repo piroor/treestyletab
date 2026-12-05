@@ -161,6 +161,35 @@ export const commands = {
       throw new Error('no sidebar page');
     return inspectElement(view, { selector, shadow, events });
   },
+  // Destroys an in-content panel while it is still being shown, and returns
+  // errors raised after that.
+  async destroyPanelWhileShowing({ params }) {
+    const { default: TabPreviewPanel } = await import('/resources/module/TabPreviewPanel.js');
+    const errors = [];
+    const onError = event => errors.push(event.message);
+    window.addEventListener('error', onError);
+    const root = document.body.appendChild(document.createElement('div'));
+    try {
+      const panel = new TabPreviewPanel(root);
+      const shown = panel.handleMessage({
+        type:      `treestyletab:${panel.type}:show`,
+        targetId:  1,
+        timestamp: Date.now(),
+        ...params,
+        ...(params.delay ? { waitInitialShowUntil: Date.now() + params.delay } : {}),
+      }).catch(error => errors.push(error.message));
+      if (!params.delay)
+        await shown;
+      panel.destroy();
+      await shown;
+      await wait(1000);
+      return errors;
+    }
+    finally {
+      window.removeEventListener('error', onError);
+      root.remove();
+    }
+  },
   // Starts dragging of an element in the sidebar with a synthesized event,
   // because drag sessions cannot be started by emulated mouse operations.
   // Returns data set to the drag session.

@@ -93,7 +93,7 @@ const mController = new InContentPanelController({
     document.documentElement.addEventListener('mousemove', onMouseMove);
 
     destroy = createClosedContentsDestructor(tabPreviewPanel, () => {
-      window.removeEventListener('mousemove', onMouseMove);
+      document.documentElement.removeEventListener('mousemove', onMouseMove);
     });
 
     return tabPreviewPanel;

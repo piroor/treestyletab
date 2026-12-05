@@ -27,6 +27,7 @@
    * Save a tab group closed by middle click on it, like Firefox does, even if it has only one tab or all tabs of the window.
    * Don't save a tab group deleted with "Delete group".
    * Close all tabs of a tab group in private windows correctly, when they are closed at once.
+   * Fix errors in the console of web pages, raised when a tab preview or a tab group menu is destroyed while being shown.
    * Changes of the API for other addons:
      * Attach tabs to the left tab of a split view, when the right one is specified as the parent for `attach`.
      * End custom dragging started with `start-custom-drag` correctly, even if the mouse button is released on the sub panel.

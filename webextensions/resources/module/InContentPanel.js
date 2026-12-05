@@ -514,6 +514,8 @@ export default class InContentPanel {
       case `treestyletab:${this.type}:show`:
         return (async () => {
           await this.onBeforeShow(message, sender);
+          if (!this.root) // destroyed while waiting
+            return true;
           if (message.timestamp < this.lastTimestamp ||
               message.timestamp < (this.lastTimestampFor.get(message.targetId) || 0)) {
             this.log(`${this.type} show ${message.targetId}: expired, give up to show/update `, message.timestamp);
@@ -697,7 +699,9 @@ export default class InContentPanel {
       this.panel.dataset.align = align;
 
     const complete = () => {
-      if (complete.completed) {
+      // this can be called asynchronously after the panel is destroyed
+      if (complete.completed ||
+          !this.panel) {
         return;
       }
 
