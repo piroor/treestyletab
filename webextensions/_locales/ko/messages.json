@@ -2319,10 +2319,10 @@
     "tabContextMenu_newTabNext_label": { "message": "아래에 새 탭(&W)" },
     "tabContextMenu_newGroup_label":               { "message": "새 그룹에 탭 추가(&G)" },
     "tabContextMenu_newGroup_label_multiselected": { "message": "새 그룹에 탭 추가(&G)" },
-    "tabContextMenu_addToGroup_label":               { "message": "그룹에 탭 추가(&G)" },
-    "tabContextMenu_addToGroup_label_multiselected": { "message": "그룹에 탭 추가(&G)" },
+    "tabContextMenu_addToGroup_label":               { "message": "그룹에 추가(&G)" },
+    "tabContextMenu_addToGroup_label_multiselected": { "message": "그룹에 탭 %S개 추가(&G)" },
     "tabContextMenu_addToGroup_newGroup_label":      { "message": "새 그룹(&G)" },
-    "tabContextMenu_addToGroup_unnamed_label":       { "message": "익명 그룹" },
+    "tabContextMenu_addToGroup_unnamed_label":       { "message": "이름없는 그룹" },
     "tabContextMenu_removeFromGroup_label":               { "message": "그룹에서 제거(&R)" },
     "tabContextMenu_removeFromGroup_label_multiselected": { "message": "그룹에서 제거(&R)" },
     "tabContextMenu_swapSplitView_label": { "message": "탭 역순(&R)" },
@@ -2356,15 +2356,15 @@
         "hash": "667f807520d10d23768e1f075ae3879b"
     },
     "tabContextMenu_bookmark_label": {
-        "message": "탭 북마크(&B)",
+        "message": "탭 북마크(&B)…",
         "hash": "b035ef8b11c8bd09d475dc6a9a678524"
     },
     "tabContextMenu_reopenInContainer_label": {
-        "message": "새 컨테이너 열기(&E)",
+        "message": "새 컨테이너 탭에서 열기(&E)",
         "hash": "4269100a9f69601d8cf735c464102823"
     },
     "tabContextMenu_reopenInContainer_noContainer_label": {
-        "message": "컨테이너 없음(&N)",
+        "message": "새 탭(&N)",
         "hash": "62484898877c1c17dc4d60b12e127d45"
     },
     "tabContextMenu_moveTab_label": {
@@ -2372,11 +2372,11 @@
         "hash": "77e8a303ce434c9e0070b31836010c4c"
     },
     "tabContextMenu_moveTabToStart_label": {
-        "message": "맨 앞으로 이동(&S)",
+        "message": "처음으로 이동(&S)",
         "hash": "0e98f182155fd7508ec2a355c24b330d"
     },
     "tabContextMenu_moveTabToEnd_label": {
-        "message": "맨 뒤로 이동(&E)",
+        "message": "끝으로 이동(&E)",
         "hash": "e25325b73a53982569896d47395c1d1b"
     },
     "tabContextMenu_tearOff_label": {
@@ -2384,15 +2384,15 @@
         "hash": "e73bb254e78fb1b2a161d4c3961065a9"
     },
     "tabContextMenu_sendTabsToDevice_label": {
-        "message": "%S 각 탭을 기기로 보내기(&N)",
+        "message": "기기로 보내기(&N)",
         "hash": "bcb34602532bc331fe7960308dd03563"
     },
     "tabContextMenu_sendTabsToAllDevices_label": {
-        "message": "모든 기기로 보내기",
+        "message": "모든 기기에 보내기",
         "hash": "0a9aeb8d0dc516ecc8db10d7fcfa40a0"
     },
     "tabContextMenu_manageSyncDevices_label": {
-        "message": "기기 관리",
+        "message": "기기 관리…",
         "hash": "c0ae6361693da65c325a14b64daf9100"
     },
     "tabContextMenu_shareTabURL_label": {
@@ -2405,15 +2405,15 @@
         "hash": "b421f1bac322ed85eaef8ff036b5a3d2"
     },
     "tabContextMenu_closeTabsToTop_label": {
-        "message": "위의 탭 닫기(&T)",
+        "message": "위 탭 닫기(&T)",
         "hash": "586e61cb845b2a62c5fd9f8301444ec7"
     },
     "tabContextMenu_closeTabsToBottom_label": {
-        "message": "아래 탭 모두 닫기(&B)",
+        "message": "아래 탭 닫기(&B)",
         "hash": "0689164749139e0495098b167b7b8153"
     },
     "tabContextMenu_closeOther_label": {
-        "message": "다른 탭 모두 닫기(&O)",
+        "message": "다른 탭 닫기(&O)",
         "hash": "5a4db75f9254da8f39e41b929fc2c445"
     },
     "tabContextMenu_undoClose_label": {
@@ -2429,7 +2429,7 @@
         "hash": "517e4cda82f826395a14d6bda5b1c7a0"
     },
     "tabContextMenu_reload_label_multiselected": {
-        "message": "탭 새로고침(&R)",
+        "message": "탭 새로 고침(&R)",
         "hash": "89b4a145dfcd0914608180f795bc12f5"
     },
     "tabContextMenu_mute_label_multiselected": {
@@ -2450,27 +2450,27 @@
     },
     "tabContextMenu_unload_label_multiselected":      { "message": "탭 %S개 언로드" },
     "tabContextMenu_duplicate_label_multiselected": {
-        "message": "선택한 탭 복제(&D)",
+        "message": "탭 복제(&D)",
         "hash": "0c30a83f8bcc07500df79d0596d99597"
     },
     "tabContextMenu_moveTab_label_multiselected": {
-        "message": "선택한 탭 이동(&V)",
+        "message": "탭 이동(&V)",
         "hash": "a4f38bcae623c1945a3ebf9ce6bd4e36"
     },
     "tabContextMenu_sendTabsToDevice_label_multiselected": {
-        "message": "%S개의 탭을 기기로 보내기(&N)",
+        "message": "탭 %S개를 기기로 보내기(&N)",
         "hash": "858f4341655c35abb81e2891658e466d"
     },
     "tabContextMenu_bookmark_label_multiselected": {
-        "message": "탭 북마크(&B)",
+        "message": "탭 북마크(&B)…",
         "hash": "e6936ac5775361879f79f812c1ab0435"
     },
     "tabContextMenu_bookmarkSelected_label": {
-        "message": "선택한 탭 북마크(&T)",
+        "message": "선택한 탭 북마크(&T)…",
         "hash": "0e8ef863c0adf4a4bad85202c69c8915"
     },
     "tabContextMenu_copyLinks_label": {
-      "message": "링크 복사(&L)"
+      "message": "링크 %S개 복사(&L)"
     },
     "tabContextMenu_copyLinks_label_multiselected": {
       "message": "링크 %S개 복사(&L)"

@@ -1343,15 +1343,15 @@
     "hash": "b47f1ba4fa9f6689bd27124978684636"
   },
   "tabContextMenu_unblockAutoplay_label": {
-    "message": "Увімкнути автовідтворення",
+    "message": "Відтворити вкладку",
     "hash": "4012d5e4177d87706b919f16c5032907"
   },
   "tabContextMenu_mute_label": {
-    "message": "Вимкнути звук",
+    "message": "Вимкнути звук вкладки",
     "hash": "1ff23ae0ae540c6635e774388a77ea2f"
   },
   "tabContextMenu_unmute_label": {
-    "message": "Ввімкнути звук",
+    "message": "Увімкнути звук вкладки",
     "hash": "c3ae3c72832dfedee6c48d0dc37eb954"
   },
   "tabContextMenu_pin_label": {
@@ -1371,15 +1371,15 @@
     "hash": "80666f37f8702cba5b66d3e8d816ea5c"
   },
   "tabContextMenu_selectAllTabs_label": {
-    "message": "Вибрати &усі вкладки",
+    "message": "Ви&брати всі вкладки",
     "hash": "667f807520d10d23768e1f075ae3879b"
   },
   "tabContextMenu_bookmark_label": {
-    "message": "&Додати до закладок…",
+    "message": "&Додати вкладку до закладок…",
     "hash": "2dd5806c7ee61e996a92aa2759af95dc"
   },
   "tabContextMenu_reopenInContainer_label": {
-    "message": "Відкрити вкладку у контейнері",
+    "message": "Відкрити в новій вкладці контейнера",
     "hash": "4269100a9f69601d8cf735c464102823"
   },
   "tabContextMenu_reopenInContainer_noContainer_label": {
@@ -1387,23 +1387,23 @@
     "hash": "62484898877c1c17dc4d60b12e127d45"
   },
   "tabContextMenu_moveTab_label": {
-    "message": "&Перенести вкладку",
+    "message": "&Перемістити вкладку",
     "hash": "77e8a303ce434c9e0070b31836010c4c"
   },
   "tabContextMenu_moveTabToStart_label": {
-    "message": "Перенести на по&чаток",
+    "message": "Перемістити на по&чаток",
     "hash": "0e98f182155fd7508ec2a355c24b330d"
   },
   "tabContextMenu_moveTabToEnd_label": {
-    "message": "Перенести у кіне&ць",
+    "message": "Перемістити в кіне&ць",
     "hash": "e25325b73a53982569896d47395c1d1b"
   },
   "tabContextMenu_tearOff_label": {
-    "message": "Перенести у нове вікно",
+    "message": "Перенести в нове вікно",
     "hash": "e73bb254e78fb1b2a161d4c3961065a9"
   },
   "tabContextMenu_sendTabsToDevice_label": {
-    "message": "Надіслати вкладку на пристрій",
+    "message": "Надіслати на пристрій",
     "hash": "bcb34602532bc331fe7960308dd03563"
   },
   "tabContextMenu_sendTabsToAllDevices_label": {
@@ -1419,7 +1419,7 @@
     "hash": "cd5e2b1ac8b982c8e442e8ff3a528333"
   },
   "tabContextMenu_closeMultipleTabs_label": {
-    "message": "Закрити декілька вкладок",
+    "message": "Закрити кілька вкладок",
     "hash": "b421f1bac322ed85eaef8ff036b5a3d2"
   },
   "tabContextMenu_closeTabsToTop_label": {
@@ -1451,15 +1451,15 @@
     "hash": "89b4a145dfcd0914608180f795bc12f5"
   },
   "tabContextMenu_unblockAutoplay_label_multiselected": {
-    "message": "Увімкнути автовідтворення",
+    "message": "Відтворити вкладки",
     "hash": "4012d5e4177d87706b919f16c5032907"
   },
   "tabContextMenu_mute_label_multiselected": {
-    "message": "Вимкнути звук",
+    "message": "Вимкнути звук вкладок",
     "hash": "1291adb90de56e6d936a1e486b370a85"
   },
   "tabContextMenu_unmute_label_multiselected": {
-    "message": "Увімкнути звук",
+    "message": "Увімкнути звук вкладок",
     "hash": "c9aec61975e838ae00211e78c365ca82"
   },
   "tabContextMenu_pin_label_multiselected": {
@@ -1495,15 +1495,15 @@
     "hash": "3e5cf0fe27692755cd7ee6980c4cd09a"
   },
   "tabContextMenu_bookmark_label_multiselected": {
-    "message": "Додати вибрані вкладки до закладок",
+    "message": "Додати закладки вкладок…",
     "hash": "38597db55e193a1bfb7aab2ae9705ba2"
   },
   "tabContextMenu_bookmarkSelected_label": {
-    "message": "Додати вибрану вкладку до закладок",
+    "message": "Додати вибрану вкладку до закладок…",
     "hash": "21d7ab87c7ce69993ec181761e03b089"
   },
   "tabContextMenu_bookmarkSelected_label_multiselected": {
-    "message": "Додати вибрані вкладку до закладок",
+    "message": "Додати вибрані вкладки до закладок…",
     "hash": "0e8ef863c0adf4a4bad85202c69c8915"
   },
   "tabContextMenu_close_label_multiselected": {

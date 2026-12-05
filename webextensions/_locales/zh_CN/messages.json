@@ -2192,45 +2192,45 @@
   "tabContextMenu_newTabNext_label": { "message": "在下方新建标签页(&W)" },
   "tabContextMenu_newGroup_label":               { "message": "将标签页添加到新群组(&G)" },
   "tabContextMenu_newGroup_label_multiselected": { "message": "将标签页添加到新群组(&G)" },
-  "tabContextMenu_addToGroup_label":               { "message": "将标签页添加到群组(&G)" },
-  "tabContextMenu_addToGroup_label_multiselected": { "message": "将标签页添加到群组(&G)" },
-  "tabContextMenu_addToGroup_newGroup_label":      { "message": "新建标签页群组(&G)" },
+  "tabContextMenu_addToGroup_label":               { "message": "添加到群组(&G)" },
+  "tabContextMenu_addToGroup_label_multiselected": { "message": "将 %S 个标签页添加到群组(&G)" },
+  "tabContextMenu_addToGroup_newGroup_label":      { "message": "新建群组(&G)" },
   "tabContextMenu_addToGroup_unnamed_label":       { "message": "未命名群组" },
   "tabContextMenu_removeFromGroup_label":               { "message": "从群组移除(&R)" },
   "tabContextMenu_removeFromGroup_label_multiselected": { "message": "从群组移除(&R)" },
   "tabContextMenu_reload_label": {
-    "message": "重新载入标签页(&R)"
+    "message": "刷新标签页(&R)"
   },
   "tabContextMenu_unblockAutoplay_label": {
     "message": "播放标签页(&L)"
   },
   "tabContextMenu_mute_label": {
-    "message": "将标签页静音(&M)"
+    "message": "静音标签页(&M)"
   },
   "tabContextMenu_unmute_label": {
-    "message": "取消标签页静音(&M)"
+    "message": "取消静音标签页(&M)"
   },
   "tabContextMenu_pin_label": {
-    "message": "将标签页固定(&P)"
+    "message": "固定标签页(&P)"
   },
   "tabContextMenu_unpin_label": {
-    "message": "取消标签页固定(&P)"
+    "message": "取消固定标签页(&P)"
   },
   "tabContextMenu_unload_label":      { "message": "卸载标签页(&U)" },
   "tabContextMenu_duplicate_label": {
-    "message": "复制标签页(&D)"
+    "message": "克隆标签页(&D)"
   },
   "tabContextMenu_selectAllTabs_label": {
-    "message": "选中所有标签页(&S)"
+    "message": "选择所有标签页(&S)"
   },
   "tabContextMenu_bookmark_label": {
-    "message": "将标签页添加到书签(&B)…"
+    "message": "为标签页添加书签(&B)…"
   },
   "tabContextMenu_reopenInContainer_label": {
-    "message": "在新建身份标签页中打开(&E)"
+    "message": "新建身份标签页打开(&E)"
   },
   "tabContextMenu_reopenInContainer_noContainer_label": {
-    "message": "无身份(&N)"
+    "message": "新建标签页(&N)"
   },
   "tabContextMenu_moveTab_label": {
     "message": "移动标签页(&V)"
@@ -2245,7 +2245,7 @@
     "message": "移动到新窗口(&W)"
   },
   "tabContextMenu_sendTabsToDevice_label": {
-    "message": "发送标签页到设备(&N)"
+    "message": "发送到设备(&N)"
   },
   "tabContextMenu_sendTabsToAllDevices_label": {
     "message": "发送到所有设备"
@@ -2254,56 +2254,56 @@
     "message": "管理设备…"
   },
   "tabContextMenu_shareTabURL_label": {
-    "message": "分享(&H)"
+    "message": "共享(&H)"
   },
-  "tabContextMenu_copyLinks_label":   { "message": "复制链接" },
+  "tabContextMenu_copyLinks_label":   { "message": "复制 %S 个链接" },
   "tabContextMenu_copyLinks_label_multiselected":   { "message": "复制 %S 个链接(&L)" },
   "tabContextMenu_shareTabURL_more_label": {
-    "message": "更多…"
+    "message": "更多选项"
   },
   "tabContextMenu_closeDuplicatedTabs_label": { "message": "关闭重复标签页(&U)" },
   "tabContextMenu_closeMultipleTabs_label": {
-    "message": "关闭多个标签页(&M)"
+    "message": "批量关闭标签页(&M)"
   },
   "tabContextMenu_closeTabsToTop_label": {
-    "message": "关闭上方所有标签页(&T)"
+    "message": "关闭上方的标签页(&T)"
   },
   "tabContextMenu_closeTabsToBottom_label": {
-    "message": "关闭下方所有标签页(&B)"
+    "message": "关闭下方的标签页(&B)"
   },
   "tabContextMenu_closeOther_label": {
     "message": "关闭其他标签页(&O)"
   },
   "tabContextMenu_undoClose_label": {
-    "message": "重新打开已关闭标签页(&O)"
+    "message": "恢复关闭的标签页(&O)"
   },
   "tabContextMenu_undoClose_label_multiple": {
-    "message": "重新打开已关闭标签页(&O)"
+    "message": "恢复关闭的标签页(&O)"
   },
   "tabContextMenu_close_label": {
     "message": "关闭标签页(&C)"
   },
   "tabContextMenu_reload_label_multiselected": {
-    "message": "重新载入标签页(&R)"
+    "message": "刷新标签页(&R)"
   },
   "tabContextMenu_unblockAutoplay_label_multiselected": {
     "message": "播放标签页(&L)"
   },
   "tabContextMenu_mute_label_multiselected": {
-    "message": "将标签页静音(&M)"
+    "message": "静音标签页(&M)"
   },
   "tabContextMenu_unmute_label_multiselected": {
-    "message": "取消标签页静音(&M)"
+    "message": "取消静音标签页(&M)"
   },
   "tabContextMenu_pin_label_multiselected": {
-    "message": "将标签页固定(&P)"
+    "message": "固定标签页(&P)"
   },
   "tabContextMenu_unpin_label_multiselected": {
-    "message": "取消标签页固定(&P)"
+    "message": "取消固定标签页(&P)"
   },
   "tabContextMenu_unload_label_multiselected":      { "message": "卸载 %S 个标签页(&U)" },
   "tabContextMenu_duplicate_label_multiselected": {
-    "message": "复制标签页(&D)"
+    "message": "克隆标签页(&D)"
   },
   "tabContextMenu_moveTab_label_multiselected": {
     "message": "移动标签页(&V)"
@@ -2312,19 +2312,19 @@
     "message": "发送 %S 个标签页到设备(&N)"
   },
   "tabContextMenu_reloadSelected_label": {
-    "message": "重新载入所选标签页(&R)"
+    "message": "重新加载所选标签页(&R)"
   },
   "tabContextMenu_reloadSelected_label_multiselected": {
-    "message": "重新载入所选标签页(&R)"
+    "message": "重新加载所选标签页(&R)"
   },
   "tabContextMenu_bookmark_label_multiselected": {
-    "message": "将所选标签页添加到书签(&B)…"
+    "message": "为标签页添加书签(&B)…"
   },
   "tabContextMenu_bookmarkSelected_label": {
-    "message": "将所选标签页添加到书签(&T)…"
+    "message": "为选中标签页添加书签(&T)…"
   },
   "tabContextMenu_bookmarkSelected_label_multiselected": {
-    "message": "将所选标签页添加到书签(&T)…"
+    "message": "为选中标签页添加书签(&T)…"
   },
   "tabContextMenu_close_label_multiselected": {
     "message": "关闭 %S 个标签页(&C)"

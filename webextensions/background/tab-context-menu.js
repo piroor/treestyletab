@@ -888,7 +888,8 @@ async function onShown(info, contextTab) {
     }) && modifiedItemsCount++;
     updateItem('context_addToGroup', {
       visible: emulate && configs.tabGroupsEnabled && !!contextTab && hasChoosableNativeTabGroup,
-      multiselected
+      multiselected,
+      count:   contextTabs.length
     }) && modifiedItemsCount++;
     updateItem('context_removeFromGroup', {
       visible: emulate && configs.tabGroupsEnabled && !!contextTab && contextTab.groupId != -1,
