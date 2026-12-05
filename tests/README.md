@@ -243,8 +243,10 @@ the keyboard. This is the most expensive one:
 * It works only on Windows (including WSL) with an unlocked desktop. So it is not
   included in `make test`.
 
-Run it when changes may affect drag and drop, or context menus opened from sub
-panels.
+Run it when changes may affect drag and drop, context menus opened from sub
+panels, or operations capturing mouse events: resizing of the sub panel and the
+pinned tabs area, and the API to follow dragging on tabs (`tab-dragstart` and so
+on).
 
 On GitHub Actions, it runs on Windows for each push, in parallel with other tests.
 All tests are run every time (see [CI](#ci) for others), and images of the screen
@@ -255,7 +257,9 @@ Input events are sent with `SendInput` by PowerShell (`integration/input.ps1`),
 while Marionette is used to find positions of targets and to verify results.
 Tests are written in `integration/suites/`, with operations defined in
 `integration/context.js`. A helper addon in `integration/helper/` provides a sub
-panel, to tests with the property `withHelper`.
+panel, to tests with the property `withHelper`. The helper addon of tests of
+APIs is also installed to tests with the property `withApiHelper`, to receive
+notifications.
 
 For safety, a test fails without clicking if another window is at the target
 position, and all of remaining tests are aborted if the pointer is moved by

@@ -5,11 +5,13 @@ import { TestContext } from '../tabs-and-trees/context.js';
 import { findFirefoxProcess, processName } from './input.js';
 
 const TST_ID = 'treestyletab@piro.sakura.ne.jp';
+const API_HELPER_ID = 'tst-api-test@example.com';
 
 class IntegrationTestContext extends TestContext {
   constructor(device, environment, input, profileName) {
     super(device, environment);
     this.input       = input;
+    this.helper      = device.channel(API_HELPER_ID);
     this.profileName = profileName;
     this.processId   = 0;
     // processes whose windows can be operated
@@ -69,10 +71,10 @@ class IntegrationTestContext extends TestContext {
 
   // A point of an element in the sidebar. "at" is the vertical position in the
   // element, as a ratio of its height.
-  async pointOf(selector, { at = 0.5, windowId = this.windowId } = {}) {
-    const found = await this.waitFor(() => this.dom(selector, windowId), found => found?.reachable);
+  async pointOf(selector, { at = 0.5, windowId = this.windowId, reachable = true } = {}) {
+    const found = await this.waitFor(() => this.dom(selector, windowId), found => !!found && (!reachable || found.reachable));
     assert(found, `no element: ${selector}`);
-    assert(found.reachable, `the element is covered or scrolled out: ${selector}`);
+    assert(!reachable || found.reachable, `the element is covered or scrolled out: ${selector}`);
     return this.inWindow(windowId, `const [x, y] = args;
       const sidebar = win.SidebarController.browser.getBoundingClientRect();
       return [win.mozInnerScreenX + sidebar.x + x, win.mozInnerScreenY + sidebar.y + y].map(value => Math.round(value * win.devicePixelRatio));`, found.center.x, found.center.y + (found.height * (at - 0.5)));
@@ -90,6 +92,33 @@ class IntegrationTestContext extends TestContext {
     }, selector);
     return this.inWindow(this.windowId, `const page = win.gBrowser.selectedBrowser.getBoundingClientRect();
       return [win.mozInnerScreenX + page.x + args[0], win.mozInnerScreenY + page.y + args[1]].map(value => Math.round(value * win.devicePixelRatio));`, ...center);
+  }
+
+  // CSS pixels to physical pixels
+  async pixels(value) {
+    return Math.round(value * await this.inWindow(this.windowId, 'return win.devicePixelRatio;'));
+  }
+
+  // ===== APIs, called by the helper addon of tests of APIs =====
+
+  async request(message) {
+    const { value, error } = await this.helper.command('send', { message });
+    if (error)
+      throw new Error(`${message.type}: ${error}`);
+    return value;
+  }
+
+  listen(listeningTypes) {
+    return this.request({ type: 'register-self', name: 'integration test', listeningTypes });
+  }
+
+  async notifications({ clear = false } = {}) {
+    return (await this.helper.command('notifications', { clear }))
+      .flatMap(message => message.messages || [message]);
+  }
+
+  clearNotifications() {
+    return this.notifications({ clear: true });
   }
 
   // ===== input =====

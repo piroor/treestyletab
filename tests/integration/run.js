@@ -54,6 +54,8 @@ function createWorker({ addon, workDirectory }) {
         await wait(10000); // wait until the addon is initialized
         if (run.withHelper)
           await device.installAddon(path.join(import.meta.dirname, 'helper'));
+        if (run.withApiHelper)
+          await device.installAddon(path.join(import.meta.dirname, '../api/helper'));
         const context = new IntegrationTestContext(device, await device.command('environment'), input, `profile-${name}`);
         const error = await runWithTimeout(async () => {
           await context.setUp([{

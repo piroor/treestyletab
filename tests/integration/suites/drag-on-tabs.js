@@ -1,0 +1,194 @@
+// Tests of the API for other addons to follow dragging on tabs:
+// https://github.com/piroor/treestyletab/wiki/API-for-other-addons
+// The sidebar captures mouse events while dragging, which is started by long
+// pressing on a tab.
+import assert from 'assert';
+
+const TABS = `
+  A
+  B
+  C
+  D
+`;
+
+const LISTENING_TYPES = [
+  'tab-dragready',
+  'tab-dragstart',
+  'tab-dragenter',
+  'tab-dragexit',
+  'tab-dragend',
+  'tab-mousedown',
+  'tab-mouseup',
+  'tab-mouseover',
+  'tab-mousemove',
+  'tab-mouseout',
+];
+
+// longer than "longPressDuration"
+const LONG_PRESS = 1000;
+
+const closebox = (t, name) => `#tab-${t.id(name)} tab-closebox`;
+
+async function setUp(t, tabs = TABS) {
+  await t.openTabs(tabs);
+  await t.activate('A');
+  await t.listen(LISTENING_TYPES);
+}
+
+// names of tabs of notifications, without continuous repetitions
+const namesOf = (t, messages) => messages
+  .map(message => message.tab ? t.nameOf(message.tab.id) : null)
+  .filter((name, i, names) => i == 0 || name != names[i - 1]);
+
+// Drags with a long press, through points.
+async function longPressAndDrag(t, points, { whileDragging } = {}) {
+  await t.assertOperable(...points);
+  const [first, ...rest] = points;
+  await t.moveTo(first);
+  await t.sleep(300);
+  await t.press('left');
+  await t.sleep(LONG_PRESS);
+  let last = first;
+  for (const point of rest) {
+    await t.glide(last, point);
+    last = point;
+  }
+  await whileDragging?.();
+  await t.release('left');
+  await t.sleep(1000);
+  await t.settle();
+}
+
+export async function testDragOnTabs(t) {
+  await setUp(t);
+  const [a, b, c] = [await t.tabPoint('A'), await t.tabPoint('B'), await t.tabPoint('C')];
+  await t.clearNotifications();
+  await longPressAndDrag(t, [a, b, c]);
+
+  const all = await t.notifications();
+  const of = type => all.filter(message => message.type == type);
+
+  const [start, ...otherStarts] = of('tab-dragstart');
+  assert(start, 'dragging must be started');
+  assert.deepStrictEqual(otherStarts, []);
+  assert.strictEqual(start.tab.id, t.id('A'));
+  assert.strictEqual(start.windowId, t.windowId);
+  assert.strictEqual(start.startOnClosebox, false);
+
+  const entered = namesOf(t, of('tab-dragenter'));
+  assert.deepStrictEqual(entered.filter(name => name != 'A'), ['B', 'C'], `entered: ${entered}`);
+  const exited = namesOf(t, of('tab-dragexit'));
+  assert(exited.includes('A') && exited.includes('B') && !exited.includes('C'), `exited: ${exited}`);
+
+  const [end, ...otherEnds] = of('tab-dragend');
+  assert(end, 'dragging must be ended');
+  assert.deepStrictEqual(otherEnds, []);
+  assert.strictEqual(end.tab?.id, t.id('C'), 'the tab under the pointer');
+
+  assert.strictEqual(of('tab-mouseup')[0]?.tab?.id, t.id('C'));
+  // pointer events are notified also while dragging
+  for (const type of ['tab-mouseover', 'tab-mousemove', 'tab-mouseout']) {
+    const dragging = of(type).filter(message => message.dragging);
+    const names = namesOf(t, dragging);
+    assert(names.includes('B'), `${type}: ${names}`);
+  }
+
+  // these are not sent for now
+  assert.deepStrictEqual(of('tab-dragready'), []);
+
+  // operations of tabs are not performed
+  await t.assertTree(TABS);
+  await t.assertActive('A');
+}
+
+export async function testDragOnCloseboxes(t) {
+  await setUp(t);
+  // close boxes are shown on hovering
+  await t.assertOperable(await t.tabPoint('B'));
+  await t.moveTo(await t.tabPoint('B'));
+  await t.sleep(500);
+  const [x] = await t.pointOf(closebox(t, 'B'));
+  const points = [];
+  for (const name of ['B', 'C', 'D']) {
+    points.push([x, (await t.tabPoint(name))[1]]);
+  }
+  await t.clearNotifications();
+  // the middle of tabs is passed through at last, which is not notified
+  await longPressAndDrag(t, [...points, await t.tabPoint('A')]);
+
+  const all = await t.notifications();
+  const of = type => all.filter(message => message.type == type);
+  assert.strictEqual(of('tab-dragstart')[0]?.tab.id, t.id('B'));
+  assert.strictEqual(of('tab-dragstart')[0]?.startOnClosebox, true);
+  const entered = namesOf(t, of('tab-dragenter'));
+  assert.deepStrictEqual(entered.filter(name => name != 'B'), ['C', 'D'], `entered: ${entered}`);
+  assert.strictEqual(of('tab-dragend').length, 1);
+
+  await t.assertTree(TABS);
+}
+
+export async function testReleaseOutsideOfSidebar(t) {
+  await setUp(t);
+  const a = await t.tabPoint('A');
+  const b = await t.tabPoint('B');
+  const outside = [b[0] + await t.pixels(500), b[1]];
+  await t.clearNotifications();
+  await longPressAndDrag(t, [a, b, outside]);
+
+  const all = await t.notifications();
+  const ends = all.filter(message => message.type == 'tab-dragend');
+  assert.strictEqual(ends.length, 1, 'dragging must be ended');
+  assert(!ends[0].tab, 'there is no tab under the pointer');
+  await t.assertTree(TABS);
+
+  // events are not captured anymore
+  await t.clearNotifications();
+  await t.glide(outside, await t.tabPoint('C'));
+  const over = (await t.notifications()).filter(message => message.type == 'tab-mouseover');
+  assert(over.length > 0 && over.every(message => !message.dragging), JSON.stringify(over.map(message => message.dragging)));
+}
+
+// An addon starts dragging without long press.
+export async function testStartCustomDrag(t) {
+  await setUp(t);
+  const [a, b] = [await t.tabPoint('A'), await t.tabPoint('B')];
+  await t.clearNotifications();
+  await t.assertOperable(a, b);
+  await t.moveTo(a);
+  await t.sleep(300);
+  await t.press('left');
+  await t.sleep(50);
+  await t.request({ type: 'start-custom-drag', windowId: t.windowId });
+  await t.sleep(100);
+  await t.glide(a, b);
+  await t.release('left');
+  await t.sleep(1000);
+
+  const types = (await t.notifications()).map(message => message.type);
+  assert(types.includes('tab-dragstart'), `${types}`);
+  assert(types.includes('tab-dragend'), `${types}`);
+  await t.assertTree(TABS);
+}
+
+export async function testScrollWhileDragging(t) {
+  const names = Array.from({ length: 40 }, (_value, i) => `T${i}`);
+  await setUp(t, ['A', ...names].join('\n'));
+  await t.api('tabs.update', t.id('A'), { active: true });
+  const scrollTop = async () => (await t.dom('#normal-tabs-container')).scrollTop;
+  const before = await scrollTop();
+  const a = await t.tabPoint('T1');
+  const box = await t.pointOf('#normal-tabs-container', { at: 1, reachable: false });
+  const edge = [a[0], box[1] - await t.pixels(5)];
+  await longPressAndDrag(t, [a, edge], {
+    async whileDragging() {
+      for (let i = 0; i < 10; i++) {
+        await t.moveTo([edge[0] + (i % 2), edge[1]]);
+      }
+    },
+  });
+  assert(await scrollTop() > before, `scrolled from ${before} to ${await scrollTop()}`);
+}
+
+for (const test of [testDragOnTabs, testDragOnCloseboxes, testReleaseOutsideOfSidebar, testStartCustomDrag, testScrollWhileDragging]) {
+  test.withApiHelper = true;
+}
