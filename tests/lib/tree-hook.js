@@ -5,6 +5,8 @@ import * as Constants from '/common/constants.js';
 import * as TSTAPI from '/common/tst-api.js';
 import { Tab } from '/common/TreeItem.js';
 import { inspectElement, dragElement, dragAndDrop } from './test-dom-operations.js';
+import * as Tree from './tree.js';
+import * as TreeTransaction from './tree-transaction.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -72,7 +74,27 @@ async function openRelay() {
   throw new Error('cannot open the relay page');
 }
 
+// a tree transaction kept open until it is finished by a test
+let mHeldTransaction = null;
+
 export const commands = {
+  // Attaches a tab in a transaction, and keeps it open like a slow operation.
+  async startTreeTransaction({ childId, parentId }) {
+    let finish;
+    const gate = new Promise((resolve, reject) => finish = error => error ? reject(error) : resolve());
+    const done = TreeTransaction.run(async () => {
+      await Tree.attachTabTo(Tab.get(childId), Tab.get(parentId), { dontMove: true, broadcast: true });
+      await gate;
+    }).catch(error => error.message);
+    mHeldTransaction = { finish, done };
+  },
+  // Finishes the transaction, with an error if "fail" is true.
+  async finishTreeTransaction({ fail }) {
+    const { finish, done } = mHeldTransaction;
+    mHeldTransaction = null;
+    finish(fail ? new Error('failure for a test') : null);
+    await done;
+  },
   async environment() {
     await configs.$loaded;
     await openRelay(); // in the initial window, which is never closed by tests
