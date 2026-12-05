@@ -155,33 +155,32 @@ tab-item .burster {
   --shadow-blur: 0.2em;
 }
 
-:root:not(.rtl).regular tab-item:not(.pinned):not(collapsed):not(#dummy-tab):not(.split-view) tab-item-substance.split-view-main,
-:root:not(.rtl).regular tab-item:not(.pinned):not(collapsed):not(#dummy-tab) tab-item-substance.split-substances-container,
-:root.rtl.inverted tab-item:not(.pinned):not(collapsed):not(#dummy-tab):not(.split-view) tab-item-substance.split-view-main,
-:root.rtl.inverted tab-item:not(.pinned):not(collapsed):not(#dummy-tab) tab-item-substance.split-substances-container {
-  box-shadow: -0.3em 0.3em var(--shadow-blur) var(--shadow-color);
+.after-tabs {
+  button,
+  [role="button"] {
+    box-shadow: 0 0.3em var(--shadow-blur) var(--shadow-color);
+  }
 }
 
-:root:not(.rtl).inverted tab-item:not(.pinned):not(collapsed):not(#dummy-tab):not(.split-view) tab-item-substance.split-view-main,
-:root:not(.rtl).inverted tab-item:not(.pinned):not(collapsed):not(#dummy-tab) tab-item-substance.split-substances-container,
-:root.rtl.regular tab-item:not(.pinned):not(collapsed):not(#dummy-tab):not(.split-view) tab-item-substance.split-view-main,
-:root.rtl.regular tab-item:not(.pinned):not(collapsed):not(#dummy-tab) tab-item-substance.split-substances-container {
-  box-shadow: 0.3em 0.3em var(--shadow-blur) var(--shadow-color);
+/* shadows cast toward the content area */
+:root:not(.rtl).regular,
+:root.rtl.inverted {
+  tab-item:not(.pinned):not(collapsed):not(#dummy-tab):not(.split-view) tab-item-substance.split-view-main,
+  tab-item:not(.pinned):not(collapsed):not(#dummy-tab) tab-item-substance.split-substances-container {
+    box-shadow: -0.3em 0.3em var(--shadow-blur) var(--shadow-color);
+  }
+  #tabbar {
+    box-shadow: inset -0.2em 0.2em var(--shadow-blur) var(--shadow-color);
+  }
 }
 
-.after-tabs button,
-.after-tabs [role="button"] {
-  box-shadow: 0 0.3em var(--shadow-blur) var(--shadow-color);
+:root:not(.rtl).inverted,
+:root.rtl.regular {
+  tab-item:not(.pinned):not(collapsed):not(#dummy-tab):not(.split-view) tab-item-substance.split-view-main,
+  tab-item:not(.pinned):not(collapsed):not(#dummy-tab) tab-item-substance.split-substances-container {
+    box-shadow: 0.3em 0.3em var(--shadow-blur) var(--shadow-color);
+  }
+  #tabbar {
+    box-shadow: inset 0.2em 0.2em var(--shadow-blur) var(--shadow-color);
+  }
 }
-
-
-:root:not(.rtl).regular #tabbar,
-:root.rtl.inverted #tabbar {
-  box-shadow: inset -0.2em 0.2em var(--shadow-blur) var(--shadow-color);
-}
-
-:root:not(.rtl).inverted #tabbar,
-:root.rtl.regular #tabbar {
-  box-shadow: inset 0.2em 0.2em var(--shadow-blur) var(--shadow-color);
-}
-

@@ -84,16 +84,18 @@
   /* Use the splitter to display the border of tab-items */
   :root.regular {
     border-inline-end: 1px solid var(--shadow-color);
-  }
-  :root:not(.active).regular {
-    border-inline-end-color: var(--shadow-color-inactive);
+
+    &:not(.active) {
+      border-inline-end-color: var(--shadow-color-inactive);
+    }
   }
 
   :root.inverted {
     border-inline-start: 1px solid var(--shadow-color);
-  }
-  :root:not(.active).inverted {
-    border-inline-start-color: var(--shadow-color-inactive);
+
+    &:not(.active) {
+      border-inline-start-color: var(--shadow-color-inactive);
+    }
   }
 }
 
@@ -102,30 +104,31 @@
    ref: https://searchfox.org/mozilla-central/rev/1ef947827852125825dda93d8f4f83d1f55739eb/browser/themes/shared/tabs.css#527-563 */
 .overflow-indicator {
   height: 0.6em;
-}
-.overflow-indicator.start {
-  background-position: 0 -0.3em;
-}
-.overflow-indicator.end {
-  background-position: 0 0.3em;
-}
-:root:not(.rtl).regular .overflow-indicator.start,
-:root:not(.rtl).regular .overflow-indicator.end,
-:root.rtl.inverted .overflow-indicator.start,
-:root.rtl.inverted .overflow-indicator.end {
-  background-image: radial-gradient(ellipse at right,
-                                    rgba(0,0,0,0.2) 0%,
-                                    rgba(0,0,0,0.2) 7.6%,
-                                    rgba(0,0,0,0) 87.5%);
-}
-:root:not(.rtl).inverted .overflow-indicator.start,
-:root:not(.rtl).inverted .overflow-indicator.end,
-:root.rtl.regular .overflow-indicator.start,
-:root.rtl.regular .overflow-indicator.end {
-  background-image: radial-gradient(ellipse at left,
-                                    rgba(0,0,0,0.2) 0%,
-                                    rgba(0,0,0,0.2) 7.6%,
-                                    rgba(0,0,0,0) 87.5%);
+
+  &.start {
+    background-position: 0 -0.3em;
+  }
+  &.end {
+    background-position: 0 0.3em;
+  }
+  :root:not(.rtl).regular &.start,
+  :root:not(.rtl).regular &.end,
+  :root.rtl.inverted &.start,
+  :root.rtl.inverted &.end {
+    background-image: radial-gradient(ellipse at right,
+                                      rgba(0,0,0,0.2) 0%,
+                                      rgba(0,0,0,0.2) 7.6%,
+                                      rgba(0,0,0,0) 87.5%);
+  }
+  :root:not(.rtl).inverted &.start,
+  :root:not(.rtl).inverted &.end,
+  :root.rtl.regular &.start,
+  :root.rtl.regular &.end {
+    background-image: radial-gradient(ellipse at left,
+                                      rgba(0,0,0,0.2) 0%,
+                                      rgba(0,0,0,0.2) 7.6%,
+                                      rgba(0,0,0,0) 87.5%);
+  }
 }
 
 
@@ -163,31 +166,35 @@ tab-item[type="group"] {
   }
 }
 
-tab-item-substance.active {
-  --tab-surface: var(--tab-surface-active-gradient);
-  background: var(--tab-surface);
-  border-block-start: 1px solid var(--tab-surface-active-color);
-}
+tab-item-substance {
+  &.active {
+    --tab-surface: var(--tab-surface-active-gradient);
+    background: var(--tab-surface);
+    border-block-start: 1px solid var(--tab-surface-active-color);
+  }
 
-tab-item-substance.bundled-active {
-  --tab-surface: var(--tab-surface-active-gradient-pale);
-  background: var(--tab-surface);
-  border-block-start: 1px solid var(--tab-surface-active-color-pale);
-}
+  &.bundled-active {
+    --tab-surface: var(--tab-surface-active-gradient-pale);
+    background: var(--tab-surface);
+    border-block-start: 1px solid var(--tab-surface-active-color-pale);
+  }
 
-:root:not(.active) tab-item-substance.active {
-  --tab-surface: var(--tab-surface-active-gradient-inactive);
-  background: var(--tab-surface);
-  border-block-start: 1px solid var(--tab-surface-active-color-inactive);
+  :root:not(.active) &.active {
+    --tab-surface: var(--tab-surface-active-gradient-inactive);
+    background: var(--tab-surface);
+    border-block-start: 1px solid var(--tab-surface-active-color-inactive);
+  }
 }
 
 .sticky-tabs-container tab-item-substance:not(.active):not(.bundled-active) .background.base {
   background: var(--tabbar-bg, var(--bg-color, ButtonFace));
   box-shadow: 0 0 0.4em rgba(0, 0, 0, 0.2);
+
+  :root:not(.active) & {
+    background: var(--tabbar-bg, var(--bg-color-inactive, ButtonFace));
+  }
 }
-:root:not(.active) .sticky-tabs-container tab-item-substance:not(.active):not(.bundled-active) .background.base {
-  background: var(--tabbar-bg, var(--bg-color-inactive, ButtonFace));
-}
+
 
 
 tab-item[data-next-group-color] {
@@ -207,9 +214,6 @@ tab-item:not(.faviconized) tab-item-substance.active tab-sound-button::after {
 
 
 /* Keep the close button at a safe distance from the tab label. */
-tab-closebox::after {
-  display: none;
-}
 tab-closebox {
   width: 1.5em;
   min-width: 1.5em;
@@ -218,15 +222,19 @@ tab-closebox {
   background: url("closetab.png") center center no-repeat;
   opacity: 0.27;  /* turn black into #b9b9b9 */
   border: 0 none;
-}
 
-tab-closebox:active {
-  opacity: 0.46;  /* turn black into #8a8a8a */
-}
+  &::after {
+    display: none;
+  }
 
-tab-item-substance.active tab-closebox {
-  background-image: url("closetab-white.png");
-  opacity: 1;
+  &:active {
+    opacity: 0.46;  /* turn black into #8a8a8a */
+  }
+
+  tab-item-substance.active & {
+    background-image: url("closetab-white.png");
+    opacity: 1;
+  }
 }
 
 /* Tab label is without special decoration except when selected: then
@@ -246,14 +254,16 @@ tab-item-substance tab-label .label-content {
   padding-inline: 0;
 }
 
-tab-item-substance.active tab-label .label-content {
-  font-weight: bold;
-  color: var(--tab-text-active);
-  text-shadow: var(--tab-text-shadow);
-}
+tab-item-substance.active {
+  tab-label .label-content {
+    font-weight: bold;
+    color: var(--tab-text-active);
+    text-shadow: var(--tab-text-shadow);
+  }
 
-tab-item-substance.active tab-twisty {
-  color: white;
+  tab-twisty {
+    color: white;
+  }
 }
 
 /* Make the tab counter look like the bubbles in Mail.app et.al. */
@@ -275,19 +285,19 @@ tab-item-substance.active tab-twisty {
   padding-inline: 0.25em;
   text-shadow: none;
   text-align: center;
-}
 
-tab-item-substance.active .counter {
-  background-color: var(--tab-text-active);
-  color: var(--badge-bg-color);
-}
+  tab-item-substance.active & {
+    background-color: var(--tab-text-active);
+    color: var(--badge-bg-color);
+  }
 
-:root:not(.active) .counter {
-  background-color: var(--badge-bg-color-inactive);
-}
-:root:not(.active) tab-item-substance.active .counter {
-  background-color: var(--tab-text-active);
-  color: var(--badge-color-inactive);
+  :root:not(.active) & {
+    background-color: var(--badge-bg-color-inactive);
+  }
+  :root:not(.active) tab-item-substance.active & {
+    background-color: var(--tab-text-active);
+    color: var(--badge-color-inactive);
+  }
 }
 
 
@@ -326,10 +336,12 @@ tab-item:not(.faviconized)[data-drop-position="before"] tab-item-substance.split
 
 /* changed from original SidebarStyleTab */
 
-.after-tabs button,
-.after-tabs [role="button"] {
-  background: transparent;
-  border: 0 none;
+.after-tabs {
+  button,
+  [role="button"] {
+    background: transparent;
+    border: 0 none;
+  }
 }
 
 .newtab-button .label {
