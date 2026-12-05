@@ -22,6 +22,7 @@
    * Remove the features to run automated tests and the benchmark from the options page. (The optional permission `tabHide` and `ext+treestyletab:testrunner` are also removed.)
    * Don't block clicks on contents under the color line of containers on tabs, like extra tab contents of other addons.
    * Changes of the API for other addons:
+     * Remove `tab-dragready` and `tab-dragcancel` notification types, which were private ones for Multiple Tab Handler and no longer used. TST no longer detects long press on tabs for `tab-dragready`: use `start-custom-drag` to start custom dragging.
      * Permissions
        * Report granted permissions as `grantedPermissions` in the response of `register-self` and the `permissions-changed` notification. (Revoked ones were reported previously.)
        * Only permissions requested with `permissions` of `register-self` are effective. Permissions granted before are not effective for a registration without `permissions`.

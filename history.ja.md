@@ -22,6 +22,7 @@
    * 設定画面からの自動テストとベンチマークの実行機能を削除した（これに伴い、任意の権限 `tabHide` と `ext+treestyletab:testrunner` も廃止しました）
    * タブ上のコンテナーの色の線の位置で、その下にある内容（他の拡張機能がタブに追加した内容など）がクリックに反応しなかったのを修正
    * 他の拡張機能向けAPIの変更
+     * Multiple Tab Handler専用の非公開の通知で、使われなくなっていた`tab-dragready`と`tab-dragcancel`を削除した。`tab-dragready`のためのタブの長押し判定も廃止した（独自のドラッグ操作は`start-custom-drag`で開始してください）
      * 権限
        * `register-self` の応答と `permissions-changed` 通知の `grantedPermissions` が、許可された権限を返すようにした（従来は取り消された権限の側を返していました）
        * `register-self` の `permissions` で要求している権限だけが有効になるようにした。`permissions` を省略して登録した場合、過去に許可された権限は有効になりません

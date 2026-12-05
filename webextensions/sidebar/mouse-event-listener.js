@@ -441,16 +441,6 @@ function onMouseDown(event) {
           top:  event.clientY,
         });
       }
-      return;
-    }
-
-    if (TSTAPI.getListenersForMessageType(TSTAPI.kNOTIFY_TAB_DRAGREADY).length == 0)
-      return;
-
-    if (event.button == 0 &&
-        tab) {
-      log('onMouseDown expired');
-      mousedown.expired = true;
     }
   }, configs.longPressDuration);
 }

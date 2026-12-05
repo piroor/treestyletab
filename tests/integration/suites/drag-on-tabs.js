@@ -1,7 +1,8 @@
 // Tests of the API for other addons to follow dragging on tabs:
 // https://github.com/piroor/treestyletab/wiki/API-for-other-addons
-// The sidebar captures mouse events while dragging, which is started by long
-// pressing on a tab.
+// The sidebar captures mouse events while dragging. It is started by an addon
+// with "start-custom-drag", typically after a long press on a tab (like Multiple
+// Tab Handler does).
 import assert from 'assert';
 
 const TABS = `
@@ -12,7 +13,6 @@ const TABS = `
 `;
 
 const LISTENING_TYPES = [
-  'tab-dragready',
   'tab-dragstart',
   'tab-dragenter',
   'tab-dragexit',
@@ -24,7 +24,7 @@ const LISTENING_TYPES = [
   'tab-mouseout',
 ];
 
-// longer than "longPressDuration"
+// longer than "longPressDuration" of TST
 const LONG_PRESS = 1000;
 
 const closebox = (t, name) => `#tab-${t.id(name)} tab-closebox`;
@@ -40,7 +40,7 @@ const namesOf = (t, messages) => messages
   .map(message => message.tab ? t.nameOf(message.tab.id) : null)
   .filter((name, i, names) => i == 0 || name != names[i - 1]);
 
-// Drags with a long press, through points.
+// Drags through points, starting a custom drag after a long press.
 async function longPressAndDrag(t, points, { whileDragging } = {}) {
   await t.assertOperable(...points);
   const [first, ...rest] = points;
@@ -48,6 +48,8 @@ async function longPressAndDrag(t, points, { whileDragging } = {}) {
   await t.sleep(300);
   await t.press('left');
   await t.sleep(LONG_PRESS);
+  await t.request({ type: 'start-custom-drag', windowId: t.windowId });
+  await t.sleep(100);
   let last = first;
   for (const point of rest) {
     await t.glide(last, point);
@@ -92,9 +94,6 @@ export async function testDragOnTabs(t) {
     const names = namesOf(t, dragging);
     assert(names.includes('B'), `${type}: ${names}`);
   }
-
-  // these are not sent for now
-  assert.deepStrictEqual(of('tab-dragready'), []);
 
   // operations of tabs are not performed
   await t.assertTree(TABS);
@@ -148,25 +147,24 @@ export async function testReleaseOutsideOfSidebar(t) {
   assert(over.length > 0 && over.every(message => !message.dragging), JSON.stringify(over.map(message => message.dragging)));
 }
 
-// An addon starts dragging without long press.
-export async function testStartCustomDrag(t) {
+// TST itself does not start custom dragging by long press.
+export async function testLongPressWithoutCustomDrag(t) {
   await setUp(t);
-  const [a, b] = [await t.tabPoint('A'), await t.tabPoint('B')];
+  const b = await t.tabPoint('B');
   await t.clearNotifications();
-  await t.assertOperable(a, b);
-  await t.moveTo(a);
+  await t.assertOperable(b);
+  await t.moveTo(b);
   await t.sleep(300);
   await t.press('left');
-  await t.sleep(50);
-  await t.request({ type: 'start-custom-drag', windowId: t.windowId });
-  await t.sleep(100);
-  await t.glide(a, b);
+  await t.sleep(LONG_PRESS);
   await t.release('left');
   await t.sleep(1000);
+  await t.settle();
 
   const types = (await t.notifications()).map(message => message.type);
-  assert(types.includes('tab-dragstart'), `${types}`);
-  assert(types.includes('tab-dragend'), `${types}`);
+  assert(!types.some(type => type.startsWith('tab-drag')), `${types}`);
+  // treated as a click
+  await t.assertActive('B');
   await t.assertTree(TABS);
 }
 
@@ -189,6 +187,6 @@ export async function testScrollWhileDragging(t) {
   assert(await scrollTop() > before, `scrolled from ${before} to ${await scrollTop()}`);
 }
 
-for (const test of [testDragOnTabs, testDragOnCloseboxes, testReleaseOutsideOfSidebar, testStartCustomDrag, testScrollWhileDragging]) {
+for (const test of [testDragOnTabs, testDragOnCloseboxes, testReleaseOutsideOfSidebar, testLongPressWithoutCustomDrag, testScrollWhileDragging]) {
   test.withApiHelper = true;
 }

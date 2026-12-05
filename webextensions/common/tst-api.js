@@ -107,8 +107,6 @@ export const kNOTIFY_NEW_TAB_BUTTON_MOUSEUP   = 'new-tab-button-mouseup';
 export const kNOTIFY_TAB_MOUSEMOVE  = 'tab-mousemove';
 export const kNOTIFY_TAB_MOUSEOVER  = 'tab-mouseover';
 export const kNOTIFY_TAB_MOUSEOUT   = 'tab-mouseout';
-export const kNOTIFY_TAB_DRAGREADY  = 'tab-dragready';
-export const kNOTIFY_TAB_DRAGCANCEL = 'tab-dragcancel';
 export const kNOTIFY_TAB_DRAGSTART  = 'tab-dragstart';
 export const kNOTIFY_TAB_DRAGENTER  = 'tab-dragenter';
 export const kNOTIFY_TAB_DRAGEXIT   = 'tab-dragexit';
@@ -206,8 +204,6 @@ const BULK_MESSAGING_TYPES = new Set([
   kNOTIFY_TAB_MOUSEMOVE,
   kNOTIFY_TAB_MOUSEOVER,
   kNOTIFY_TAB_MOUSEOUT,
-  kNOTIFY_TAB_DRAGREADY,
-  kNOTIFY_TAB_DRAGCANCEL,
   kNOTIFY_TAB_DRAGSTART,
   kNOTIFY_TAB_DRAGENTER,
   kNOTIFY_TAB_DRAGEXIT,

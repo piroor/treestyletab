@@ -81,7 +81,6 @@ let mDraggingOnDraggedItems = false;
 let mCachedDragTargetDimensions = null;
 
 let mCapturingForDragging = false;
-let mReadyToCaptureMouseEvents = false;
 let mLastDragEnteredTarget = null;
 let mLastDropPosition      = null;
 let mLastInlineDropPosition = null;
@@ -131,18 +130,7 @@ export function endMultiDrag(tab, coordinates) {
 
     mLastDragEnteredTarget = null;
   }
-  else if (mReadyToCaptureMouseEvents) {
-    TSTAPI.broadcastMessage({
-      type:     TSTAPI.kNOTIFY_TAB_DRAGCANCEL,
-      tab,
-      window:   tab?.windowId,
-      windowId: tab?.windowId,
-      clientX:  coordinates.clientX,
-      clientY:  coordinates.clientY
-    }, { tabProperties: ['tab'] }).catch(_error => {});
-  }
   mCapturingForDragging = false;
-  mReadyToCaptureMouseEvents = false;
 }
 
 function setDragData(dragData) {
