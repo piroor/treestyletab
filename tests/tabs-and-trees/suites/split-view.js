@@ -70,7 +70,6 @@ export async function testAttachToSubTab(t) {
   await t.settle();
   await t.assertTree(['A', 'B', 'A => C'], 'the child must be attached to the main tab');
 }
-testAttachToSubTab.todo = 'tabs attached via the API are not redirected from the sub tab to the main tab';
 
 export async function testCloseMainTab(t) {
   await t.openTabs(`
@@ -90,7 +89,6 @@ export async function testCloseMainTab(t) {
         D
   `, 'the remaining tab must take the place of the closed main tab');
 }
-testCloseMainTab.todo = 'the remaining tab takes over children, but not the parent of the closed main tab';
 
 export async function testCloseSubTab(t) {
   await t.openTabs(`
@@ -125,7 +123,6 @@ export async function testReverse(t) {
   await t.assertSplits(['C B']);
   await t.assertTree(['A', 'A => C', 'B', 'A => C => D'], 'the new main tab must take the place of the old one');
 }
-testReverse.todo = 'the parent is not taken over by the new main tab, and the tree gets broken';
 
 export async function testUnsplit(t) {
   await t.openTabs(TREE);
@@ -191,3 +188,31 @@ export async function testAddSplitViewToGroup(t, name) {
   await assertGrouped(t, ['A', 'B', 'C']);
 }
 testAddSplitViewToGroup.params = { 'main tab': 'A', 'sub tab': 'B' };
+
+export async function testCloseMainTabWithoutChildren(t) {
+  await t.openTabs(`
+    A
+      B
+      C
+  `, { verify: false });
+  await t.split('B', 'C');
+  await t.assertTree(['A', 'A => B', 'C']);
+  await t.close('B');
+  await t.assertTree(`
+    A
+      C
+  `, 'the remaining tab must take the place of the closed main tab');
+}
+
+export async function testReverseByMenu(t) {
+  await t.openTabs(`
+    A
+      B
+      C
+  `, { verify: false });
+  await t.split('B', 'C');
+  await t.assertTree(['A', 'A => B', 'C']);
+  await clickMenu(t, 'context_swapSplitView', 'B');
+  await t.assertSplits(['C B']);
+  await t.assertTree(['A', 'A => C', 'B'], 'the new main tab must take the place of the old one');
+}

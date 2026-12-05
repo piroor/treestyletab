@@ -43,21 +43,36 @@ export async function swap(tab) {
   return browser.tabs.move(subTab.id, { index: mainTab.index });
 }
 
-export async function swapTreeParent({ to, from }) {
+// The main tab represents the split view in the tree, so the new main tab must
+// take over the position of the old one: its parent and children.
+export async function takeOverTreePosition({ to, from, parent }) {
   from = Tab.get(from.id);
   to   = Tab.get(to.id);
   if (!from || !to)
     return;
-  log('swapTreeParent: re-attach children from ', from.id, ' to ', to.id);
+  parent = parent || from.$TST.parent;
+  log('takeOverTreePosition: from ', from.id, ' to ', to.id, ', parent = ', parent?.id);
   await TreeTransaction.run(async () => {
     const children = from.$TST.children;
     await Tree.detachAllChildren(from, {
-      behavior: Constants.kPARENT_TAB_OPERATION_BEHAVIOR_PROMOTE_ALL_CHILDREN,
+      behavior:  Constants.kPARENT_TAB_OPERATION_BEHAVIOR_PROMOTE_ALL_CHILDREN,
+      broadcast: true,
     });
+    Tree.detachTab(from, {
+      broadcast: true,
+    });
+    if (parent && parent.id != to.id) {
+      await Tree.attachTabTo(to, parent, {
+        dontMove:  true,
+        justNow:   true,
+        broadcast: true,
+      });
+    }
     for (const child of children) {
       await Tree.attachTabTo(child, to, {
-        dontMove: true,
-        justNow:  true,
+        dontMove:  true,
+        justNow:   true,
+        broadcast: true,
       });
     }
   }, { justNow: true });

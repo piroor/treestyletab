@@ -126,9 +126,10 @@ async function handleRemovingPostProcess({ closeParentBehavior, windowId, parent
   if (subTab &&
       !subTab.$TST.removing &&
       !Tab.get(removedTab.id)?.$TST.subtreeCollapsed) {
-    await SplitView.swapTreeParent({
+    await SplitView.takeOverTreePosition({
       from: removedTab,
       to:   subTab,
+      parent,
     });
     return;
   }

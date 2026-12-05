@@ -823,14 +823,16 @@ function onMessageExternal(message, sender) {
             !parent ||
             child.windowId != parent.windowId)
           return false;
-        await Tree.attachTabTo(child, parent, {
-          broadcast: true,
-          insertBefore,
-          insertAfter
+        // the sub tab of a split view is not a member of the tree
+        const references = TreeBehavior.sanitizeReferenceTabsForSplitView({ parent, insertBefore, insertAfter });
+        await Tree.attachTabTo(child, references.parent, {
+          broadcast:    true,
+          insertBefore: references.insertBefore,
+          insertAfter:  references.insertAfter
         });
         if (child.$TST.collapsed &&
-            !parent.$TST.collapsed &&
-            !parent.$TST.subtreeCollapsed) {
+            !references.parent.$TST.collapsed &&
+            !references.parent.$TST.subtreeCollapsed) {
           await Tree.collapseExpandTabAndSubtree(child, {
             collapsed: false,
             bradcast:  true

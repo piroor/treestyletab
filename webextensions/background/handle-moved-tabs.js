@@ -93,8 +93,8 @@ Tab.onMoving.addListener((tab, moveInfo) => {
 
 async function tryFixupTreeForInsertedTab(tab, moveInfo = {}) {
   if (moveInfo.splitViewReversed) {
-    log('tryFixupTreeForInsertedTab: re-attach children: ', moveInfo.newSubSplitViewTab.id, ' => ', moveInfo.newMainSplitViewTab.id);
-    await SplitView.swapTreeParent({
+    log('tryFixupTreeForInsertedTab: take over the tree position: ', moveInfo.newSubSplitViewTab.id, ' => ', moveInfo.newMainSplitViewTab.id);
+    await SplitView.takeOverTreePosition({
       from: moveInfo.newSubSplitViewTab,
       to:   moveInfo.newMainSplitViewTab,
     });

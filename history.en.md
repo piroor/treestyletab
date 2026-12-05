@@ -21,7 +21,9 @@
    * Treat dragging with the Ctrl key (the Command key on macOS) as copying, not moving, also at the moment it enters an item in the sidebar.
    * Remove the features to run automated tests and the benchmark from the options page. (The optional permission `tabHide` and `ext+treestyletab:testrunner` are also removed.)
    * Don't block clicks on contents under the color line of containers on tabs, like extra tab contents of other addons.
+   * Keep the position in the tree when the left tab of a split view is closed, or tabs in a split view are swapped.
    * Changes of the API for other addons:
+     * Attach tabs to the left tab of a split view, when the right one is specified as the parent for `attach`.
      * End custom dragging started with `start-custom-drag` correctly, even if the mouse button is released on the sub panel.
      * Keep scrolling tabs while the pointer stays at the edge, during custom dragging started with `start-custom-drag`.
      * Remove `tab-dragready` and `tab-dragcancel` notification types, which were private ones for Multiple Tab Handler and no longer used. TST no longer detects long press on tabs for `tab-dragready`: use `start-custom-drag` to start custom dragging.
