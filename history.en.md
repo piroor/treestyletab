@@ -23,6 +23,8 @@
    * Don't block clicks on contents under the color line of containers on tabs, like extra tab contents of other addons.
    * Detect tabs opened by the new tab command also in languages TST is not translated to, so they are placed as configured.
    * Keep the position in the tree when the left tab of a split view is closed, or tabs in a split view are swapped.
+   * Add "Save and close group" to the menu of tab groups (except in private windows). Saved groups can be reopened from menus of Firefox.
+   * Save a tab group closed by middle click on it, like Firefox does, even if it has only one tab or all tabs of the window.
    * Don't save a tab group deleted with "Delete group".
    * Close all tabs of a tab group in private windows correctly, when they are closed at once.
    * Changes of the API for other addons:

@@ -61,3 +61,33 @@ export async function testTabbarOverflow(t) {
   assert.strictEqual(await t.waitFor(isOverflow, overflow => !overflow), false,
                      'the tab bar should not be overflowed after the tree is collapsed');
 }
+
+// Firefox disables "Save and close group" for a group with only blank tabs.
+export async function testSaveButtonOfTabGroupMenu(t, { urls, disabled }) {
+  await t.configure({ tabGroupMenuPanelRenderIn: t.k.kIN_CONTENT_PANEL_RENDER_IN_SIDEBAR });
+  await t.openTabs(`
+    A
+    B
+  `, {
+    urls:   Object.fromEntries(['A', 'B'].map((name, i) => [name, urls[i].replace('page', `${t.origin}/?${name}`)])),
+    verify: false,
+  });
+  await t.sleep(1000); // wait until they are loaded
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B']), createProperties: { windowId: t.windowId } });
+  const dom = (selector, events) => t.command('sidebarDom', { windowId: t.windowId, selector, events });
+  const group = `#group-${groupId} tab-item-substance`;
+  assert(await t.waitFor(() => dom(group), found => !!found), 'the group must be shown');
+  await t.settle();
+  await dom(group, [{ type: 'contextmenu', init: { button: 2 } }]);
+
+  const button = '#tabGroupContextMenuRoot .tabGroupEditor_saveAndCloseGroup';
+  const found = await t.waitFor(() => dom(button), found => found?.height > 0);
+  assert(found?.height > 0, 'the button must be shown');
+  await t.sleep(500);
+  assert.equal(!!await dom(`${button}[disabled]`), disabled);
+}
+testSaveButtonOfTabGroupMenu.params = {
+  'pages':              { urls: ['page', 'page'], disabled: false },
+  'a page and a blank': { urls: ['page', 'about:blank'], disabled: false },
+  'blank tabs':         { urls: ['about:blank', 'about:blank'], disabled: true },
+};

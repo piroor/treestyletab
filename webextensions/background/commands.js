@@ -1757,6 +1757,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
 
         case 'saveAndCloseGroup':
         case 'deleteGroup': (async () => {
+          const toBeSaved = message.command == 'saveAndCloseGroup';
           const windowId = message.windowId || sender.tab?.windowId;
           const members = TabGroup.getMembers(message.groupId);
           const canceled = (await browser.runtime.sendMessage({
@@ -1766,7 +1767,10 @@ browser.runtime.onMessage.addListener((message, sender) => {
           }).catch(ApiTabs.createErrorHandler())) === false;
           if (canceled)
             return;
-          TabsInternalOperation.removeTabs(members, { discardGroups: message.command == 'deleteGroup' });
+          if (toBeSaved)
+            saveAndCloseGroup(message.groupId, members);
+          else
+            TabsInternalOperation.removeTabs(members, { discardGroups: true });
         })(); break;
 
         case 'ungroupTabs':
@@ -1888,4 +1892,36 @@ export async function openAllBookmarksWithStructure(id, { discarded, recursively
   const activeIndex = items.findIndex(item => !item.group);
 
   openBookmarksWithStructure(items, { activeIndex, discarded });
+}
+
+// There is no WebExtensions API to save a native tab group, but Firefox saves a
+// group when all of its members are removed at once.
+async function saveAndCloseGroup(groupId, members) {
+  if (members.length == 0)
+    return;
+
+  // Firefox never saves groups of private windows, so just close them.
+  if (members[0].incognito) {
+    await TabsInternalOperation.removeTabs(members);
+    return;
+  }
+
+  const windowId = members[0].windowId;
+  // don't close the window
+  const allTabs = await browser.tabs.query({ windowId });
+  if (allTabs.every(tab => tab.groupId == groupId))
+    await TabsOpen.openNewTab({ windowId, isOrphan: true, inBackground: true });
+
+  // A single tab is removed without saving its group, so we need to remove it
+  // together with a temporary blank tab, which is never saved.
+  if (members.length == 1) {
+    const blankTab = await browser.tabs.create({ windowId, url: 'about:blank', active: false });
+    await browser.tabs.group({ groupId, tabIds: [blankTab.id] });
+    await Tab.waitUntilTracked(blankTab.id);
+    const trackedBlankTab = Tab.get(blankTab.id);
+    trackedBlankTab.$TST.temporary = true; // it must not be restored later
+    members = [...members, trackedBlankTab];
+  }
+
+  await TabsInternalOperation.removeTabs(members);
 }

@@ -106,6 +106,9 @@ const mController = new InContentPanelController({
   `,
 });
 
+// Firefox never saves these pages, unless they have histories (unknown for us).
+const UNSAVEABLE_URL_MATCHER = /^about:(blank|home|newtab|privatebrowsing)$/;
+
 export async function show(group, creating = false) {
   if (!group?.id) {
     return;
@@ -125,6 +128,8 @@ export async function show(group, creating = false) {
       groupTitle:     group.title,
       groupColor:     group.color,
       creating:       !!creating,
+      incognito:      !!group.$TST.members[0]?.incognito,
+      saveable:       group.$TST.members.some(tab => !UNSAVEABLE_URL_MATCHER.test(tab.url)),
       tabsToBeCopied: sendableTabs.map(tab => ({ url: tab.url, title: tab.title })),
     },
   });

@@ -50,6 +50,66 @@ export async function testDeleteGroup(t) {
   assert.deepStrictEqual(await getSavedGroups(t, Object.values(urls)), [], 'the deleted group must not be saved');
 }
 
+export async function testSaveAndCloseGroup(t) {
+  const urls = await openPages(t, 'save', `
+    A
+    B
+    C
+  `);
+  const groupId = await createGroup(t, 'A', 'B');
+  await invokeGroupCommand(t, 'saveAndCloseGroup', groupId);
+  await assertClosed(t, ['A', 'B']);
+  assert.deepStrictEqual(await getSavedGroups(t, Object.values(urls)), [[urls.A, urls.B]]);
+}
+
+export async function testSaveAndCloseGroupWithSingleTab(t) {
+  const urls = await openPages(t, 'single', `
+    A
+    B
+  `);
+  const groupId = await createGroup(t, 'A');
+  const count = (await t.tabs()).length;
+  await invokeGroupCommand(t, 'saveAndCloseGroup', groupId);
+  await assertClosed(t, ['A']);
+  assert.equal((await t.tabs()).length, count - 1, 'no temporary tab must be left');
+  assert.deepStrictEqual(await getSavedGroups(t, Object.values(urls)), [[urls.A]]);
+}
+
+export async function testReopenSavedGroupWithSingleTab(t) {
+  await openPages(t, 'reopen-single', `
+    A
+    B
+  `);
+  const groupId = await createGroup(t, 'A');
+  const count = (await t.tabs()).length;
+  await invokeGroupCommand(t, 'saveAndCloseGroup', groupId);
+  // the "Reopen Closed Tab" command of Firefox
+  await t.device.call('WebDriver:ExecuteScript', {
+    script: `const window = Services.wm.getMostRecentWindow('navigator:browser');
+      window.SessionWindowUI.undoCloseTab(window);`,
+    args: [],
+  });
+  await t.sleep(3000);
+  await t.settle();
+  assert.equal((await t.tabs()).length, count, 'the temporary tab must not be reopened');
+}
+
+export async function testSaveAndCloseGroupWithAllTabs(t) {
+  const urls = await openPages(t, 'all', `
+    A
+    B
+  `);
+  const others = (await t.tabs()).map(tab => tab.id).filter(id => !t.idsOf(['A', 'B']).includes(id));
+  const groupId = await createGroup(t, 'A', 'B');
+  await t.api('tabs.remove', others);
+  await t.settle();
+  await invokeGroupCommand(t, 'saveAndCloseGroup', groupId);
+  const tabs = await t.tabs(); // this fails if the window is closed
+  assert.equal(tabs.length, 1, 'a new tab must keep the window');
+  assert.equal(tabs[0].groupId, -1, 'the new tab must not be in a group');
+  assert.deepStrictEqual(await getSavedGroups(t, Object.values(urls)), [[urls.A, urls.B]]);
+}
+
 // Firefox refuses to save groups of private windows, and it blocks removing a
 // whole group at once.
 async function openPrivateWindow(t) {
@@ -76,8 +136,10 @@ export async function testCloseWholeGroupInPrivateWindow(t, command) {
   await assertClosed(t, ['A', 'B']);
 }
 testCloseWholeGroupInPrivateWindow.params = {
-  'delete':     'deleteGroup',
-  'close tabs': 'closeTabs',
+  'delete':         'deleteGroup',
+  'close tabs':     'closeTabs',
+  // by middle click on the group
+  'save and close': 'saveAndCloseGroup',
 };
 
 export async function testReopenDeletedGroup(t) {

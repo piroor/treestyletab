@@ -292,6 +292,10 @@ export default class TabGroupMenuPanel extends InContentPanel {
 
              justify-content: flex-start;
 
+             &[hidden] {
+               display: none;
+             }
+
              &[disabled] {
                opacity: 0.5;
              }
@@ -490,7 +494,7 @@ export default class TabGroupMenuPanel extends InContentPanel {
   }
 
   get focusibleItems() {
-    return [...this.panel.querySelectorAll('input[type="text"], input[type="radio"]:checked, button:not([disabled)')]
+    return [...this.panel.querySelectorAll('input[type="text"], input[type="radio"]:checked, button:not([disabled])')]
       .filter(item => item.checkVisibility({ visibilityProperty: false, opacityProperty: false }));
   }
 
@@ -592,11 +596,9 @@ export default class TabGroupMenuPanel extends InContentPanel {
           <button tabindex="0" class="tabGroupEditor_copyLinks subviewbutton"
                   data-command="copyLinks"
                  ></button>
-          <!--
           <button tabindex="0" class="tabGroupEditor_saveAndCloseGroup subviewbutton"
                   data-command="saveAndCloseGroup"
                  >${this.sanitizeForHTMLText(i18n.tabGroupMenu_tab_group_editor_action_save_label)}</button>
-          -->
           <button tabindex="0" class="tabGroupEditor_ungroupTabs subviewbutton"
                   data-command="ungroupTabs"
                  >${this.sanitizeForHTMLText(i18n.tabGroupMenu_tab_group_editor_action_ungroup_label)}</button>
@@ -657,10 +659,14 @@ export default class TabGroupMenuPanel extends InContentPanel {
     this.panel.addEventListener('keydown', this.onKeyDownSelf);
   }
 
-  onUpdateUI({ targetId, groupTitle, groupColor, creating, tabsToBeCopied, anchorTabRect, complete, ...params }) {
+  onUpdateUI({ targetId, groupTitle, groupColor, creating, tabsToBeCopied, anchorTabRect, complete, incognito, saveable, ...params }) {
     this.log(`${this.type} updateUI `, { panel: this.panel, targetId, groupTitle, groupColor, creating, anchorTabRect, ...params });
 
     this.panel.classList.toggle('tab-group-editor-mode-create', creating);
+    // groups of private windows or only with blank tabs cannot be saved
+    const saveButton = this.panel.querySelector('.tabGroupEditor_saveAndCloseGroup');
+    saveButton.hidden = !!incognito;
+    saveButton.disabled = !saveable;
 
     const titleField = this.panel.querySelector('.in-content-panel-title-field');
     titleField.value = groupTitle || '';

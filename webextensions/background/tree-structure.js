@@ -645,6 +645,7 @@ Tab.onRemoved.addListener((_tab, _info) => {
 Tab.onMultipleTabsRemoving.addListener((tabs, { triggerTab, originalStructure } = {}) => {
   if (triggerTab)
     tabs = [triggerTab, ...tabs];
+  tabs = tabs.filter(tab => !tab.$TST.temporary);
   mPendingRecentlyClosedTabsInfo.tabs = tabs.map(tab => ({
     originalId:    tab.id,
     uniqueId:      tab.$TST.uniqueId.id,

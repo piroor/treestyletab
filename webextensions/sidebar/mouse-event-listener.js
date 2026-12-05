@@ -35,7 +35,6 @@ import {
   countMatched,
   configs,
   shouldApplyAnimation,
-  mapAndFilter,
   isMacOS,
   stack,
 } from '/common/common.js';
@@ -766,14 +765,24 @@ async function handleDefaultMouseUpOnTab({ lastMousedown, tab, event } = {}) {
     if (lastMousedown.detail.targetType != 'tab' || // ignore middle click on blank area
         tab.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER)
       return false;
+    // Firefox saves and closes a group by middle click on it, with no warning.
+    if (tab.type == TreeItem.TYPE_GROUP) {
+      await Scroll.tryLockPosition(tab.$TST.members.map(member => member.id), Scroll.LOCK_REASON_REMOVE);
+      browser.runtime.sendMessage({
+        type:     Constants.kCOMMAND_INVOKE_NATIVE_TAB_GROUP_MENU_PANEL_COMMAND,
+        command:  'saveAndCloseGroup',
+        windowId: mTargetWindow,
+        groupId:  tab.id,
+      }).catch(ApiTabs.createErrorHandler());
+      return true;
+    }
     const tabs = TreeBehavior.getClosingTabsFromParent(tab, {
       byInternalOperation: true
     });
     log('tabs: ', tabs);
-    const sanitizedTabsToClose = mapAndFilter(tabs, tab => tab.type == TreeItem.TYPE_GROUP ? undefined : tab.$TST.sanitized);
+    const sanitizedTabsToClose = tabs.map(tab => tab.$TST.sanitized);
     log('sanitizedTabsToClose: ', sanitizedTabsToClose);
-    (tab.type == TreeItem.TYPE_GROUP ? Promise.resolve(true) : // on Firefox 139, middle click on a group closes it with no warning!
-      Sidebar.confirmToCloseTabs(sanitizedTabsToClose))
+    Sidebar.confirmToCloseTabs(sanitizedTabsToClose)
       .then(async confirmed => {
         if (!confirmed)
           return;

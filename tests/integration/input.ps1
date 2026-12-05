@@ -78,7 +78,7 @@ public static class Native {
 # coordinates are in physical pixels
 [void][Native]::SetProcessDpiAwarenessContext([IntPtr](-4))
 
-$buttons = @{ left = @(0x0002, 0x0004); right = @(0x0008, 0x0010) }
+$buttons = @{ left = @(0x0002, 0x0004); right = @(0x0008, 0x0010); middle = @(0x0020, 0x0040) }
 $keys = @{ escape = 0x1B; control = 0x11 }
 $pressedButtons = @{}
 $pressedKeys = @{}
