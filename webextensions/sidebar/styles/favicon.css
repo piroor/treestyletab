@@ -80,123 +80,46 @@ tab-favicon {
   }
 }
 
-tab-item-substance.group-tab .favicon-builtin::before {
-  background: url("/resources/icons/folder.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance.group-tab .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/folder.svg") no-repeat center / 100%;
+/* icons of special pages, in the order of priority (the last one wins) */
+tab-item-substance {
+  &.group-tab { --favicon-builtin-image: url("/resources/icons/folder.svg"); }
+
+  &[data-current-uri^="chrome:"] { --favicon-builtin-image: url("/resources/icons/defaultFavicon.svg"); }
+  &[data-current-uri^="about:addons"] { --favicon-builtin-image: url("/resources/icons/extensions.svg"); }
+  &[data-current-uri^="about:debugging"] { --favicon-builtin-image: url("/resources/icons/developer.svg"); }
+  &[data-current-uri^="about:devtools-toolbox"] { --favicon-builtin-image: url("/resources/icons/window.svg"); }
+  &[data-current-uri^="about:logins"] { --favicon-builtin-image: url("/resources/icons/lockwise.svg"); }
+  &[data-current-uri^="about:performance"],
+  &[data-current-uri^="about:processes"] { --favicon-builtin-image: url("/resources/icons/performance.svg"); }
+  &[data-current-uri^="about:config"],
+  &[data-current-uri^="about:preferences"] { --favicon-builtin-image: url("/resources/icons/settings.svg"); }
+  &[data-current-uri^="about:privatebrowsing"] { --favicon-builtin-image: url("/resources/icons/privatebrowsing-favicon.svg"); }
+  &[data-current-uri^="about:profiling"] { --favicon-builtin-image: url("/resources/icons/profiler-stopwatch.svg"); }
+  &[data-current-uri^="about:protections"] { --favicon-builtin-image: url("/resources/icons/dashboard.svg"); }
+  &[data-current-uri^="about:robots"] { --favicon-builtin-image: url("/resources/icons/robot.ico"); }
+
+  &[data-current-favicon-uri="chrome://global/skin/icons/blocked.svg"] { --favicon-builtin-image: url("/resources/icons/blocked.svg"); }
+  &[data-current-favicon-uri="chrome://global/skin/icons/info.svg"] { --favicon-builtin-image: url("/resources/icons/info.svg"); }
+  &[data-current-favicon-uri="chrome://global/skin/icons/warning.svg"] { --favicon-builtin-image: url("/resources/icons/warning.svg"); }
+
+  .favicon-builtin::before {
+    background: var(--favicon-builtin-image, url("/resources/icons/defaultFavicon.svg")) no-repeat center / 100%;
+  }
+  :root.simulate-svg-context-fill & .favicon-builtin::before {
+    background: var(--tab-text);
+    mask: var(--favicon-builtin-image, url("/resources/icons/defaultFavicon.svg")) no-repeat center / 100%;
+  }
 }
 
-
-tab-item-substance[data-current-uri^="chrome:"] .favicon-builtin::before {
-  background: url("/resources/icons/defaultFavicon.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="chrome:"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/defaultFavicon.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-uri^="about:addons"] .favicon-builtin::before {
-  background: url("/resources/icons/extensions.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:addons"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/extensions.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-uri^="about:debugging"] .favicon-builtin::before {
-  background: url("/resources/icons/developer.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:debugging"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/developer.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-uri^="about:devtools-toolbox"] .favicon-builtin::before {
-  background: url("/resources/icons/window.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:devtools-toolbox"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/window.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-uri^="about:logins"] .favicon-builtin::before,
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:logins"] .favicon-builtin::before {
-  background: url("/resources/icons/lockwise.svg") no-repeat center / 100%;
-  mask: none;
-}
-
-tab-item-substance[data-current-uri^="about:performance"] .favicon-builtin::before,
-tab-item-substance[data-current-uri^="about:processes"] .favicon-builtin::before {
-  background: url("/resources/icons/performance.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:performance"] .favicon-builtin::before,
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:processes"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/performance.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-uri^="about:config"] .favicon-builtin::before,
-tab-item-substance[data-current-uri^="about:preferences"] .favicon-builtin::before {
-  background: url("/resources/icons/settings.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:config"] .favicon-builtin::before,
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:preferences"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/settings.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-uri^="about:privatebrowsing"] .favicon-builtin::before,
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:privatebrowsing"] .favicon-builtin::before {
-  background: url("/resources/icons/privatebrowsing-favicon.svg") no-repeat center / 100%;
-  mask: none;
-}
-
-tab-item-substance[data-current-uri^="about:profiling"] .favicon-builtin::before {
-  background: url("/resources/icons/profiler-stopwatch.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:profiling"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/profiler-stopwatch.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-uri^="about:protections"] .favicon-builtin::before {
-  background: url("/resources/icons/dashboard.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:protections"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/dashboard.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-uri^="about:robots"] .favicon-builtin::before,
-:root.simulate-svg-context-fill tab-item-substance[data-current-uri^="about:robots"] .favicon-builtin::before {
-  background: url("/resources/icons/robot.ico") no-repeat center / 100%;
-  mask: none;
-}
-
-tab-item-substance[data-current-favicon-uri="chrome://global/skin/icons/blocked.svg"] .favicon-builtin::before {
-  background: url("/resources/icons/blocked.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-favicon-uri="chrome://global/skin/icons/blocked.svg"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/blocked.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-favicon-uri="chrome://global/skin/icons/info.svg"] .favicon-builtin::before {
-  background: url("/resources/icons/info.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-favicon-uri="chrome://global/skin/icons/info.svg"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/info.svg") no-repeat center / 100%;
-}
-
-tab-item-substance[data-current-favicon-uri="chrome://global/skin/icons/warning.svg"] .favicon-builtin::before {
-  background: url("/resources/icons/warning.svg") no-repeat center / 100%;
-}
-:root.simulate-svg-context-fill tab-item-substance[data-current-favicon-uri="chrome://global/skin/icons/warning.svg"] .favicon-builtin::before {
-  background: var(--tab-text);
-  mask: url("/resources/icons/warning.svg") no-repeat center / 100%;
+/* icons having their own colors */
+tab-item-substance:is([data-current-uri^="about:logins"],
+                      [data-current-uri^="about:privatebrowsing"],
+                      [data-current-uri^="about:robots"]) {
+  .favicon-builtin::before,
+  :root.simulate-svg-context-fill & .favicon-builtin::before {
+    background: var(--favicon-builtin-image) no-repeat center / 100%;
+    mask: none;
+  }
 }
 
 
@@ -210,44 +133,46 @@ tab-item-substance.group-tab tab-favicon:not(.error) .favicon-image[src] {
 }
 
 
+/* the builtin icon is shown instead of the image of the page */
+tab-item-substance:is([data-current-uri^="chrome:"],
+                      [data-current-uri^="about:addons"],
+                      [data-current-uri^="about:config"],
+                      [data-current-uri^="about:debugging"],
+                      [data-current-uri^="about:devtools-toolbox"],
+                      [data-current-uri^="about:logins"],
+                      [data-current-uri^="about:performance"],
+                      [data-current-uri^="about:preferences"],
+                      [data-current-uri^="about:privatebrowsing"],
+                      [data-current-uri^="about:processes"],
+                      [data-current-uri^="about:profiling"],
+                      [data-current-uri^="about:protections"],
+                      [data-current-uri^="about:robots"],
+                      [data-current-favicon-uri="chrome://global/skin/icons/blocked.svg"],
+                      [data-current-favicon-uri="chrome://global/skin/icons/info.svg"],
+                      [data-current-favicon-uri="chrome://global/skin/icons/warning.svg"]) {
+  --favicon-builtin-display: inline-block;
+
+  .favicon-image {
+    display: none !important;
+  }
+}
+/* both of them are shown for group tabs */
+tab-item-substance.group-tab {
+  --favicon-builtin-display: inline-block;
+}
+
 tab-favicon.error .favicon-image,
 .favicon-image:not([src]),
-tab-item-substance[data-current-uri^="chrome:"] .favicon-image,
-tab-item-substance[data-current-uri^="about:addons"] .favicon-image,
-tab-item-substance[data-current-uri^="about:config"] .favicon-image,
-tab-item-substance[data-current-uri^="about:debugging"] .favicon-image,
-tab-item-substance[data-current-uri^="about:devtools-toolbox"] .favicon-image,
-tab-item-substance[data-current-uri^="about:logins"] .favicon-image,
-tab-item-substance[data-current-uri^="about:performance"] .favicon-image,
-tab-item-substance[data-current-uri^="about:preferences"] .favicon-image,
-tab-item-substance[data-current-uri^="about:privatebrowsing"] .favicon-image,
-tab-item-substance[data-current-uri^="about:processes"] .favicon-image,
-tab-item-substance[data-current-uri^="about:profiling"] .favicon-image,
-tab-item-substance[data-current-uri^="about:protections"] .favicon-image,
-tab-item-substance[data-current-uri^="about:robots"] .favicon-image,
-tab-item-substance[data-current-favicon-uri="chrome://global/skin/icons/blocked.svg"] .favicon-image,
-tab-item-substance[data-current-favicon-uri="chrome://global/skin/icons/info.svg"] .favicon-image,
-tab-item-substance[data-current-favicon-uri="chrome://global/skin/icons/warning.svg"] .favicon-image,
-tab-item-substance:not(.group-tab
-       ):not([data-current-uri^="chrome:"]
-       ):not([data-current-uri^="about:addons"]
-       ):not([data-current-uri^="about:config"]
-       ):not([data-current-uri^="about:debugging"]
-       ):not([data-current-uri^="about:logins"]
-       ):not([data-current-uri^="about:devtools-toolbox"]
-       ):not([data-current-uri^="about:performance"]
-       ):not([data-current-uri^="about:preferences"]
-       ):not([data-current-uri^="about:privatebrowsing"]
-       ):not([data-current-uri^="about:processes"]
-       ):not([data-current-uri^="about:profiling"]
-       ):not([data-current-uri^="about:protections"]
-       ):not([data-current-uri^="about:robots"]
-       ):not([data-current-favicon-uri="chrome://global/skin/icons/blocked.svg"]
-       ):not([data-current-favicon-uri="chrome://global/skin/icons/info.svg"]
-       ):not([data-current-favicon-uri="chrome://global/skin/icons/warning.svg"])
-  tab-favicon:not(.error) .favicon-image[src] ~ .favicon-builtin::before,
 tab-item-substance.loading .favicon-image,
 tab-item-substance.loading .favicon-builtin::before {
+  display: none !important;
+}
+
+tab-favicon:not(.error) .favicon-image[src] ~ .favicon-builtin::before {
+  display: var(--favicon-builtin-display, none) !important;
+}
+/* hidden also while loading */
+tab-item-substance.loading tab-favicon:not(.error) .favicon-image[src] ~ .favicon-builtin::before {
   display: none !important;
 }
 
