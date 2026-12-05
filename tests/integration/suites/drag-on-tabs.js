@@ -1,8 +1,8 @@
 // Tests of the API for other addons to follow dragging on tabs:
 // https://github.com/piroor/treestyletab/wiki/API-for-other-addons
-// The sidebar captures mouse events while dragging. It is started by an addon
-// with "start-custom-drag", typically after a long press on a tab (like Multiple
-// Tab Handler does).
+// The sidebar receives mouse events while the button is pressed, even outside of
+// it. Dragging is started by an addon with "start-custom-drag", typically after a
+// long press on a tab (like Multiple Tab Handler does).
 import assert from 'assert';
 
 const TABS = `
@@ -147,6 +147,34 @@ export async function testReleaseOutsideOfSidebar(t) {
   assert(over.length > 0 && over.every(message => !message.dragging), JSON.stringify(over.map(message => message.dragging)));
 }
 
+// Dragging ends also when the pointer is released on the sub panel, which is a
+// frame of another addon.
+export async function testReleaseOnSubPanel(t, { selector }) {
+  await setUp(t);
+  await t.waitFor(() => t.dom('#subpanel'), found => found?.src?.includes('panel.html'), 10000);
+  await t.sleep(1000);
+  const height = async () => (await t.dom('#subpanel-container')).height;
+  const before = await height();
+  const a = await t.tabPoint('A');
+  const subPanel = await t.pointOf(selector, { reachable: false });
+  await t.clearNotifications();
+  await longPressAndDrag(t, [a, subPanel]);
+
+  const ends = (await t.notifications()).filter(message => message.type == 'tab-dragend');
+  assert.strictEqual(ends.length, 1, 'dragging must be ended');
+  assert.strictEqual(await height(), before, 'the sub panel is not resized');
+
+  await t.clearNotifications();
+  await t.glide(subPanel, await t.tabPoint('C'));
+  const over = (await t.notifications()).filter(message => message.type == 'tab-mouseover');
+  assert(over.length > 0 && over.every(message => !message.dragging), JSON.stringify(over.map(message => message.dragging)));
+}
+testReleaseOnSubPanel.withHelper = true;
+testReleaseOnSubPanel.params = {
+  'content': { selector: '#subpanel' },
+  'header':  { selector: '#subpanel-header' },
+};
+
 // TST itself does not start custom dragging by long press.
 export async function testLongPressWithoutCustomDrag(t) {
   await setUp(t);
@@ -194,6 +222,6 @@ export async function testScrollWhileDragging(t) {
   assert(names.slice(-5).some(name => entered.includes(name)), `entered: ${entered}`);
 }
 
-for (const test of [testDragOnTabs, testDragOnCloseboxes, testReleaseOutsideOfSidebar, testLongPressWithoutCustomDrag, testScrollWhileDragging]) {
+for (const test of [testDragOnTabs, testDragOnCloseboxes, testReleaseOutsideOfSidebar, testReleaseOnSubPanel, testLongPressWithoutCustomDrag, testScrollWhileDragging]) {
   test.withApiHelper = true;
 }

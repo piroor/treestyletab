@@ -22,6 +22,7 @@
    * Remove the features to run automated tests and the benchmark from the options page. (The optional permission `tabHide` and `ext+treestyletab:testrunner` are also removed.)
    * Don't block clicks on contents under the color line of containers on tabs, like extra tab contents of other addons.
    * Changes of the API for other addons:
+     * End custom dragging started with `start-custom-drag` correctly, even if the mouse button is released on the sub panel.
      * Keep scrolling tabs while the pointer stays at the edge, during custom dragging started with `start-custom-drag`.
      * Remove `tab-dragready` and `tab-dragcancel` notification types, which were private ones for Multiple Tab Handler and no longer used. TST no longer detects long press on tabs for `tab-dragready`: use `start-custom-drag` to start custom dragging.
      * Permissions

@@ -1643,6 +1643,15 @@ iframe#subpanel {
   }
 }
 
+/* The release of the button must be received to end custom dragging started by
+   other addons: the sub panel is a frame of another addon, and handlers on the
+   header and the resizer stop propagation of events. */
+:root.custom-dragging #subpanel-container,
+:root.custom-dragging #subpanel-container *,
+:root.custom-dragging #pinned-tabs-container-resizer {
+  pointer-events: none !important;
+}
+
 #subpanel-header {
   border-block-start: 1px solid var(--tab-border-color);
   display: flex;

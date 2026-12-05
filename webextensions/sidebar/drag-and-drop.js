@@ -81,6 +81,7 @@ let mDraggingOnDraggedItems = false;
 let mCachedDragTargetDimensions = null;
 
 let mCapturingForDragging = false;
+const CLASS_CUSTOM_DRAGGING = 'custom-dragging';
 let mLastDragEnteredTarget = null;
 let mLastDropPosition      = null;
 let mLastInlineDropPosition = null;
@@ -118,6 +119,7 @@ export function endMultiDrag(tab, coordinates) {
     window.removeEventListener('mouseover', onTSTAPIDragEnter, { capture: true });
     window.removeEventListener('mouseout',  onTSTAPIDragExit, { capture: true });
     stopTSTAPIDragAutoScroll();
+    document.documentElement.classList.remove(CLASS_CUSTOM_DRAGGING);
 
     TSTAPI.broadcastMessage({
       type:     TSTAPI.kNOTIFY_TAB_DRAGEND,
@@ -965,6 +967,8 @@ function onDragStart(event, options = {}) {
     window.addEventListener('mouseover', onTSTAPIDragEnter, { capture: true });
     window.addEventListener('mouseout',  onTSTAPIDragExit, { capture: true });
     startTSTAPIDragAutoScroll();
+    // see also base.css
+    document.documentElement.classList.add(CLASS_CUSTOM_DRAGGING);
     mCapturingForDragging = true;
     return;
   }
