@@ -91,3 +91,67 @@ testSaveButtonOfTabGroupMenu.params = {
   'a page and a blank': { urls: ['page', 'about:blank'], disabled: false },
   'blank tabs':         { urls: ['about:blank', 'about:blank'], disabled: true },
 };
+
+// Short labels are aligned to the start side of the UI, but characters are laid
+// out in the direction of the title. Overflowed labels show the beginning of the
+// title.
+export async function testTabLabelDirection(t, { ui }) {
+  const long = text => Array(20).fill(text).join(' ');
+  const titles = {
+    ltr:     'Hello!',
+    rtl:     'مرحبا!',
+    longLtr: long('Hello'),
+    longRtl: long('مرحبا'),
+  };
+  // pages with the titles, in the window shown in the sidebar page
+  await t.device.call('WebDriver:ExecuteScript', {
+    script: `const [windowId, titles] = arguments;
+      const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+      const window = ExtensionParent.apiManager.global.windowTracker.getWindow(windowId, null);
+      for (const title of titles) {
+        window.gBrowser.addTab('data:text/html;charset=utf-8,<title>' + encodeURIComponent(title) + '</title>', {
+          triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+        });
+      }`,
+    args: [t.windowId, Object.values(titles)],
+  });
+  await t.sleep(3000);
+
+  const labels = await t.device.runInPage(`/sidebar/sidebar.html?windowId=${t.windowId}`, (view, [titles, ui]) => {
+    view.document.documentElement.classList.toggle('rtl', ui == 'rtl');
+    return new view.Promise(resolve => view.setTimeout(() => resolve(titles.map(title => {
+      const label = Array.from(view.document.querySelectorAll('tab-item tab-label')).find(label => label.textContent == title);
+      const content = label.querySelector('.label-content');
+      const rectOf = (start, end) => {
+        const range = view.document.createRange();
+        range.setStart(content.firstChild, start);
+        range.setEnd(content.firstChild, end);
+        return range.getBoundingClientRect();
+      };
+      const range = view.document.createRange();
+      range.selectNodeContents(content);
+      const box = label.getBoundingClientRect();
+      const text = range.getBoundingClientRect();
+      return {
+        // whether the last character is at the right of the first one
+        leftToRight: rectOf(title.length - 1, title.length).left > rectOf(0, 1).left,
+        left:        Math.round(text.left - box.left),
+        right:       Math.round(box.right - text.right),
+      };
+    })), 1000));
+  }, [Object.values(titles), ui]);
+
+  Object.keys(titles).forEach((key, i) => {
+    const { leftToRight, left, right } = labels[i];
+    const textDirection = /rtl/i.test(key) ? 'rtl' : 'ltr';
+    if (!key.startsWith('long')) // the end of a long title is not visible
+      assert.strictEqual(leftToRight, textDirection == 'ltr', `the order of characters of ${key}`);
+    // the side where the text must be aligned to
+    const side = key.startsWith('long') ? (textDirection == 'ltr' ? 'left' : 'right') : (ui == 'ltr' ? 'left' : 'right');
+    assert(Math.abs(side == 'left' ? left : right) <= 1, `${key} must be aligned to the ${side}: ${JSON.stringify(labels[i])}`);
+  });
+}
+testTabLabelDirection.params = {
+  'left to right UI': { ui: 'ltr' },
+  'right to left UI': { ui: 'rtl' },
+};

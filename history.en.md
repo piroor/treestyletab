@@ -28,6 +28,7 @@
    * Don't save a tab group deleted with "Delete group".
    * Close all tabs of a tab group in private windows correctly, when they are closed at once.
    * Fix errors in the console of web pages, raised when a tab preview or a tab group menu is destroyed while being shown.
+   * Keep the order of characters (like positions of punctuations) of short tab labels whose text direction differs from one of the UI.
    * Changes of the API for other addons:
      * Attach tabs to the left tab of a split view, when the right one is specified as the parent for `attach`.
      * End custom dragging started with `start-custom-drag` correctly, even if the mouse button is released on the sub panel.

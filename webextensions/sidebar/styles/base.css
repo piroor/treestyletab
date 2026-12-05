@@ -1127,6 +1127,13 @@ tab-item tab-label {
   }
 }
 
+/* Characters of short labels are laid out in the direction of each title. They
+   are still aligned to the start side of the UI, because ".label-content" is an
+   inline element positioned by the direction of "tab-label". */
+tab-item:not([type="group"]) tab-label:not(.overflow) .label-content {
+  unicode-bidi: plaintext;
+}
+
 tab-item .label-content {
   /* This is for backward compatibility about custom user style rules like https://github.com/piroor/treestyletab/issues/1363 */
   color: inherit;
