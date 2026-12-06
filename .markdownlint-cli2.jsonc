@@ -1,0 +1,7 @@
+{
+  // These files are written in their own list style, so they must not be
+  // reformatted by markdownlint (including its formatter in VS Code).
+  "ignores": [
+    "history.*.md"
+  ]
+}

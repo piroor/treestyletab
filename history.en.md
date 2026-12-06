@@ -1,71 +1,42 @@
 # History
 
  - trunk/HEAD
-   * Improve and fix the feature to send tabs to other devices.
-     * **Note: tabs cannot be sent to or received from older versions of TST, because the data format is changed. Please update TST on all of your devices.**
-     * Don't lose tabs sent from multiple devices around the same time by overwriting each other.
-     * Notify failures of sending. Retry tabs failed to be received later, without opening same tabs twice. (Tabs not received in 14 days are discarded.)
-     * Open received tabs in containers with the same name.
-     * Don't open received tabs in private windows nor popup windows.
-     * Send the tab correctly with "send to all devices" even if it is not multiselected.
-     * Keep tree structure more correctly when the tree includes unsendable parent tabs.
-     * Enable the menu command to send a tree to all devices correctly when there are other devices.
-     * Expire devices after the configured days, not hours.
-     * Reflect changes of the device name and icon immediately, and sort devices by their names correctly.
-   * Fix synchronization of configurations.
-     * Apply enabling and disabling of the synchronization without restarting.
-     * Ignore changes on other devices while the synchronization is disabled.
-     * Don't overwrite or roll back newer values by synchronized or older values.
-   * Fix tab switching with keys pressed on the sidebar: the first switching after tabs were opened or closed was ignored, and the end of switching was not handled. (They affected skipping of collapsed tabs and auto-expansion of trees.)
-   * Don't break tree structure nor positions of tabs by indenting or outdenting a tab without its children.
-   * Treat dragging with the Ctrl key (the Command key on macOS) as copying, not moving, also at the moment it enters an item in the sidebar.
-   * Remove the features to run automated tests and the benchmark from the options page. (The optional permission `tabHide` and `ext+treestyletab:testrunner` are also removed.)
-   * Don't block clicks on contents under the color line of containers on tabs, like extra tab contents of other addons.
-   * Detect tabs opened by the new tab command also in languages TST is not translated to, so they are placed as configured.
-   * Keep the position in the tree when the left tab of a split view is closed, or tabs in a split view are swapped.
-   * Add "Save and close group" to the menu of tab groups (except in private windows). Saved groups can be reopened from menus of Firefox.
-   * Save a tab group closed by middle click on it, like Firefox does, even if it has only one tab or all tabs of the window.
-   * Don't save a tab group deleted with "Delete group".
-   * Close all tabs of a tab group in private windows correctly, when they are closed at once.
-   * Fix errors in the console of web pages, raised when a tab preview or a tab group menu is destroyed while being shown.
-   * Keep the order of characters (like positions of punctuations) of short tab labels whose text direction differs from one of the UI.
-   * Update labels of the emulated tab context menu to match the latest translations of Firefox.
+   * Improve reliability of the feature to send tabs to other devices. (**Note: tabs cannot be sent to or received from older versions of TST, because the data format is changed.**)
+   * Keep containers and tree structure as much as possible when opening tabs received from other devices.
+   * Fix "send to all devices" which worked only sometimes.
+   * Fix that the list of other devices was lost much sooner than expected.
+   * Fix that configurations could be rolled back on synchronization via Firefox Sync.
+   * Fix that handling of tab switching by Ctrl-Tab was not started and finished correctly. (It affected skipping of collapsed tabs and auto-expansion of trees.)
+   * Keep tree structure and positions of tabs when a tab is indented or outdented without its children, the left tab of a split view is closed, or tabs in a split view are swapped.
+   * Fix that dragging with the Ctrl key (the Command key on macOS) was treated as moving, not copying.
+   * Remove the features to run automated tests and the benchmark from the options page.
+   * Fix that the color line of containers on tabs blocked clicks on elements under it.
+   * Detect tabs opened by the new tab command more correctly also in languages TST is not translated to.
+   * Support "Save and close group" for tab groups (except in private windows). Saved groups can be reopened from menus of Firefox.
+   * Reduce errors in the console of web pages.
+   * Improve rendering of tab labels in right-to-left environments.
+   * Update labels of the tab context menu to match translations of Firefox 163.
    * Keep trees in sidebars up to date when trees are changed in multiple windows at the same time, or an operation on trees fails.
-   * Fix that some tabs could keep the wrong style of overflowed labels (like short right-to-left titles aligned to the wrong side), when labels of multiple tabs were updated at the same time.
-   * Changes of the API for other addons:
-     * Attach tabs to the left tab of a split view, when the right one is specified as the parent for `attach`.
-     * End custom dragging started with `start-custom-drag` correctly, even if the mouse button is released on the sub panel.
-     * Keep scrolling tabs while the pointer stays at the edge, during custom dragging started with `start-custom-drag`.
-     * Remove `tab-dragready` and `tab-dragcancel` notification types, which were private ones for Multiple Tab Handler and no longer used. TST no longer detects long press on tabs for `tab-dragready`: use `start-custom-drag` to start custom dragging.
-     * Permissions
-       * Report granted permissions as `grantedPermissions` in the response of `register-self` and the `permissions-changed` notification. (Revoked ones were reported previously.)
-       * Only permissions requested with `permissions` of `register-self` are effective. Permissions granted before are not effective for a registration without `permissions`.
-       * Remove records of granted permissions not included in `permissions` on a registration. The user needs to grant them again if they are requested again.
-       * Don't expose information (URL, title and so on) of non-context tabs, like descendants of the context tab, with the `activeTab` permission.
-       * Give `effectiveFavIconUrl` of an inactive context tab also, with the `activeTab` permission.
-       * Don't give blank `effectiveFavIconUrl` cached for an addon without permissions to addons with permissions.
-       * Don't send notifications about private windows to addons not allowed to access them.
-       * Don't allow addons not allowed to access private windows to operate tabs in them. Such tabs are treated as not existing, `create` fails for such a window, and commands to sidebars of such windows are ignored.
-     * Specifying tabs
-       * Accept aliases (`current` and so on) to specify tabs for `attach` and `detach`.
-       * Apply `states` and `statesNot` parameters to filter tabs.
-     * Operations
-       * Process `unregister-self` correctly.
-       * Fix errors of `stick-tab`, `unstick-tab` and `toggle-sticky-state`.
-       * Apply tooltip texts set with `set-tooltip-text` to the sidebar. Removal with `clear-tooltip-text` and texts with different priorities are also reflected correctly.
-       * Wait for promotion of children on `indent`, `demote`, `outdent` and `promote`.
-       * Apply the `recursively` parameter of `open-all-bookmarks-with-structure`.
-       * Return results of `scroll` and `stop-scroll` also while sidebars are open in multiple windows. (Sidebars not targeted by `contextMenu-open` also don't respond anymore.)
-       * Fix errors of `scroll` while the smooth scrolling is disabled.
-       * Return `true` from `contextMenu-open` if the menu is opened, otherwise `false`. The menu is not opened in cases like the specified tab doesn't exist.
-       * Always reject `wait-for-shutdown` when TST is unloaded. (It was resolved with no value if a page like the sidebar was open.)
-       * Fix cancellation at `tabbar-mousedown` and `new-tab-button-mousedown` ignored when the mouse button was released before the response.
-     * Notifications
-       * Send `extra-contents-change` correctly.
-       * Provide the source tab as `originalTab` of `new-tab-processed` for tabs duplicated by TST.
-       * Include `recursivelyExpanded` also in `try-collapse-tree-from-collapse-command`. (`recursivelyCollapsed` is still included.)
-       * Send `try-expand-tree-from-end-tab-switch` also for keys pressed on the sidebar.
    * Don't leave empty rows in the area of pinned tabs resized by the user, when pinned tabs are unpinned or moved to another window.
+   * API: Report granted permissions as `grantedPermissions` in the response of `register-self` and the `permissions-changed` notification. (Revoked ones were wrongly reported previously.)
+   * API: Revoke permissions no longer requested with `permissions` of `register-self`. The user needs to grant them again if they are requested again.
+   * API: Don't expose information of descendant tabs with the `activeTab` permission.
+   * API: Don't send notifications about private windows to addons not allowed to access them, and don't accept operations via the API from such addons for private windows.
+   * API: Accept aliases (`current` and so on) to specify tabs for `attach` and `detach`.
+   * API: Fix `states` and `statesNot` parameters which didn't work to specify tabs for `attach` and `detach`.
+   * API: Attach tabs to the left tab of a split view, when the right one is specified as the parent for `attach`.
+   * API: Fix `unregister-self`, `stick-tab`, `unstick-tab`, `toggle-sticky-state` and `set-tooltip-text` which didn't work.
+   * API: Fix the `recursively` parameter of `open-all-bookmarks-with-structure` which was ignored.
+   * API: Wait for promotion of children on `indent`, `demote`, `outdent` and `promote`.
+   * API: Fix that results of `scroll`, `stop-scroll` and `contextMenu-open` were not returned in some cases when there are multiple windows.
+   * API: Fix `scroll` which didn't work while the smooth scrolling is disabled.
+   * API: Return `true` from `contextMenu-open` if the menu is opened, otherwise `false`.
+   * API: Always reject `wait-for-shutdown` when TST is unloaded.
+   * API: Fix cancellation at `tabbar-mousedown` and `new-tab-button-mousedown` ignored when the mouse button was released before the response.
+   * API: Fix `extra-contents-change` which was not notified.
+   * API: Provide the source tab as `originalTab` of `new-tab-processed` for tabs duplicated by TST.
+   * API: Accept `recursivelyExpanded` correctly in `try-collapse-tree-from-collapse-command`. (`recursivelyCollapsed` is also still accepted.)
+   * API: Send `try-expand-tree-from-end-tab-switch` also for keys pressed on the sidebar.
  - 4.4.10 (2026.11.18)
    * Introduce a tree structure recovery command for lost tree structure which were accidentally lost and flattened. It is available under the "Advanced" section of the options page.
    * Fix incompatibility with other tab management addons like Tab Session Manager around trees moved across windows.
