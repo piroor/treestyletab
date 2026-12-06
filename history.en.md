@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+ - 4.5.0 (2026.12.7)
    * Improve reliability of the feature to send tabs to other devices. (**Note: tabs cannot be sent to or received from older versions of TST, because the data format is changed.**)
    * Fix "send to all devices" which worked only sometimes.
    * Fix that the list of other devices was lost much sooner than expected.
