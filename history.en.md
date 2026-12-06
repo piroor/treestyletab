@@ -2,38 +2,38 @@
 
  - trunk/HEAD
    * Improve reliability of the feature to send tabs to other devices. (**Note: tabs cannot be sent to or received from older versions of TST, because the data format is changed.**)
-   * Keep containers and tree structure as much as possible when opening tabs received from other devices.
    * Fix "send to all devices" which worked only sometimes.
    * Fix that the list of other devices was lost much sooner than expected.
+   * Keep containers and tree structure as much as possible when opening tabs received from other devices.
    * Fix that configurations could be rolled back on synchronization via Firefox Sync.
-   * Fix that handling of tab switching by Ctrl-Tab was not started and finished correctly. (It affected skipping of collapsed tabs and auto-expansion of trees.)
-   * Keep tree structure and positions of tabs when a tab is indented or outdented without its children, the left tab of a split view is closed, or tabs in a split view are swapped.
-   * Fix that dragging with the Ctrl key (the Command key on macOS) was treated as moving, not copying.
-   * Remove the features to run automated tests and the benchmark from the options page.
-   * Fix that the color line of containers on tabs blocked clicks on elements under it.
-   * Detect tabs opened by the new tab command more correctly also in languages TST is not translated to.
    * Support "Save and close group" for tab groups (except in private windows). Saved groups can be reopened from menus of Firefox.
-   * Reduce errors in the console of web pages.
+   * Detect tabs opened by the new tab command more correctly also in languages TST is not translated to.
+   * Keep trees in sidebars up to date when trees are changed in multiple windows at the same time, or an operation on trees fails.
+   * Keep tree structure and positions of tabs when a tab is indented or outdented without its children, the left tab of a split view is closed, or tabs in a split view are swapped.
+   * Fix that handling of tab switching by Ctrl-Tab was not started and finished correctly. (It affected skipping of collapsed tabs and auto-expansion of trees.)
+   * Fix that dragging with the Ctrl key (the Command key on macOS) was treated as moving, not copying.
+   * Fix that the color line of containers on tabs blocked clicks on elements under it.
+   * Don't leave empty rows in the area of pinned tabs resized by the user, when pinned tabs are unpinned or moved to another window.
    * Improve rendering of tab labels in right-to-left environments.
    * Update labels of the tab context menu to match translations of Firefox 163.
-   * Keep trees in sidebars up to date when trees are changed in multiple windows at the same time, or an operation on trees fails.
-   * Don't leave empty rows in the area of pinned tabs resized by the user, when pinned tabs are unpinned or moved to another window.
-   * API: Report granted permissions as `grantedPermissions` in the response of `register-self` and the `permissions-changed` notification. (Revoked ones were wrongly reported previously.)
-   * API: Revoke permissions no longer requested with `permissions` of `register-self`. The user needs to grant them again if they are requested again.
+   * Reduce errors in the console of web pages.
+   * Remove the features to run automated tests and the benchmark from the options page.
    * API: Don't expose information of descendant tabs with the `activeTab` permission.
    * API: Don't send notifications about private windows to addons not allowed to access them, and don't accept operations via the API from such addons for private windows.
-   * API: Accept aliases (`current` and so on) to specify tabs for `attach` and `detach`.
-   * API: Fix `states` and `statesNot` parameters which didn't work to specify tabs for `attach` and `detach`.
-   * API: Attach tabs to the left tab of a split view, when the right one is specified as the parent for `attach`.
+   * API: Revoke permissions no longer requested with `permissions` of `register-self`. The user needs to grant them again if they are requested again.
+   * API: Report granted permissions as `grantedPermissions` in the response of `register-self` and the `permissions-changed` notification. (Revoked ones were wrongly reported previously.)
    * API: Fix `unregister-self`, `stick-tab`, `unstick-tab`, `toggle-sticky-state` and `set-tooltip-text` which didn't work.
-   * API: Fix the `recursively` parameter of `open-all-bookmarks-with-structure` which was ignored.
-   * API: Wait for promotion of children on `indent`, `demote`, `outdent` and `promote`.
    * API: Fix that results of `scroll`, `stop-scroll` and `contextMenu-open` were not returned in some cases when there are multiple windows.
-   * API: Fix `scroll` which didn't work while the smooth scrolling is disabled.
-   * API: Return `true` from `contextMenu-open` if the menu is opened, otherwise `false`.
-   * API: Always reject `wait-for-shutdown` when TST is unloaded.
    * API: Fix cancellation at `tabbar-mousedown` and `new-tab-button-mousedown` ignored when the mouse button was released before the response.
    * API: Fix `extra-contents-change` which was not notified.
+   * API: Fix `states` and `statesNot` parameters which didn't work to specify tabs for `attach` and `detach`.
+   * API: Fix the `recursively` parameter of `open-all-bookmarks-with-structure` which was ignored.
+   * API: Fix `scroll` which didn't work while the smooth scrolling is disabled.
+   * API: Wait for promotion of children on `indent`, `demote`, `outdent` and `promote`.
+   * API: Return `true` from `contextMenu-open` if the menu is opened, otherwise `false`.
+   * API: Always reject `wait-for-shutdown` when TST is unloaded.
+   * API: Attach tabs to the left tab of a split view, when the right one is specified as the parent for `attach`.
+   * API: Accept aliases (`current` and so on) to specify tabs for `attach` and `detach`.
    * API: Provide the source tab as `originalTab` of `new-tab-processed` for tabs duplicated by TST.
    * API: Accept `recursivelyExpanded` correctly in `try-collapse-tree-from-collapse-command`. (`recursivelyCollapsed` is also still accepted.)
    * API: Send `try-expand-tree-from-end-tab-switch` also for keys pressed on the sidebar.
