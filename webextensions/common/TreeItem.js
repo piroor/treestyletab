@@ -3378,6 +3378,7 @@ export class Tab extends TreeItem {
     return TabsStore.query({
       windowId,
       tabs:    TabsStore.unpinnedTabsInWindow.get(windowId),
+      living:  true,
       ordered: true
     });
   }
@@ -3386,6 +3387,7 @@ export class Tab extends TreeItem {
     return TabsStore.query({
       windowId,
       tabs:    TabsStore.unpinnedTabsInWindow.get(windowId),
+      living:  true,
       ordered: true,
       last:    true
     });

@@ -110,7 +110,7 @@ export function testRemovedTab() {
   w.tabs.C.$TST.addState(Constants.kTAB_STATE_REMOVING);
   assert.strictEqual(w.namesOf(Tab.getAllTabs(w.windowId)), 'A B D E F G H');
   assert.strictEqual(w.nameOf(Tab.getFirstNormalTab(w.windowId)), 'E');
-  // This records the current behavior: this doesn't skip tabs being removed.
-  // (Removed tabs are usually taken out of the indexes.)
-  assert.strictEqual(w.nameOf(Tab.getFirstUnpinnedTab(w.windowId)), 'C');
+  assert.strictEqual(w.nameOf(Tab.getFirstUnpinnedTab(w.windowId)), 'D');
+  w.tabs.H.$TST.addState(Constants.kTAB_STATE_REMOVING);
+  assert.strictEqual(w.nameOf(Tab.getLastUnpinnedTab(w.windowId)), 'G');
 }
