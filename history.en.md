@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Fix misplaced tabs opened from pinned tabs one by one: they could be placed in wrong order, or left out of the group of tabs from the pinned tab.
    * Improve performance on opening or restoring many tabs at once.
    * Activate a loaded sibling tab at first, to avoid unloaded tabs to be activated on closing the active tab.
    * Fix wrong styles of overflowed tab labels after titles are changed: long labels could be shown without fading out, and short ones could be shown as overflowed.

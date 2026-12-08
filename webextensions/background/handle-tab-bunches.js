@@ -501,7 +501,10 @@ async function tryDetectMostTabsContainedBookmarkFolder(bookmarkedTabs, allNewTa
 // (Workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=1596787 )
 // See also: https://github.com/piroor/treestyletab/issues/2419
 function areTabsFromOtherDeviceWithInsertAfterCurrent(tabReferences) {
-  if (tabReferences.length == 0)
+  // A single tab cannot be misordered. Moreover, it is placed next to the
+  // active tab in most cases, so it was detected as a tab from other device
+  // and moved to its index, which may be outdated by other new tabs.
+  if (tabReferences.length < 2)
     return false;
 
   const activeTab = Tab.getActiveTab(tabReferences[0].windowId);
