@@ -4,14 +4,16 @@ Run `make test` at the root of the project.
 
 | Command | Tests |
 |---|---|
-| `make test` | `make test-tabs-and-trees`, `make test-sync` and `make test-api` |
+| `make test` | `make test-unit`, `make test-tabs-and-trees`, `make test-sync` and `make test-api` |
+| `make test-unit` | internal modules without Firefox (`tests/unit/`) |
 | `make test-tabs-and-trees` | behaviors of tabs and trees (`tests/tabs-and-trees/`) |
 | `make test-sync` | features to send tabs to other devices (`tests/sync/`) |
 | `make test-api` | APIs for other addons (`tests/api/`) |
 | `make test-integration` | behaviors with real mouse operations (`tests/integration/`, on Windows, not included in `make test`) |
 | `make test-dom-updater` | benchmark of DOMUpdater and morphdom (`tests/dom-updater/`, not included in `make test`) |
 
-This document describes common things first, then each suite:
+This document describes common things of tests with Firefox first, then each
+suite ([unit tests](#unit-tests) without Firefox are described at the end):
 [tabs and trees](#tests-of-tabs-and-trees),
 [sending tabs to devices](#tests-of-sending-tabs-to-devices),
 [APIs](#tests-of-apis), [integration tests](#integration-tests) and the
@@ -278,3 +280,42 @@ morphdom), the benchmark itself, or the code to run it is changed.
 
 `dom-updater/run.js` runs the benchmark in the background page. The number of
 tries can be changed with the environment variable `TRIES`.
+
+## Unit tests
+
+Tests in `unit/suites/` import internal modules of the addon and run them on
+Node.js, without Firefox. They are for behaviors which can be checked without the
+browser, like queries to find tabs, and finish in a moment.
+
+They are run by [tiny-esm-test-runner](https://github.com/piroor/tiny-esm-test-runner)
+(`unit/run.js`). Functions with names starting with `test` are tests, and
+`setUp` and `tearDown` exported by a file are called for each of them. A test
+with the property `parameters` is run for each item of it:
+
+```js
+export function testExample({ expected }) { /* ... */ }
+testExample.parameters = {
+  'case 1': { expected: 'A' },
+  'case 2': { expected: 'B' },
+};
+```
+
+`TESTS` is also available to choose tests by their names (without names of
+parameters). Other environment variables and features of tests with Firefox are
+not available, and all tests are always run on CI.
+
+* `unit/lib/environment.js` makes modules of the addon loadable: it resolves
+  paths like `/common/common.js` and defines minimal global objects including
+  `browser`. Add what you need there to test other modules.
+* `unit/lib/tabs.js` tracks tabs defined as a tree, without the background page:
+
+  ```js
+  const { windowId, tabs, namesOf } = openWindow(`
+    A pinned
+    B
+      C hidden
+  `);
+  ```
+
+Some tests record current behaviors which look unexpected, with comments. Update
+them when the behavior is changed intentionally.

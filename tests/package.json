@@ -1,4 +1,7 @@
 {
   "private": true,
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "tiny-esm-test-runner": "^1.2.3"
+  }
 }
