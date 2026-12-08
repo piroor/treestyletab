@@ -552,11 +552,11 @@ export class TreeItem {
   // State
   //===================================================================
 
-  async toggleState(state, condition, { permanently, toTab, broadcast } = {}) {
+  async toggleState(state, condition, { permanently, permanentStates, toTab, broadcast } = {}) {
     if (condition)
-      return this.addState(state, { permanently, toTab, broadcast });
+      return this.addState(state, { permanently, permanentStates, toTab, broadcast });
     else
-      return this.removeState(state, { permanently, toTab, broadcast });
+      return this.removeState(state, { permanently, permanentStates, toTab, broadcast });
   }
 
   async addState(state) {
@@ -1202,6 +1202,8 @@ export class TabGroup extends TreeItem {
 }
 
 
+let mReusingInitialPermanentStates = Constants.IS_BACKGROUND;
+
 export class Tab extends TreeItem {
   //===================================================================
   // tab tracking events
@@ -1329,9 +1331,20 @@ export class Tab extends TreeItem {
     this.delayedInheritSharingStateFromChildren = null;
 
     this.$lastPermanentStates = null;
-    browser.sessions.getTabValue(raw.id, Constants.kPERSISTENT_STATES).then(states => {
-      this.$lastPermanentStates = states;
-    }).catch(ApiTabs.handleMissingTabError);
+    // The number of times of writing permanent states, to know whether the
+    // initially read value is still the latest or not.
+    this.$permanentStatesWriteCount = 0;
+    // The initially read value can be reused by getPermanentStates() while
+    // we are initializing, to reduce IPC calls with many tabs.
+    this.$promisedInitialPermanentStates = null;
+    // Only the background page refers to the last permanent states.
+    if (Constants.IS_BACKGROUND) {
+      const promisedStates = browser.sessions.getTabValue(raw.id, Constants.kPERSISTENT_STATES);
+      this.$promisedInitialPermanentStates = promisedStates;
+      promisedStates.then(states => {
+        this.$lastPermanentStates = states;
+      }).catch(ApiTabs.handleMissingTabError);
+    }
   }
 
   destroy() {
@@ -2428,7 +2441,7 @@ export class Tab extends TreeItem {
   // State
   //===================================================================
 
-  async addState(state, { permanently, toTab, broadcast } = {}) {
+  async addState(state, { permanently, permanentStates, toTab, broadcast } = {}) {
     state = state && String(state) || undefined;
     if (!this.raw || !state)
       return;
@@ -2606,10 +2619,14 @@ export class Tab extends TreeItem {
       Tab.broadcastState(this.raw, {
         add: [state],
       });
-    if (permanently) {
+    // If the caller has already read permanent states and the state is
+    // already included, we don't need to read them again.
+    if (permanently &&
+        !permanentStates?.includes(state)) {
       const states = await this.getPermanentStates();
       if (!states.includes(state)) {
         states.push(state);
+        this.$permanentStatesWriteCount++;
         await browser.sessions.setTabValue(this.id, Constants.kPERSISTENT_STATES, states).catch(ApiTabs.createErrorSuppressor());
       }
     }
@@ -2620,7 +2637,7 @@ export class Tab extends TreeItem {
     }
   }
 
-  async removeState(state, { permanently, toTab, broadcast } = {}) {
+  async removeState(state, { permanently, permanentStates, toTab, broadcast } = {}) {
     state = state && String(state) || undefined;
     if (!this.raw || !state)
       return;
@@ -2786,11 +2803,16 @@ export class Tab extends TreeItem {
       Tab.broadcastState(this.raw, {
         remove: [state],
       });
-    if (permanently) {
+    // If the caller has already read permanent states and the state is
+    // not included, we don't need to read them again.
+    if (permanently &&
+        (!permanentStates ||
+         permanentStates.includes(state))) {
       const states = await this.getPermanentStates();
       const index = states.indexOf(state);
       if (index > -1) {
         states.splice(index, 1);
+        this.$permanentStatesWriteCount++;
         await browser.sessions.setTabValue(this.id, Constants.kPERSISTENT_STATES, states).catch(ApiTabs.createErrorSuppressor());
       }
     }
@@ -2800,8 +2822,18 @@ export class Tab extends TreeItem {
     }
   }
 
+  static stopReusingInitialPermanentStates() {
+    mReusingInitialPermanentStates = false;
+  }
+
   async getPermanentStates() {
-    const states = this.raw && await browser.sessions.getTabValue(this.id, Constants.kPERSISTENT_STATES).catch(ApiTabs.handleMissingTabError);
+    // While we are initializing, nobody except this tab itself updates the
+    // stored value, so the initially read one is the latest unless this tab
+    // has written a new value after that.
+    const reusable = mReusingInitialPermanentStates &&
+      this.$promisedInitialPermanentStates &&
+      this.$permanentStatesWriteCount == 0;
+    const states = this.raw && await (reusable ? this.$promisedInitialPermanentStates : browser.sessions.getTabValue(this.id, Constants.kPERSISTENT_STATES)).catch(ApiTabs.handleMissingTabError);
     // We need to cleanup invalid values stored accidentally.
     // See also: https://github.com/piroor/treestyletab/issues/2882
     this.$lastPermanentStates = states;

@@ -135,6 +135,8 @@ export async function init() {
   await MetricsData.addAsync('init: TreeStructure.loadTreeStructure', TreeStructure.loadTreeStructure(windows, restoredFromCache));
 
   log('init: Start to process messages including queued ones');
+  // Now tabs may be changed by others, so we cannot reuse initially read session values.
+  Tab.stopReusingInitialPermanentStates();
   ApiTabsListener.start();
 
   Migration.tryNotifyNewFeatures();

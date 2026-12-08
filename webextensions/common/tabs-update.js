@@ -189,7 +189,7 @@ export function updateTab(tab, newState = {}, options = {}) {
           Constants.kTAB_STATE_UNREAD,
           (states.includes(Constants.kTAB_STATE_UNREAD) &&
            !tab.$TST.isGroupTab),
-          { permanently: true }
+          { permanently: true, permanentStates: states }
         );
       });
     }
