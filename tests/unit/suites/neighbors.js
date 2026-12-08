@@ -55,6 +55,24 @@ export function testNearestLoadedTab() {
   assert.strictEqual(w.nameOf(w.tabs.D.$TST.nearestLoadedTab), 'A');
 }
 
+export function testNearestLoadedSiblingTab() {
+  const w = openWindow(`
+    P
+      A
+      B
+      C discarded
+        D
+      E
+      F discarded
+    G
+  `);
+  const found = name => w.nameOf(w.tabs[name].$TST.nearestLoadedSiblingTab);
+  assert.strictEqual(found('B'), 'E', 'the following sibling, not a descendant');
+  assert.strictEqual(found('E'), 'B', 'the preceding sibling');
+  assert.strictEqual(found('F'), 'E');
+  assert.strictEqual(found('G'), null, 'a root tab has no sibling to be found');
+}
+
 export function testNeighborsAfterRemoved() {
   const w = openWindow(`
     A

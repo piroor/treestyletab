@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Activate a loaded sibling tab at first, to avoid unloaded tabs to be activated on closing the active tab.
    * Fix wrong styles of overflowed tab labels after titles are changed: long labels could be shown without fading out, and short ones could be shown as overflowed.
    * Improve startup performance with many tabs, when the optional `<all_urls>` permission is granted.
  - 4.5.0 (2026.12.7)

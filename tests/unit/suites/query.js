@@ -118,10 +118,11 @@ export function testDescendantOf() {
   assert.strictEqual(all({ descendantOf: w.tabs.C.id }), '');
 }
 
-// This records the current behavior, which looks to be a bug: "childOf" doesn't
-// find children of the specified tab.
 export function testChildOf() {
-  assert.strictEqual(all({ childOf: w.tabs.B.id }), '');
+  assert.strictEqual(all({ childOf: w.tabs.B.id }), 'C D');
+  assert.strictEqual(all({ childOf: w.tabs.E.id }), 'F');
+  // not descendants, and tabs without parent are not children of any tab
+  assert.strictEqual(all({ childOf: w.tabs.C.id }), '');
 }
 
 export function testGroupId() {

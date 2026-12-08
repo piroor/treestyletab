@@ -148,6 +148,28 @@ export async function testAvoidDiscardedTabToBeActivatedAsSuccessor(t) {
   await t.assertActive('A', 'nearest loaded tab in the tree must become the successor.');
 }
 
+export async function testPreferLoadedSiblingAsSuccessor(t) {
+  await inTree(t, {
+    avoidDiscardedTabToBeActivatedIfPossible: true,
+    simulateSelectOwnerOnClose:               false,
+  });
+  const tree = `
+    A
+      B
+      C
+        D
+      E
+  `;
+  await t.openTabs(tree, { verify: false });
+  await t.activate('A', 'C', 'D', 'E', 'B');
+  await t.discard('C');
+  await t.waitSuccessors();
+  await t.assertTree(tree, 'tabs must be initialized with specified structure');
+
+  await t.close('B');
+  await t.assertActive('E', 'a loaded sibling must be preferred to a loaded descendant of another sibling.');
+}
+
 export async function testAvoidDiscardedTabToBeActivatedOnCollapsed(t) {
   await t.configure({ avoidDiscardedTabToBeActivatedIfPossible: true });
   const tree = `
