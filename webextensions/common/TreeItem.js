@@ -3962,7 +3962,31 @@ export class Tab extends TreeItem {
     if (!TabsStore.ensureLivingItem(tab))
       return -1;
     TabsStore.assertValidTab(tab);
-    return Tab.getOtherTabs(tab.windowId, ignoreTabs).indexOf(tab);
+    // This is equivalent to Tab.getOtherTabs(tab.windowId, ignoreTabs).indexOf(tab),
+    // but it doesn't build the whole list of tabs and stops at the tab, because
+    // this is called for each tab on restoring many tabs.
+    const windowId = tab.windowId;
+    const win = TabsStore.windows.get(windowId);
+    const livingTabs = TabsStore.livingTabsInWindow.get(windowId);
+    if (!win || !livingTabs)
+      return -1;
+    const ignoredIds = Array.isArray(ignoreTabs) && ignoreTabs.length > 0 ?
+      new Set(ignoreTabs.map(ignoredTab => ignoredTab.id)) :
+      null;
+    let index = 0;
+    for (const id of win.order) {
+      const other = livingTabs.get(id);
+      if (!other ||
+          !TabsStore.tabs.has(id) ||
+          !other.$TST ||
+          other.windowId != windowId ||
+          ignoredIds?.has(id))
+        continue;
+      if (other === tab)
+        return index;
+      index++;
+    }
+    return -1;
   }
 
   static calculateNewTabIndex({ insertAfter, insertBefore, ignoreTabs } = {}) {
