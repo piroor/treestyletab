@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Fix wrong styles of overflowed tab labels after titles are changed: long labels could be shown without fading out, and short ones could be shown as overflowed.
    * Improve startup performance with many tabs, when the optional `<all_urls>` permission is granted.
  - 4.5.0 (2026.12.7)
    * Improve reliability of the feature to send tabs to other devices. (**Note: tabs cannot be sent to or received from older versions of TST, because the data format is changed.**)

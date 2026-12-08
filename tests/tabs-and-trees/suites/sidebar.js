@@ -111,6 +111,33 @@ export async function testUpdateOverflowOfMultipleLabels(t) {
   assert.deepStrictEqual(classes, [false, false], 'all labels updated at the same time must be processed');
 }
 
+// The title can be changed without any change of the size of the label.
+export async function testOverflowStateAfterTitleChange(t) {
+  const load = title => t.device.call('WebDriver:ExecuteScript', {
+    script: `const [windowId, title] = arguments;
+      const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+      const window = ExtensionParent.apiManager.global.windowTracker.getWindow(windowId, null);
+      const options = { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() };
+      const url = 'data:text/html;charset=utf-8,<title>' + encodeURIComponent(title) + '</title>';
+      if (!window.testTab)
+        window.testTab = window.gBrowser.addTab(url, options);
+      else
+        window.testTab.linkedBrowser.loadURI(Services.io.newURI(url), options);`,
+    args: [t.windowId, title],
+  });
+  const isOverflow = title => t.device.runInPage(`/sidebar/sidebar.html?windowId=${t.windowId}`, (view, [title]) => {
+    const label = Array.from(view.document.querySelectorAll('tab-item tab-label')).find(label => label.textContent == title);
+    return label ? label.classList.contains('overflow') : null;
+  }, [title]);
+
+  const long = Array(20).fill('Hello').join(' ');
+  for (const [title, expected] of [['first', false], [long, true], ['second', false]]) {
+    await load(title);
+    const overflow = await t.waitFor(() => isOverflow(title), overflow => overflow === expected, 5000);
+    assert.strictEqual(overflow, expected, `the overflow state for the title "${title.slice(0, 10)}"`);
+  }
+}
+
 // Short labels are aligned to the start side of the UI, but characters are laid
 // out in the direction of the title. Overflowed labels show the beginning of the
 // title.

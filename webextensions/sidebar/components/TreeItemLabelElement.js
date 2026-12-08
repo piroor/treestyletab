@@ -106,7 +106,9 @@ export class TreeItemLabelElement extends HTMLElement {
   }
 
   get owner() {
-    return this.$owner ||= this.closest(`[${Constants.kAPI_TAB_ID}]`)?.raw;
+    // Don't find it with the attribute of the tab ID, because this element
+    // itself also has the attribute.
+    return this.$owner ||= this.closest('tab-item')?.raw;
   }
 
   get initialized() {
@@ -149,7 +151,10 @@ export class TreeItemLabelElement extends HTMLElement {
     this._throttled = true;
     window.requestAnimationFrame(() => {
       this._throttled = false;
+      // The state must be updated here, because changes of the text don't
+      // change the size of this element and ResizeObserver won't notify them.
       this.invalidateOverflow();
+      this.updateOverflow();
       if (!this.checkVisibility({ visibilityProperty: false, opacityProperty: false }))
         return;
       // Don't touch offsetWidth if not needed - touching it will trigger indent animation unexpectedly
@@ -177,7 +182,9 @@ export class TreeItemLabelElement extends HTMLElement {
       if (!this.checkVisibility({ visibilityProperty: false, opacityProperty: false }))
         return;
       const tab = this.owner;
-      const overflow = tab && !tab.pinned && this._content.offsetWidth > this.offsetWidth;
+      // This must be a boolean value, otherwise "classList.toggle()" flips the
+      // class for "undefined".
+      const overflow = !!tab && !tab.pinned && this._content.offsetWidth > this.offsetWidth;
       this.classList.toggle('overflow', overflow);
       // Don't touch offsetWidth if not needed - touching it will trigger indent animation unexpectedly
       this.closest('tab-item[type="group"]')?.style.setProperty('--tab-label-width', `${this._content.offsetWidth}px`);
