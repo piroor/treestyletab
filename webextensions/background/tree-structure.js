@@ -336,14 +336,15 @@ async function collectRestoredTabInfo(tab, options = {}) {
     return null;
   }
 
-  let uniqueId, insertBefore, insertAfter, insertAfterLegacy, ancestors, children, states, collapsed /* for backward compatibility */;
+  let uniqueId, insertBefore, insertAfter, ancestors, children, states, collapsed /* for backward compatibility */;
   // eslint-disable-next-line prefer-const
-  [uniqueId, insertBefore, insertAfter, insertAfterLegacy, ancestors, children, states, collapsed] = await Promise.all([
+  [uniqueId, insertBefore, insertAfter, ancestors, children, states, collapsed] = await Promise.all([
     options.uniqueId || tab.$TST.uniqueId || tab.$TST.promisedUniqueId,
     browser.sessions.getTabValue(tab.id, Constants.kPERSISTENT_INSERT_BEFORE).catch(ApiTabs.createErrorHandler()),
-    browser.sessions.getTabValue(tab.id, Constants.kPERSISTENT_INSERT_AFTER).catch(ApiTabs.createErrorHandler()),
-    // This legacy should be removed after legacy data are cleared enough, maybe after Firefox 128 is released.
-    browser.sessions.getTabValue(tab.id, Constants.kPERSISTENT_INSERT_AFTER_LEGACY).catch(ApiTabs.createErrorHandler()),
+    browser.sessions.getTabValue(tab.id, Constants.kPERSISTENT_INSERT_AFTER).catch(ApiTabs.createErrorHandler())
+      // This legacy should be removed after legacy data are cleared enough, maybe after Firefox 128 is released.
+      // It is used only when the current one is missing, so we don't need to read it for other tabs.
+      .then(insertAfter => insertAfter || browser.sessions.getTabValue(tab.id, Constants.kPERSISTENT_INSERT_AFTER_LEGACY).catch(ApiTabs.createErrorHandler())),
     browser.sessions.getTabValue(tab.id, Constants.kPERSISTENT_ANCESTORS).catch(ApiTabs.createErrorHandler()),
     browser.sessions.getTabValue(tab.id, Constants.kPERSISTENT_CHILDREN).catch(ApiTabs.createErrorHandler()),
     tab.$TST.getPermanentStates(),
@@ -354,7 +355,6 @@ async function collectRestoredTabInfo(tab, options = {}) {
   const maybeRecycledTab = tab.active && ancestors.length == 0 && children.length == 0;
   log(`persistent references for ${dumpTab(tab)} (${uniqueId.id}): `, {
     insertBefore, insertAfter,
-    insertAfterLegacy,
     ancestors: ancestors.join(', '),
     children:  children.join(', '),
     states,
@@ -366,7 +366,7 @@ async function collectRestoredTabInfo(tab, options = {}) {
     browser.sessions.removeTabValue(tab.id, Constants.kPERSISTENT_SUBTREE_COLLAPSED).catch(ApiTabs.createErrorSuppressor());
   }
   insertBefore = Tab.getByUniqueId(insertBefore);
-  insertAfter  = Tab.getByUniqueId(insertAfter || insertAfterLegacy);
+  insertAfter  = Tab.getByUniqueId(insertAfter);
   ancestors    = ancestors.map(Tab.getByUniqueId);
   children     = children.map(Tab.getByUniqueId);
   log(' => references: ', tab.id, () => ({
