@@ -228,6 +228,15 @@ export const commands = {
       new URLSearchParams(view.location.search).get('windowId') == windowId);
     return dragAndDrop(view, params);
   },
+  // reloads a sidebar page opened in a window
+  async reloadSidebarPage({ windowId }) {
+    const view = browser.extension.getViews().find(view =>
+      view.location.pathname.startsWith('/sidebar/') &&
+      new URLSearchParams(view.location.search).get('windowId') == windowId);
+    if (!view)
+      throw new Error('no sidebar page');
+    setTimeout(() => view.location.reload(), 0);
+  },
   async reload() {
     setTimeout(() => browser.runtime.reload(), 500);
   },

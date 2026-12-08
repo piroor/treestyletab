@@ -928,6 +928,12 @@ tab-item-substance.attention tab-favicon::before {
                 var(--visual-gap-hover-animation);
   }
 
+  /* The area must have its final size immediately on startup, otherwise scroll
+     positions are calculated with the size during the animation. */
+  :root.initializing & {
+    transition: none;
+  }
+
   &.overflow {
     overflow-y: scroll;
   }

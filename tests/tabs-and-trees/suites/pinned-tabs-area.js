@@ -186,3 +186,38 @@ export async function testSnapToLastRow(t) {
   await resize(t, -Math.round(row * 0.25) - offset);
   await assertHeight(t, (row * 3) + offset, 'snapped');
 }
+
+// The active tab in the visible range must not be scrolled to after the sidebar
+// page is reloaded.
+export async function testNoScrollToVisibleActivePinnedTabAfterReload(t, { resize: shouldResize }) {
+  const { row, offset } = await openPinnedTabs(t, 3);
+  if (shouldResize) {
+    await resize(t, -row);
+    await assertHeight(t, row * 2, 'shrunk to two rows');
+  }
+  else {
+    const tabbar = (await dom(t, '#tabbar-container')).height;
+    await t.configure({ maxPinnedTabsRowsAreaPercentage: ((row * 2) + offset + 5) * 100 / tabbar });
+    await assertHeight(t, row * 2, 'limited to two rows');
+  }
+  const before = await areaHeight(t);
+  await t.activate('P1');
+  assert.strictEqual((await dom(t, '#pinned-tabs-container')).scrollTop, 0, 'not scrolled before reloading');
+
+  await t.command('reloadSidebarPage', { windowId: t.windowId });
+  await t.sleep(500);
+  await t.waitFor(
+    () => t.send({ type: t.k.kCOMMAND_PING_TO_SIDEBAR, windowId: t.windowId }).catch(() => null),
+    pong => !!pong,
+    5000
+  );
+  await t.settle();
+  await t.waitFor(() => areaHeight(t), height => Math.abs(height - before) <= 1);
+  await t.sleep(500); // for a possible smooth scroll
+  const { scrollTop, height } = await dom(t, '#pinned-tabs-container');
+  assert.strictEqual(scrollTop, 0, `must not be scrolled (height: ${before} => ${height})`);
+}
+testNoScrollToVisibleActivePinnedTabAfterReload.params = {
+  'resized':   { resize: true },
+  'automatic': { resize: false },
+};
