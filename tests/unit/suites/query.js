@@ -153,9 +153,10 @@ export function testLogicalIndex() {
   const visible = TabsStore.visibleTabsInWindow.get(w.windowId);
   assert.strictEqual(one({ tabs: visible, fromIndex: 0, logicalIndex: 3 }), 'E');
   assert.strictEqual(all({ tabs: visible, fromIndex: 0, logicalIndex: index => index > 2 }), 'E G');
-  // This records the current behavior: without a starting position, the count
-  // begins from -1.
-  assert.strictEqual(one({ tabs: visible, logicalIndex: 3 }), 'G');
+  // counted from the first tab without a starting position
+  assert.strictEqual(one({ tabs: visible, logicalIndex: 3 }), 'E');
+  assert.strictEqual(all({ tabs: visible, logicalIndex: 0 }), 'A');
+  assert.strictEqual(all({ logicalIndex: index => index > 4 }), 'F G');
 }
 
 export function testSourceTabs() {

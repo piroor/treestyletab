@@ -131,7 +131,7 @@ function sourceTabsForQuery(query, win) {
   }
   if (typeof fromId != 'number') {
     fromId = query.fromId;
-    offset = win.order.indexOf(query.fromId);
+    offset = query.fromId ? win.order.indexOf(query.fromId) : 0;
   }
   if (query.last || query.reversed)
     return [win.getReversedOrderedTabs(fromId, toId, query.tabs), offset];
