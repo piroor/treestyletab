@@ -65,7 +65,6 @@ export const instanceId = `${Date.now()}-${parseInt(Math.random() * 65000)}`;
 const mDarkModeMatchMedia = window.matchMedia('(prefers-color-scheme: dark)');
 
 let mInitialized = false;
-const mPreloadedCaches = new Map();
 
 async function getAllWindows() {
   const [windows, tabGroups] = await Promise.all([
@@ -97,15 +96,10 @@ async function getAllWindows() {
 
 log('init: Start queuing of messages notified via WE APIs');
 ApiTabsListener.init();
-const promisedRestored = UniqueId.ensurePersistentIdRestored(tab => { // this must be called synchronously
-  // Read caches from restored tabs while waiting, for better performance.
-  browser.sessions.getWindowValue(tab.windowId, Constants.kWINDOW_STATE_CACHED_TABS)
-    .catch(ApiTabs.createErrorSuppressor())
-    .then(cache => mPreloadedCaches.set(`window-${tab.windowId}`, cache));
-  browser.sessions.getTabValue(tab.id, Constants.kWINDOW_STATE_CACHED_TABS)
-    .catch(ApiTabs.createErrorSuppressor())
-    .then(cache => mPreloadedCaches.set(`tab-${tab.id}`, cache));
-});
+// This must be called synchronously.
+// Note: tree caches are stored in IndexedDB (see common/cache-storage.js),
+// so there is nothing to preload from session values for each restored tab.
+const promisedRestored = UniqueId.ensurePersistentIdRestored();
 
 export async function init() {
   log('init: start');
@@ -114,21 +108,6 @@ export async function init() {
 
   onInit.dispatch();
   SidebarConnection.init();
-
-  // Read caches from existing tabs at first, for better performance.
-  // Those promises will be resolved while waiting for waitUntilCompletelyRestored().
-  getAllWindows()
-    .then(windows => {
-      for (const win of windows) {
-        browser.sessions.getWindowValue(win.id, Constants.kWINDOW_STATE_CACHED_TABS)
-          .catch(ApiTabs.createErrorSuppressor())
-          .then(cache => mPreloadedCaches.set(`window-${win.id}`, cache));
-        const tab = win.tabs[0];
-        browser.sessions.getTabValue(tab.id, Constants.kWINDOW_STATE_CACHED_TABS)
-          .catch(ApiTabs.createErrorSuppressor())
-          .then(cache => mPreloadedCaches.set(`tab-${tab.id}`, cache));
-      }
-    });
 
   let promisedWindows;
   log('init: Getting existing windows and tabs');
@@ -153,7 +132,6 @@ export async function init() {
 
   const windows = await MetricsData.addAsync('init: getting all tabs across windows', promisedWindows); // wait at here for better performance
   const restoredFromCache = await MetricsData.addAsync('init: rebuildAll', rebuildAll(windows));  // request() consumes internal Map
-  mPreloadedCaches.clear();
   await MetricsData.addAsync('init: TreeStructure.loadTreeStructure', TreeStructure.loadTreeStructure(windows, restoredFromCache));
 
   log('init: Start to process messages including queued ones');
@@ -260,6 +238,8 @@ async function rebuildAll(windows) {
   if (!windows)
     windows = await getAllWindows();
   const restoredFromCache = new Map();
+  // Check the permission only once for all tabs, instead of once per tab.
+  const canInjectAccelKeyHandler = await Permissions.isGranted(Permissions.ALL_URLS).catch(() => false);
   await Promise.all(windows.map(async win => {
     await MetricsData.addAsync(`rebuildAll: tabs in window ${win.id}`, async () => {
       let trackedWindow = TabsStore.windows.get(win.id);
@@ -268,15 +248,15 @@ async function rebuildAll(windows) {
 
       for (const tab of win.tabs) {
         Tab.track(tab, { existing: true });
-        tryStartHandleAccelKeyOnTab(tab);
+        if (canInjectAccelKeyHandler)
+          tryStartHandleAccelKeyOnTab(tab, { granted: true });
       }
       try {
         if (configs.useCachedTree) {
           log(`trying to restore window ${win.id} from cache`);
           const restored = await MetricsData.addAsync(`rebuildAll: restore tabs in window ${win.id} from cache`, BackgroundCache.restoreWindowFromEffectiveWindowCache(win.id, {
-            owner:  win.tabs[win.tabs.length - 1],
-            tabs:   win.tabs,
-            caches: mPreloadedCaches
+            owner: win.tabs[win.tabs.length - 1],
+            tabs:  win.tabs,
           }));
           restoredFromCache.set(win.id, restored);
           log(`window ${win.id}: restored from cache?: `, restored);
@@ -305,7 +285,6 @@ async function rebuildAll(windows) {
                 TabsUpdate.updateTab(tab, tab, { forceApply: true });
               })
           );
-          tryStartHandleAccelKeyOnTab(tab);
         }
         await Promise.all(promises);
       }
@@ -323,7 +302,6 @@ async function rebuildAll(windows) {
 }
 
 export async function reload(options = {}) {
-  mPreloadedCaches.clear();
   for (const win of TabsStore.windows.values()) {
     win.clear();
   }
@@ -343,12 +321,16 @@ export async function reload(options = {}) {
   }
 }
 
-export async function tryStartHandleAccelKeyOnTab(tab) {
-  if (!TabsStore.ensureLivingItem(tab))
-    return;
-  const granted = await Permissions.isGranted(Permissions.ALL_URLS);
-  if (!granted ||
+export async function tryStartHandleAccelKeyOnTab(tab, { granted } = {}) {
+  if (!TabsStore.ensureLivingItem(tab) ||
+      // Discarded (not loaded yet) tabs cannot run scripts. The script will be
+      // injected via tabs.onUpdated when the tab is loaded.
+      tab.discarded ||
       /^(about|chrome|resource):/.test(tab.url))
+    return;
+  if (granted === undefined)
+    granted = await Permissions.isGranted(Permissions.ALL_URLS);
+  if (!granted)
     return;
   try {
     //log(`tryStartHandleAccelKeyOnTab: initialize tab ${tab.id}`);
