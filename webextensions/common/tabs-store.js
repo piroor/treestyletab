@@ -88,8 +88,8 @@ export function queryAll(query) {
     for (const win of windows.values()) {
       if (query.windowId && !matched(win.id, query.windowId))
         continue;
-      const [sourceTabs, offset] = sourceTabsForQuery(query, win);
-      tabs = tabs.concat(query.iterator ? getMatchedTabsIterator(sourceTabs, query, offset) : extractMatchedTabs(sourceTabs, query, offset));
+      const [sourceTabs, offset, sourceMap] = sourceTabsForQuery(query, win);
+      tabs = tabs.concat(query.iterator ? getMatchedTabsIterator(sourceTabs, query, offset, sourceMap) : extractMatchedTabs(sourceTabs, query, offset, sourceMap));
     }
     query.elapsed = Date.now() - startAt;
     if (query.iterator) {
@@ -113,6 +113,9 @@ export function queryAll(query) {
   }
 }
 
+// For ordered queries, this returns a list of tab ids and a map to resolve them
+// instead of a generator like win.getOrderedTabs(), because iterating a
+// generator for each query is much more expensive than iterating an array.
 function sourceTabsForQuery(query, win) {
   let offset = 0;
   if (!query.ordered)
@@ -135,16 +138,18 @@ function sourceTabsForQuery(query, win) {
     offset = query.fromId ? win.order.indexOf(query.fromId) : 0;
   }
   if (query.last || query.reversed)
-    return [win.getReversedOrderedTabs(fromId, toId, query.tabs), offset];
-  return [win.getOrderedTabs(fromId, toId, query.tabs), offset];
+    return [win.sliceOrder(fromId, toId, win.order.slice(0).reverse()), offset, query.tabs || win.tabs];
+  return [win.sliceOrder(fromId, toId), offset, query.tabs || win.tabs];
 }
 
-function extractMatchedTabs(tabsInStore, query, offset) {
+function extractMatchedTabs(tabsInStore, query, offset, map) {
   const matchedTabs = [];
   let firstTime     = true;
   let logicalIndex  = offset || 0;
-  for (const tab of tabsInStore) {
-    if (!tabs.has(tab.id) ||
+  for (const item of tabsInStore) {
+    const tab = map ? map.get(item) : item;
+    if (!tab ||
+        !tabs.has(tab.id) ||
         (!query.skipMatching &&
          !matchedWithQuery(tab, query)))
       continue;
@@ -163,11 +168,13 @@ function extractMatchedTabs(tabsInStore, query, offset) {
   return matchedTabs;
 }
 
-function* getMatchedTabsIterator(tabsInStore, query, offset) {
+function* getMatchedTabsIterator(tabsInStore, query, offset, map) {
   let firstTime     = true;
   let logicalIndex  = offset || 0;
-  for (const tab of tabsInStore) {
-    if (!tabs.has(tab.id) ||
+  for (const item of tabsInStore) {
+    const tab = map ? map.get(item) : item;
+    if (!tab ||
+        !tabs.has(tab.id) ||
         (!query.skipMatching &&
          !matchedWithQuery(tab, query)))
       continue;
@@ -304,8 +311,8 @@ export function query(query) {
     for (const win of windows.values()) {
       if (query.windowId && !matched(win.id, query.windowId))
         continue;
-      const [sourceTabs, offset] = sourceTabsForQuery(query, win);
-      tabs = tabs.concat(extractMatchedTabs(sourceTabs, query, offset));
+      const [sourceTabs, offset, sourceMap] = sourceTabsForQuery(query, win);
+      tabs = tabs.concat(extractMatchedTabs(sourceTabs, query, offset, sourceMap));
       if (tabs.length > 0)
         break;
     }
