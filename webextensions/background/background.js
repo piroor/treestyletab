@@ -150,8 +150,6 @@ export async function init() {
   Permissions.clearRequest();
 
   for (const windowId of restoredFromCache.keys()) {
-    if (!restoredFromCache.get(windowId))
-      BackgroundCache.reserveToCacheTree(windowId, 'initialize');
     TabsUpdate.completeLoadingTabs(windowId);
   }
 
@@ -176,6 +174,12 @@ export async function init() {
   Tab.broadcastTooltipText.enabled = true;
   onReady.dispatch();
   BackgroundCache.activate();
+  // This must be called after the activation, because reserveToCacheTree()
+  // does nothing while the cache module is not activated.
+  for (const [windowId, restored] of restoredFromCache) {
+    if (!restored)
+      BackgroundCache.reserveToCacheTree(windowId, 'initialize');
+  }
   TreeStructure.startTracking();
   resyncPersistentTreeRelationsOnce();
 
