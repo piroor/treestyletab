@@ -3195,6 +3195,16 @@ export class Tab extends TreeItem {
       let tabIds = Array.from(tabs, tab => tab.id);
       if (options.exceptionTabId)
         tabIds = tabIds.filter(id => id != options.exceptionTabId);
+      // This is called for each new tab, so it costs much to make promises for
+      // all tabs when many tabs are opened at once. We need only one of tabs
+      // already tracked: it keeps the timing to resolve the returned promise,
+      // which affects the order of processing new tabs.
+      if (!options.element) {
+        const trackedId = tabIds.find(id => Tab.get(id));
+        tabIds = tabIds.filter(id => !Tab.get(id));
+        if (trackedId)
+          tabIds.push(trackedId);
+      }
       return Tab.waitUntilTracked(tabIds, options);
     }));
   }
