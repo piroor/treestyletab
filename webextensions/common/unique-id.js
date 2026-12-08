@@ -92,13 +92,9 @@ const mRestoredPersistentIdMap = new Map();
  * listener before any await).
  * Background page only.
  *
- * @param {function(tab: browser.tabs.Tab): void} [onTabRestored]
- *   Called for each tab detected via tabs.onCreated during restoration.
- *   Called immediately (without waiting for persistent ID polling) so
- *   callers can start parallel work like cache preloading.
  * @returns {Promise<void>}
  */
-export function ensurePersistentIdRestored(onTabRestored) {
+export function ensurePersistentIdRestored() {
   log('ensurePersistentIdRestored');
 
   const promisedInitialTabs = browser.tabs.query({});
@@ -121,10 +117,6 @@ export function ensurePersistentIdRestored(onTabRestored) {
             .then(uniqueId => { if (uniqueId) mRestoredPersistentIdMap.set(tab.id, uniqueId); })
             .catch(_error => {})
         );
-        if (onTabRestored) {
-          try { onTabRestored(tab); }
-          catch(e) { console.error('Error in onTabRestored callback:', e); }
-        }
         timeout = setTimeout(resolver, 100);
       };
       browser.tabs.onCreated.addListener(onNewTabRestored);
