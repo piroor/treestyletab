@@ -56,6 +56,7 @@ function analyzeQueryLogs() {
     delete log.elasped;
     delete log.elapsed;
     delete log.tabs;
+    delete log.attributeConditions; // generated from other properties
     log.source = (typeof log.windowId == 'number') ? 'sidebar' : log.windowId;
     delete log.windowId;
     if (log.indexedTabs)

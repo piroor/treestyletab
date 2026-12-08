@@ -72,6 +72,7 @@ successorId
 title
 url
 `.trim().split(/\s+/);
+const MATCHING_ATTRIBUTES_SET = new Set(MATCHING_ATTRIBUTES);
 
 export function queryAll(query) {
   if (configs.loggingQueries) {
@@ -184,17 +185,9 @@ function* getMatchedTabsIterator(tabsInStore, query, offset) {
   }
 }
 
+// This is called for each tab, so conditions which are cheap and reject many
+// tabs should be checked at first.
 function matchedWithQuery(tab, query) {
-  for (const attribute of MATCHING_ATTRIBUTES) {
-    if (attribute in query &&
-        !matched(tab[attribute], query[attribute]))
-      return false;
-    const invertedAttribute = `!${attribute}`;
-    if (invertedAttribute in query &&
-        matched(tab[attribute], query[invertedAttribute]))
-      return false;
-  }
-
   if (!tab.$TST)
     return false;
 
@@ -207,6 +200,10 @@ function matchedWithQuery(tab, query) {
       if (!matched(tabStates.has(state), pattern))
         return false;
     }
+  }
+  for (const { attribute, pattern, inverted } of query.attributeConditions) {
+    if (matched(tab[attribute], pattern) == inverted)
+      return false;
   }
   const tabAttributes = tab.$TST.attributes;
   if ('attributes' in query && tabAttributes) {
@@ -321,6 +318,16 @@ export function query(query) {
 }
 
 function fixupQuery(query) {
+  // Collect conditions about properties of tabs only once for a query, instead
+  // of looking up all of the properties for each tab.
+  query.attributeConditions = [];
+  for (const key in query) {
+    const inverted = key.startsWith('!');
+    const attribute = inverted ? key.slice(1) : key;
+    if (MATCHING_ATTRIBUTES_SET.has(attribute))
+      query.attributeConditions.push({ attribute, pattern: query[key], inverted });
+  }
+
   if (query.fromId ||
       query.toId ||
       typeof query.index == 'number' ||

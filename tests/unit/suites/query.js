@@ -194,4 +194,9 @@ export function testReuseQuery() {
   const query = { windowId: w.windowId, ordered: true, '!pinned': true, discarded: false };
   assert.strictEqual(w.namesOf(TabsStore.queryAll(query)), 'B C D F G');
   assert.strictEqual(w.namesOf(TabsStore.queryAll(query)), 'B C D F G');
+  // modified conditions must be applied
+  query.discarded = true;
+  assert.strictEqual(w.namesOf(TabsStore.queryAll(query)), 'E');
+  delete query.discarded;
+  assert.strictEqual(w.namesOf(TabsStore.queryAll(query)), 'B C D E F G');
 }
