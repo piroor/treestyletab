@@ -47,8 +47,10 @@ export function isGrantedSync(permissions) {
   return cachedGranted.get(JSON.stringify(permissions));
 }
 
+const KNOWN_PERMISSIONS = [ALL_URLS, BOOKMARKS, CLIPBOARD_READ, BROWSER_SETTINGS];
+
 // cache last state
-for (const permissions of [ALL_URLS, BOOKMARKS, CLIPBOARD_READ, BROWSER_SETTINGS]) {
+for (const permissions of KNOWN_PERMISSIONS) {
   isGranted(permissions);
 }
 
@@ -56,9 +58,17 @@ for (const permissions of [ALL_URLS, BOOKMARKS, CLIPBOARD_READ, BROWSER_SETTINGS
 // whenever the latest state is possibly required, for example on every
 // rendering of tabs in the sidebar. These events are rarely fired, and
 // contains() already returns the updated state when they are fired.
+// Known permissions are also refreshed, because their keys are not in the cache
+// until the first contains() resolves and a stale initial result may be stored
+// after this is called.
 function refreshCachedGranted() {
+  const targets = new Map(KNOWN_PERMISSIONS.map(permissions => [JSON.stringify(permissions), permissions]));
   for (const key of cachedGranted.keys()) {
-    isGranted(JSON.parse(key)).catch(_error => {});
+    if (!targets.has(key))
+      targets.set(key, JSON.parse(key));
+  }
+  for (const permissions of targets.values()) {
+    isGranted(permissions).catch(_error => {});
   }
 }
 browser.permissions.onAdded.addListener(refreshCachedGranted);
