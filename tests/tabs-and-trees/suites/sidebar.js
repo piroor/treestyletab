@@ -201,3 +201,68 @@ testTabLabelDirection.params = {
   'left to right UI': { ui: 'ltr' },
   'right to left UI': { ui: 'rtl' },
 };
+
+// The tree, the collapsed states and the unique ids of tabs in the sidebar must
+// be same to ones in the background after the sidebar page is reloaded.
+export async function testTabsImportedFromBackgroundAfterReload(t) {
+  await t.openTabs(`
+    A
+      B
+        C
+      D
+    E
+  `);
+  await t.collapse('B');
+  await t.settle();
+
+  // Other states are specific to the background or the sidebar.
+  const treeStates = ['collapsed', 'collapsed-completely', 'subtree-collapsed'];
+  const isTreeState = state => treeStates.includes(state);
+  const readSidebarTabs = () => t.device.runInPage(`/sidebar/sidebar.html?windowId=${t.windowId}`, (view, [windowId, treeStates]) => {
+    const page = view.wrappedJSObject ?? view;
+    const Tab = page.document.querySelector('tab-item').raw.$TST.constructor;
+    return JSON.stringify(Tab.getAllTabs(windowId).map(tab => ({
+      id:       tab.id,
+      uniqueId: tab.$TST.uniqueId.id,
+      parentId: tab.$TST.parent?.id || null,
+      childIds: tab.$TST.children.map(child => child.id),
+      states:   Array.from(tab.$TST.states).filter(state => treeStates.includes(state)).sort().join(' '),
+    })));
+  }, [t.windowId, treeStates]);
+  const tabs = await t.tabs();
+  const expectedTabs = tabs.map(({ id, parentId, states }) => ({
+    id, parentId,
+    childIds: tabs.filter(tab => tab.parentId == id).map(tab => tab.id),
+    states:   states.split(' ').filter(isTreeState).sort().join(' '),
+  }));
+  const readBefore = JSON.parse(await readSidebarTabs());
+
+  // a marker which only the old page has, to wait for the new page
+  const url = `/sidebar/sidebar.html?windowId=${t.windowId}`;
+  await t.device.runInPage(url, view => { (view.wrappedJSObject ?? view).benchOldPage = true; });
+  await t.command('reloadSidebarPage', { windowId: t.windowId });
+  await t.waitFor(
+    () => t.device.runInPage(url, view => !!(view.wrappedJSObject ?? view).benchOldPage).catch(() => true),
+    isOldPage => !isOldPage,
+    5000
+  );
+  await t.waitFor(
+    () => t.send({ type: t.k.kCOMMAND_PING_TO_SIDEBAR, windowId: t.windowId }).catch(() => null),
+    pong => !!pong,
+    5000
+  );
+  await t.settle();
+
+  const after = JSON.parse(await readSidebarTabs());
+  assert.deepStrictEqual(
+    after.map(({ uniqueId: _uniqueId, ...rest }) => rest),
+    expectedTabs,
+    'the tree and states must be same to ones in the background'
+  );
+  assert(after.every(tab => !!tab.uniqueId), 'all tabs must have a unique id');
+  assert.deepStrictEqual(
+    after.map(tab => tab.uniqueId),
+    readBefore.map(tab => tab.uniqueId),
+    'unique ids must be same to ones before reloading'
+  );
+}

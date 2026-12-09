@@ -157,7 +157,6 @@ export async function init() {
   TreeItemSubstanceElement.define();
   TreeItemElement.define();
 
-  let promisedAllTabsTracked;
   UserOperationBlocker.setProgress(0);
   await Promise.all([
     MetricsData.addAsync('getting native tabs', async () => {
@@ -185,23 +184,10 @@ export async function init() {
       mPromisedTargetWindowResolver(mTargetWindow);
       internalLogger.context   = `Sidebar-${mTargetWindow}`;
 
-      // Track only the first tab for now, because it is required to initialize
-      // the container.
+      // Track only the first tab here, because it is required to initialize
+      // the container. Others are tracked when they are imported from the
+      // background, with their unique ids.
       Tab.track(tabs[0]);
-
-      promisedAllTabsTracked = MetricsData.addAsync('tracking all native tabs', async () => {
-        let lastDraw = Date.now();
-        let count = 0;
-        const maxCount = tabs.length - 1;
-        for (const tab of tabs.slice(1)) {
-          Tab.track(tab);
-          if (Date.now() - lastDraw > configs.intervalToUpdateProgressForBlockedUserOperation) {
-            UserOperationBlocker.setProgress(Math.round(++count / maxCount * 16) + 16); // 2/6: track all tabs
-            await nextFrame();
-            lastDraw = Date.now();
-          }
-        }
-      });
 
       PinnedTabs.init();
       Indent.init();
@@ -221,13 +207,10 @@ export async function init() {
   const promisedInitializedContextualIdentities = ContextualIdentities.init();
 
   UserOperationBlocker.setProgress(16); // 1/6: wait background page
-  const promisedResults = Promise.all([
-    MetricsData.addAsync('importWindowFromBackground()', importWindowFromBackground()),
-    MetricsData.addAsync('promisedAllTabsTracked', promisedAllTabsTracked)
-  ]);
+  const promisedImportedWindow = MetricsData.addAsync('importWindowFromBackground()', importWindowFromBackground());
   log('Start queuing of messages from the background page');
   BackgroundConnection.connect();
-  const [importedWindow] = await promisedResults;
+  const importedWindow = await promisedImportedWindow;
 
   // we don't need await for these features
   MetricsData.addAsync('API for other addons', TSTAPI.initAsFrontend());
@@ -617,25 +600,24 @@ async function rebuildAll(importedWindow) {
       Tab.untrack(tab.id);
   }
 
-  const tabs = importedWindow.tabs.map(importedTab => Tab.import(importedTab));
+  const tabs = Tab.import(importedWindow.tabs);
 
   Window.track(mTargetWindow, importedWindow.tabGroups.map(TabGroup.track));
   let lastDraw = Date.now();
   let count = 0;
   const maxCount = tabs.length;
   for (const tab of tabs) {
-    const trackedTab = Tab.track(tab, { existing: true });
-    const group = trackedTab.$TST.nativeTabGroup;
+    const group = tab.$TST.nativeTabGroup;
     if (group?.collapsed) {
       CollapseExpand.setCollapsed(tab, {
         collapsed: true,
       });
     }
-    TabsUpdate.updateTab(trackedTab, tab, { forceApply: true });
+    TabsUpdate.updateTab(tab, tab, { forceApply: true });
     if (tab.active)
-      TabsInternalOperation.setTabActive(trackedTab);
-    if (trackedTab.pinned)
-      SidebarItems.renderItem(trackedTab);
+      TabsInternalOperation.setTabActive(tab);
+    if (tab.pinned)
+      SidebarItems.renderItem(tab);
     if (Date.now() - lastDraw > configs.intervalToUpdateProgressForBlockedUserOperation) {
       UserOperationBlocker.setProgress(Math.round(++count / maxCount * 33) + 66); // 3/3: build tab elements
       await nextFrame();

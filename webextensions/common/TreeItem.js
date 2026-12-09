@@ -3300,7 +3300,11 @@ export class Tab extends TreeItem {
     if (trackedTab)
       tab = trackedTab;
     tab.$TST = trackedTab?.$TST || new Tab(tab);
-    tab.$TST.updateUniqueId().then(tab.$TST.onUniqueIdGenerated);
+    // The request to the background is skipped if the unique id is already
+    // known (imported from the background), because requesting it for each tab
+    // is very slow with many tabs. If the id is still pending in the
+    // background (null), it falls back to the request.
+    tab.$TST.updateUniqueId({ id: options.uniqueId }).then(tab.$TST.onUniqueIdGenerated);
 
     if (tab.active)
       tab.$TST.addState(Constants.kTAB_STATE_ACTIVE);
@@ -3344,13 +3348,23 @@ export class Tab extends TreeItem {
     return tab;
   }
 
-  static import(tab) {
-    const existingTab = Tab.get(tab.id);
-    if (!existingTab) {
-      return Tab.track(tab);
-    }
-    existingTab.$TST.apply(tab);
-    return existingTab;
+  static import(exportedTabs) {
+    // Tab.track() replaces $TST of a tab not tracked yet with a new one, so
+    // the exported data must be kept before tracking.
+    const exportedTreeItems = exportedTabs.map(exportedTab => exportedTab.$TST);
+    const track = (exportedTab, index) => Tab.track(exportedTab, {
+      existing: true,
+      uniqueId: exportedTreeItems[index].uniqueId?.id,
+    });
+    const tabs = exportedTabs.map(track);
+    // Tree relations can be applied only after all tabs are tracked, because
+    // relations to tabs not tracked yet are dropped.
+    tabs.forEach((tab, index) => {
+      tab.$TST.apply({ ...exportedTabs[index], $TST: exportedTreeItems[index] });
+    });
+    // apply() replaces states, so track again to restore states added by
+    // Tab.track() for existing tabs, like "animation-ready".
+    return tabs.map(track);
   }
 
   //===================================================================

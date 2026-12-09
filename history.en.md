@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Open the sidebar faster with many tabs.
    * Keep the tooltip with a collapsed tree shown while the pointer moves from the tab to the tooltip, as designed.
    * Don't scroll the area for pinned tabs needlessly after the sidebar is reloaded, when the active pinned tab is already visible.
    * Improve startup performance with many tabs.
