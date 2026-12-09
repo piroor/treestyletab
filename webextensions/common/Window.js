@@ -174,7 +174,7 @@ export default class Window {
   }
 
   getReversedOrderedTabs(startId, endId, tabs) {
-    const orderedIds = this.sliceOrder(startId, endId, true);
+    const orderedIds = this.sliceOrder(startId, endId, this.order.slice(0).reverse());
     tabs = tabs || this.tabs;
     return (function*() {
       for (const id of orderedIds) {
@@ -185,48 +185,20 @@ export default class Window {
     }).call(this);
   }
 
-  // Returns the range of this.order to be iterated, as [begin, end, step]:
-  // "for (i = begin; i != end; i += step)". "end" is exclusive. This is for
-  // callers which should not copy the whole order just to look at a few ids
-  // at the beginning of the range.
-  // If an id is tracked but not in the order, indexOf() gives -1 and it is
-  // treated in the same way as Array.prototype.slice() does for -1.
-  getOrderRange(startId, endId, reversed = false) {
-    const order = this.order;
-    const length = order.length;
-    // positions in the iteration direction, like indexes in a reversed copy
-    const positionOf = id => {
-      const index = order.indexOf(id);
-      return index < 0 ? -1 : reversed ? length - 1 - index : index;
-    };
-    let from = 0;
-    let to = length;
+  sliceOrder(startId, endId, orderedIds) {
+    if (!orderedIds)
+      orderedIds = this.order;
     if (startId) {
       if (!this.tabs.has(startId))
-        return [0, 0, 1];
-      const position = positionOf(startId);
-      from = position < 0 ? Math.max(length - 1, 0) : position;
+        return [];
+      orderedIds = orderedIds.slice(orderedIds.indexOf(startId));
     }
     if (endId) {
       if (!this.tabs.has(endId))
-        return [0, 0, 1];
-      const position = positionOf(endId);
-      if (position < from)
-        return [0, 0, 1];
-      to = position + 1;
+        return [];
+      orderedIds = orderedIds.slice(0, orderedIds.indexOf(endId) + 1);
     }
-    return reversed ?
-      [length - 1 - from, length - 1 - to, -1] :
-      [from, to, 1];
-  }
-
-  sliceOrder(startId, endId, reversed = false) {
-    const [begin, end, step] = this.getOrderRange(startId, endId, reversed);
-    const ids = [];
-    for (let i = begin; i != end; i += step) {
-      ids.push(this.order[i]);
-    }
-    return ids;
+    return orderedIds;
   }
 
   trackTab(tab) {
