@@ -48,3 +48,57 @@ export async function testTooltipFollowsPermission(t) {
     await t.device.revokePermissions([], ALL_URLS);
   }
 }
+
+// The panel with the tree of a collapsed tree must be kept for a while after
+// the mouse pointer leaves the tab, to allow moving the pointer onto the panel.
+// It must not depend on the state of the tab, which can be reset after the
+// panel is shown.
+export async function testTooltipOfCollapsedTreeIsKeptAfterLeave(t) {
+  await t.configure({
+    showCollapsedDescendantsByTooltip: true,
+    tabPreviewTooltipRenderIn:         1, // kIN_CONTENT_PANEL_RENDER_IN_SIDEBAR
+    tabPreviewTooltipDelayMsec:        0,
+  });
+  await t.openTabs(`
+    A
+      B
+  `, { verify: false });
+  await t.collapse('A');
+
+  const substanceSelector = `#tab-${t.id('A')} tab-item-substance`;
+  const panelSelector = '.in-content-panel-root.tab-preview-panel.extended .in-content-panel.open';
+  const isPanelOpen = async () => {
+    try {
+      return !!(await t.command('sidebarDom', { windowId: t.windowId, selector: panelSelector }));
+    }
+    catch(_error) {
+      return false;
+    }
+  };
+
+  try {
+    await t.device.grantPermissions([], ALL_URLS);
+    await t.sleep(200);
+    await t.command('sidebarDom', {
+      windowId: t.windowId,
+      selector: substanceSelector,
+      events:   [{ type: 'mouseenter' }],
+    });
+    assert(await t.waitFor(isPanelOpen, open => open, 5000),
+           'the panel should be shown when the pointer enters the collapsed tree');
+
+    await t.command('sidebarDom', {
+      windowId: t.windowId,
+      selector: substanceSelector,
+      events:   [{ type: 'mouseleave' }],
+    });
+    await t.sleep(150);
+    assert(await isPanelOpen(),
+           'the panel should be kept just after the pointer leaves the tab');
+    assert(await t.waitFor(async () => !(await isPanelOpen()), closed => closed, 3000),
+           'the panel should be hidden after the delay');
+  }
+  finally {
+    await t.device.revokePermissions([], ALL_URLS);
+  }
+}

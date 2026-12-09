@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Keep the tooltip with a collapsed tree shown while the pointer moves from the tab to the tooltip, as designed.
    * Don't scroll the area for pinned tabs needlessly after the sidebar is reloaded, when the active pinned tab is already visible.
    * Improve startup performance with many tabs.
    * Fix misplaced tabs opened from pinned tabs one by one: they could be placed in wrong order, or left out of the group of tabs from the pinned tab.

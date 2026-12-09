@@ -36,6 +36,11 @@ function log(...args) {
 
 const hoveringItemIds = new Set();
 let mLastHoverItemId = -1;
+// substance.hasCustomTooltip is reset by invalidateTooltip() (even by the one
+// called just after the panel is shown), so it cannot tell whether the panel
+// with a custom tooltip is shown for the item. We remember it here, to keep
+// the panel for a while after the pointer leaves, to allow moving onto it.
+let mLastCustomTooltipItemId = -1;
 
 const mTabPreviewPanel = new TabPreviewPanel(document.querySelector('#tabPreviewRoot'));
 const mController = new InContentPanelController({
@@ -165,6 +170,7 @@ async function onTabSubstanceEnter(event) {
 
   hoveringItemIds.add(raw.id);
   mLastHoverItemId = raw.id;
+  mLastCustomTooltipItemId = hasCustomTooltip ? raw.id : -1;
 
   const contextualIdentity = raw.cookieStoreId && raw.cookieStoreId != 'firefox-default' ? ContextualIdentities.get(raw.cookieStoreId) : null;
 
@@ -227,12 +233,13 @@ async function onTabSubstanceLeave(event) {
 
   hoveringItemIds.delete(raw.id);
 
-  if (substance?.hasCustomTooltip) {
+  if (raw.id == mLastCustomTooltipItemId) {
     if (mDelayedHideOnTabSubstanceLeaveTimer) {
       clearTimeout(mDelayedHideOnTabSubstanceLeaveTimer);
     }
     mDelayedHideOnTabSubstanceLeaveTimer = setTimeout(() => {
       mLastHoverItemId = -1;
+      mLastCustomTooltipItemId = -1;
       mDelayedHideOnTabSubstanceLeaveTimer = 0;
       if (!document.querySelector('.in-content-panel-root.tab-preview-panel.extended .in-content-panel:hover')) {
         mController.hide({ targetItem: raw, timestamp });
@@ -253,6 +260,7 @@ Sidebar.onReady.addListener(() => {
 function hideOnUserAction(timestamp) {
   hoveringItemIds.clear();
   mLastHoverItemId = -1;
+  mLastCustomTooltipItemId = -1;
 
   mController.hideInSidebar({ timestamp });
 
@@ -266,9 +274,8 @@ let mDelayedHideOnTabbarLeaveTimer = 0;
 document.querySelector('#tabbar').addEventListener('mouseleave', () => {
   const timestamp = Date.now();
   log('mouse is left from the tab bar ', timestamp);
-  const item = TreeItem.get(mLastHoverItemId);
-  const itemElement = item?.$TST?.element;
-  if (itemElement?.substanceElement?.hasCustomTooltip) {
+  if (mLastHoverItemId >= 0 &&
+      mLastHoverItemId == mLastCustomTooltipItemId) {
     if (mDelayedHideOnTabbarLeaveTimer) {
       clearTimeout(mDelayedHideOnTabbarLeaveTimer);
     }
