@@ -88,8 +88,8 @@ export function queryAll(query) {
     for (const win of windows.values()) {
       if (query.windowId && !matched(win.id, query.windowId))
         continue;
-      const [sourceTabs, offset, sourceMap, range] = sourceTabsForQuery(query, win);
-      tabs = tabs.concat(query.iterator ? getMatchedTabsIterator(sourceTabs, query, offset, sourceMap, range) : extractMatchedTabs(sourceTabs, query, offset, sourceMap, range));
+      const source = sourceForQuery(query, win);
+      tabs = tabs.concat(query.iterator ? getMatchedTabsIterator(source, query) : extractMatchedTabs(source, query));
     }
     query.elapsed = Date.now() - startAt;
     if (query.iterator) {
@@ -106,22 +106,24 @@ export function queryAll(query) {
     }
   }
   else {
-    const sourceTabs = (query.tabs || tabs).values();
-    const matchedTabs = query.iterator ? getMatchedTabsIterator(sourceTabs, query) : extractMatchedTabs(sourceTabs, query);
+    const source = { tabs: (query.tabs || tabs).values(), offset: 0 };
+    const matchedTabs = query.iterator ? getMatchedTabsIterator(source, query) : extractMatchedTabs(source, query);
     query.elapsed = Date.now() - startAt;
     return matchedTabs;
   }
 }
 
-// For ordered queries, this returns the order of the window (a list of tab ids),
-// a map to resolve them and the range of the order to be iterated, instead of a
-// generator like win.getOrderedTabs(), because iterating a generator for each
-// query is much more expensive than iterating an array. The order is not copied
-// because most queries stop at the first few ids.
-function sourceTabsForQuery(query, win) {
+// For ordered queries, this returns the order of the window (a list of tab ids,
+// as "ids"), a map to resolve them ("tabsById") and the range of the order to be
+// iterated, instead of a generator like win.getOrderedTabs(), because iterating
+// a generator for each query is much more expensive than iterating an array.
+// The order is not copied because most queries stop at the first few ids.
+// So callers must not change win.order while they are consuming the iterator
+// of a query. For unordered queries, this returns an iterator of tabs as "tabs".
+function sourceForQuery(query, win) {
   let offset = 0;
   if (!query.ordered)
-    return [query.tabs?.values() || win.tabs.values(), offset];
+    return { tabs: query.tabs?.values() || win.tabs.values(), offset };
   let fromId;
   let toId = query.toId;
   if (typeof query.index == 'number') {
@@ -139,87 +141,93 @@ function sourceTabsForQuery(query, win) {
     fromId = query.fromId;
     offset = query.fromId ? win.order.indexOf(query.fromId) : 0;
   }
-  const range = win.getOrderRange(fromId, toId, !!(query.last || query.reversed));
-  return [win.order, offset, query.tabs || win.tabs, range];
+  const [begin, end, step] = win.getOrderRange(fromId, toId, !!(query.last || query.reversed));
+  return {
+    ids:      win.order,
+    tabsById: query.tabs || win.tabs,
+    offset,
+    range:    { begin, end, step },
+  };
 }
 
-function extractMatchedTabs(tabsInStore, query, offset, map, range) {
+const JUDGED_SKIP            = 0;
+const JUDGED_MATCHED         = 1;
+const JUDGED_MATCHED_AND_END = 2;
+
+// This is shared by extractMatchedTabs() and getMatchedTabsIterator() to keep
+// them consistent. It is called for each tab, so it returns a constant and keeps
+// the state of the walk in the given object, without allocating anything.
+function judgeTab(tab, query, walk) {
+  if (!tab ||
+      !tabs.has(tab.id) ||
+      (!query.skipMatching &&
+       !matchedWithQuery(tab, query)))
+    return JUDGED_SKIP;
+
+  if (!walk.firstTime)
+    walk.logicalIndex++;
+  walk.firstTime = false;
+  if ('logicalIndex' in query &&
+      !matched(walk.logicalIndex, query.logicalIndex))
+    return JUDGED_SKIP;
+
+  return (query.first || query.last) ? JUDGED_MATCHED_AND_END : JUDGED_MATCHED;
+}
+
+function extractMatchedTabs(source, query) {
   const matchedTabs = [];
-  let firstTime     = true;
-  let logicalIndex  = offset || 0;
-  // With a range, tabsInStore is an array of ids, otherwise an iterator of tabs.
-  let index = range ? range[0] : 0;
-  while (true) {
-    let item;
-    if (range) {
-      if (index == range[1])
+  const walk = { firstTime: true, logicalIndex: source.offset || 0 };
+  if (source.ids) {
+    const { ids, tabsById, range: { begin, end, step } } = source;
+    for (let i = begin; i != end; i += step) {
+      const tab = tabsById.get(ids[i]);
+      const judged = judgeTab(tab, query, walk);
+      if (judged == JUDGED_SKIP)
+        continue;
+      matchedTabs.push(tab);
+      if (judged == JUDGED_MATCHED_AND_END)
         break;
-      item = tabsInStore[index];
-      index += range[2];
     }
-    else {
-      const next = tabsInStore.next();
-      if (next.done)
+  }
+  else {
+    for (const tab of source.tabs) {
+      const judged = judgeTab(tab, query, walk);
+      if (judged == JUDGED_SKIP)
+        continue;
+      matchedTabs.push(tab);
+      if (judged == JUDGED_MATCHED_AND_END)
         break;
-      item = next.value;
     }
-    const tab = map ? map.get(item) : item;
-    if (!tab ||
-        !tabs.has(tab.id) ||
-        (!query.skipMatching &&
-         !matchedWithQuery(tab, query)))
-      continue;
-
-    if (!firstTime)
-      logicalIndex++;
-    firstTime = false;
-    if ('logicalIndex' in query &&
-        !matched(logicalIndex, query.logicalIndex))
-      continue;
-
-    matchedTabs.push(tab);
-    if (query.first || query.last)
-      break;
   }
   return matchedTabs;
 }
 
-function* getMatchedTabsIterator(tabsInStore, query, offset, map, range) {
-  let firstTime     = true;
-  let logicalIndex  = offset || 0;
-  // With a range, tabsInStore is an array of ids, otherwise an iterator of tabs.
-  let index = range ? range[0] : 0;
-  while (true) {
-    let item;
-    if (range) {
-      if (index == range[1])
+// Only the few lines to walk the source are the same as extractMatchedTabs()
+// because a generator cannot yield from a shared helper without the cost of
+// another generator for each tab. The logic for each tab is shared by judgeTab().
+function* getMatchedTabsIterator(source, query) {
+  const walk = { firstTime: true, logicalIndex: source.offset || 0 };
+  if (source.ids) {
+    const { ids, tabsById, range: { begin, end, step } } = source;
+    for (let i = begin; i != end; i += step) {
+      const tab = tabsById.get(ids[i]);
+      const judged = judgeTab(tab, query, walk);
+      if (judged == JUDGED_SKIP)
+        continue;
+      yield tab;
+      if (judged == JUDGED_MATCHED_AND_END)
         break;
-      item = tabsInStore[index];
-      index += range[2];
     }
-    else {
-      const next = tabsInStore.next();
-      if (next.done)
+  }
+  else {
+    for (const tab of source.tabs) {
+      const judged = judgeTab(tab, query, walk);
+      if (judged == JUDGED_SKIP)
+        continue;
+      yield tab;
+      if (judged == JUDGED_MATCHED_AND_END)
         break;
-      item = next.value;
     }
-    const tab = map ? map.get(item) : item;
-    if (!tab ||
-        !tabs.has(tab.id) ||
-        (!query.skipMatching &&
-         !matchedWithQuery(tab, query)))
-      continue;
-
-    if (!firstTime)
-      logicalIndex++;
-    firstTime = false;
-    if ('logicalIndex' in query &&
-        !matched(logicalIndex, query.logicalIndex))
-      continue;
-
-    yield tab;
-    if (query.first || query.last)
-      break;
   }
 }
 
@@ -342,14 +350,13 @@ export function query(query) {
     for (const win of windows.values()) {
       if (query.windowId && !matched(win.id, query.windowId))
         continue;
-      const [sourceTabs, offset, sourceMap, range] = sourceTabsForQuery(query, win);
-      tabs = tabs.concat(extractMatchedTabs(sourceTabs, query, offset, sourceMap, range));
+      tabs = tabs.concat(extractMatchedTabs(sourceForQuery(query, win), query));
       if (tabs.length > 0)
         break;
     }
   }
   else {
-    tabs = extractMatchedTabs((query.tabs || tabs).values(), query);
+    tabs = extractMatchedTabs({ tabs: (query.tabs || tabs).values(), offset: 0 }, query);
   }
   query.elapsed = Date.now() - startAt;
   return tabs.length > 0 ? tabs[0] : null ;
