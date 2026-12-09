@@ -238,8 +238,11 @@ async function onTabSubstanceLeave(event) {
       clearTimeout(mDelayedHideOnTabSubstanceLeaveTimer);
     }
     mDelayedHideOnTabSubstanceLeaveTimer = setTimeout(() => {
-      mLastHoverItemId = -1;
-      mLastCustomTooltipItemId = -1;
+      // Another item may be hovered while waiting: keep the state of it.
+      if (mLastHoverItemId == raw.id)
+        mLastHoverItemId = -1;
+      if (mLastCustomTooltipItemId == raw.id)
+        mLastCustomTooltipItemId = -1;
       mDelayedHideOnTabSubstanceLeaveTimer = 0;
       if (!document.querySelector('.in-content-panel-root.tab-preview-panel.extended .in-content-panel:hover')) {
         mController.hide({ targetItem: raw, timestamp });

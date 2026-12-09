@@ -102,3 +102,63 @@ export async function testTooltipOfCollapsedTreeIsKeptAfterLeave(t) {
     await t.device.revokePermissions([], ALL_URLS);
   }
 }
+
+// The delayed hide for a tab must not reset the state for another tab hovered
+// while it is waiting.
+export async function testTooltipOfCollapsedTreeIsKeptAfterLeaveOfAnotherTree(t) {
+  await t.configure({
+    showCollapsedDescendantsByTooltip: true,
+    tabPreviewTooltipRenderIn:         1, // kIN_CONTENT_PANEL_RENDER_IN_SIDEBAR
+    tabPreviewTooltipDelayMsec:        0,
+  });
+  await t.openTabs(`
+    A
+      A1
+    B
+      B1
+  `, { verify: false });
+  await t.collapse('*');
+
+  const panelSelector = '.in-content-panel-root.tab-preview-panel.extended .in-content-panel.open';
+  const isPanelOpen = async () => {
+    try {
+      return !!(await t.command('sidebarDom', { windowId: t.windowId, selector: panelSelector }));
+    }
+    catch(_error) {
+      return false;
+    }
+  };
+  const dispatch = (name, type) => t.command('sidebarDom', {
+    windowId: t.windowId,
+    selector: `#tab-${t.id(name)} tab-item-substance`,
+    // mouseleave of the tab must not bubble up to the tab bar, as the actual one
+    events:   [{ type, init: { bubbles: false } }],
+  });
+
+  try {
+    await t.device.grantPermissions([], ALL_URLS);
+    await t.sleep(200);
+    await dispatch('A', 'mouseenter');
+    assert(await t.waitFor(isPanelOpen, open => open, 5000),
+           'the panel should be shown for the first tree');
+    const leftAt = Date.now();
+    await dispatch('A', 'mouseleave');
+    await dispatch('B', 'mouseenter');
+    assert(await t.waitFor(isPanelOpen, open => open, 5000),
+           'the panel should be shown for the second tree');
+    // Wait until the delayed hide for the first tree is done.
+    await t.sleep(Math.max(0, 700 - (Date.now() - leftAt)));
+    assert(await isPanelOpen(),
+           'the panel for the second tree should not be hidden by the delayed hide for the first tree');
+
+    await dispatch('B', 'mouseleave');
+    await t.sleep(150);
+    assert(await isPanelOpen(),
+           'the panel should be kept just after the pointer leaves the second tree');
+    assert(await t.waitFor(async () => !(await isPanelOpen()), closed => closed, 3000),
+           'the panel should be hidden after the delay');
+  }
+  finally {
+    await t.device.revokePermissions([], ALL_URLS);
+  }
+}
