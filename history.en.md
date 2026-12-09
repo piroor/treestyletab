@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Improve performance of the sidebar with many tabs, when switching tabs or scrolling the tab bar.
    * Don't scroll the area for pinned tabs needlessly after the sidebar is reloaded, when the active pinned tab is already visible.
    * Improve startup performance with many tabs.
    * Fix misplaced tabs opened from pinned tabs one by one: they could be placed in wrong order, or left out of the group of tabs from the pinned tab.

@@ -52,6 +52,18 @@ for (const permissions of [ALL_URLS, BOOKMARKS, CLIPBOARD_READ, BROWSER_SETTINGS
   isGranted(permissions);
 }
 
+// Keep the cache up to date by events instead of calling isGranted() (an IPC)
+// whenever the latest state is possibly required, for example on every
+// rendering of tabs in the sidebar. These events are rarely fired, and
+// contains() already returns the updated state when they are fired.
+function refreshCachedGranted() {
+  for (const key of cachedGranted.keys()) {
+    isGranted(JSON.parse(key)).catch(_error => {});
+  }
+}
+browser.permissions.onAdded.addListener(refreshCachedGranted);
+browser.permissions.onRemoved.addListener(refreshCachedGranted);
+
 
 const CUSTOM_PANEL_AVAILABLE_URLS_MATCHER = /^(about:blank|(https?|file):\/\/)/;
 

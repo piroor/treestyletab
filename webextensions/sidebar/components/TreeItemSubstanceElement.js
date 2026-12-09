@@ -320,7 +320,6 @@ export class TreeItemSubstanceElement extends HTMLElement {
     this.useTabPreviewTooltip = false;
     this.hasCustomTooltip = false;
     this.tooltipText = null;
-    Permissions.isGranted(Permissions.ALL_URLS); // cache last state for the updateTooltip()
     this.reservedUpdateTooltip = () => {
       this.reservedUpdateTooltip = null;
       this.updateTooltip();

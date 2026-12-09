@@ -437,6 +437,17 @@ async function launchFirefox({ name, workDirectory, headless = true, prefs = {} 
       if (error)
         throw new Error(error);
     }),
+    // Revokes optional permissions, which are revoked by users in actual cases.
+    revokePermissions: (permissions, origins = []) => call('WebDriver:ExecuteAsyncScript', {
+      script: `const [permissions, origins, id, done] = arguments;
+        const { ExtensionPermissions } = ChromeUtils.importESModule('resource://gre/modules/ExtensionPermissions.sys.mjs');
+        ExtensionPermissions.remove(id, { permissions, origins }, WebExtensionPolicy.getByID(id).extension)
+          .then(() => done(null), error => done(String(error)));`,
+      args: [permissions, origins, ADDON_ID],
+    }).then(({ value: error }) => {
+      if (error)
+        throw new Error(error);
+    }),
     async quit() {
       await Promise.race([call('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), wait(5000)]);
       await wait(500);
