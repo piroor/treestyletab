@@ -38,6 +38,8 @@ The user watches this file to follow your work, so keep each line short and conc
 - Prefer extending an existing implementation, with a parameter or an existing option, over writing a similar one.
   - Duplicating logic is allowed only when it is much faster than the extended original, and you have measured both with the same method.
   - If you duplicate, leave a comment at the duplicate. It must say that the logic is duplicated intentionally for speed, where the original is, and that both places must be changed together.
+- For a change made to improve performance, measure the gain in a realistic scenario: wall time, or the share of a profile. A micro-benchmark ratio alone is not enough.
+  - If the gain is tiny and the code becomes harder to follow (new abstractions, new invariants or restrictions, arithmetic that is hard to verify), don't commit it. Stop and report the measurements instead.
 - Use the scratchpad or a temporary directory given by the caller for temporary files, not the repository.
 
 ### Respect the existing design

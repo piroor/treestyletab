@@ -78,7 +78,7 @@ This is the most important item, because it is easy to miss when the result look
 ### Performance claims
 
 - Are the before and after numbers measured with the same method and in comparable conditions?
-- Is the improvement worth the added complexity?
+- Is the improvement worth the added complexity? Judge the gain in a realistic scenario (wall time, or the share of a profile), not by a micro-benchmark ratio. If the gain is tiny and the code is harder to follow (new abstractions, new invariants or restrictions, arithmetic that is hard to verify), report it as a finding: the change should not be made as a performance improvement.
 
 ### Commits and change log
 
