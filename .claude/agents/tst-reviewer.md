@@ -44,6 +44,27 @@ This is the most important item, because it is easy to miss when the result look
   - the timing of async operations
 - Shared state, caches and race conditions: can a cached value become stale, can concurrent read-modify-write lose updates, and is any initialization order assumed?
 - Startup and restoration paths are timing-sensitive. Values read too early may not be restored yet.
+- Removed conditions, branches and modes: is there evidence of why they existed, from history or issues, and that the reason no longer applies? A removal justified only by "it seems unnecessary" is a problem.
+- Has the meaning or scope of an existing setting, API or feature changed beyond the plan?
+- Is the backward compatibility of the APIs for other addons kept? Correctness of permissions, such as private window access, has priority over compatibility.
+- When the change reproduces a feature of Firefox, does it match Firefox exactly? Check hidden vs disabled items, middle-click, enabling conditions, and labels from Firefox's current localization.
+- In the sidebar: does the change add side effects or extra re-rendering? How often does the new code run?
+
+### Design and style
+
+- Does the change reuse general-purpose features of existing components? Examples:
+  - generic features of RichConfirm rather than a dedicated dialog class
+  - HTML markup for UI, as in `TabGroupMenuPanel.js`, rather than DOM built in scripts
+  - static CSS, such as `:root[data-style="..."]`, for theme-dependent icons
+  - `base.css` for rules common to all themes
+- Are theme files derived from Firefox's code (Nova, Proton) left without restructuring or reformatting? They must stay comparable with upstream.
+- Is the code ES modules only, without `require` / `module.exports`?
+- Do variable names show their meaning in the context? Mixing similar variables, such as filtered and unfiltered lists of tabs, in related calls is a problem.
+- Do non-obvious decisions have comments explaining why?
+- Are tests written in the style of `tests/README.md`?
+  - functions exported with names starting with `test`
+  - `params` for variations
+- Do explanations of causes, in commit messages and comments, rest on observations rather than guesses?
 
 ### Tests
 

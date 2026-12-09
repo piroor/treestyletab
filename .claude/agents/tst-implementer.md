@@ -40,6 +40,46 @@ The user watches this file to follow your work, so keep each line short and conc
   - If you duplicate, leave a comment at the duplicate. It must say that the logic is duplicated intentionally for speed, where the original is, and that both places must be changed together.
 - Use the scratchpad or a temporary directory given by the caller for temporary files, not the repository.
 
+### Respect the existing design
+
+- Before removing a condition, a branch or a mode that looks unnecessary, find out why it was added, with `git log -L` / `git blame` and the related issue. Remove it only when the reason no longer applies, and report the reason.
+  - Examples: a comparison with `previousUrl`, or the iterator mode of tab queries that avoids needless matching.
+- Don't change the meaning or the scope of existing settings, APIs or features beyond the plan, even when it looks more consistent.
+- Keep backward compatibility of the APIs for other addons. If the plan requires breaking it, report what breaks.
+  - Exception: correctness of permissions, for example access to private windows, has priority over compatibility.
+- Theme files derived from Firefox's code, such as Nova and Proton, are updated by following upstream. Don't restructure or reformat them, for example into CSS nesting, so that they stay comparable with upstream.
+
+### Reuse the existing mechanisms
+
+- Use general-purpose features of existing components instead of making dedicated ones.
+  - Example: a confirmation dialog uses the generic features of RichConfirm, not a new dialog class.
+- Define UI elements in HTML markup where possible, not by building DOM trees in scripts. Follow `TabGroupMenuPanel.js`.
+- Switch theme-dependent icons and appearance statically in CSS, for example with `:root[data-style="..."]`, not in scripts.
+- Put rules common to all themes in `base.css`.
+
+### Behave like Firefox
+
+- When TST reproduces a feature of Firefox, match Firefox's behavior exactly. That includes:
+  - whether a menu item is hidden or disabled
+  - middle-click behavior
+  - conditions for enabling items
+  - labels, taken from Firefox's current localization resources
+- If Firefox's behavior is unknown, report it as a question instead of guessing.
+
+### Code style
+
+- Use ES modules only. Don't use `require` / `module.exports`.
+- Name variables after their meaning in the context, so the data flow is clear.
+  - Example: `tabsToBeShared`, derived from `sendableMultiselectedTabs`, instead of mixing it with `multiselectedTabs`.
+- Add comments for non-obvious reasons.
+  - Example: why a function receives tabs not yet filtered, such as to keep the tree structure.
+- In the sidebar, avoid side effects and extra re-rendering. Explain in the report how often new code runs.
+
+### When things go wrong
+
+- Base explanations of causes on observations: logs, measurements or the actual DOM. Don't present guesses as facts; say they are guesses.
+- If two attempts to fix the same problem fail, stop and report what you observed, instead of piling up more fixes.
+
 ## Testing
 
 - Unit tests run without Firefox: `node tests/unit/run.js`.
@@ -57,6 +97,10 @@ The user watches this file to follow your work, so keep each line short and conc
 - Browser suites take minutes, so run them one at a time in the background or with a long timeout. Don't edit files under `webextensions/` while a suite is running, because the addon may be reloaded during tests.
 - For a bug fix, add a test reproducing the bug when feasible, and confirm that it fails without the fix.
 - If a test fails, run it alone again and compare with the original revision, to tell a flaky test from a regression. Report both kinds.
+- Write tests in the style described in `tests/README.md`:
+  - functions exported with names starting with `test`
+  - data-driven variations via a `params` property on the function
+  - no arrays of tests as a default export
 - Tests using private windows only check that nothing leaks to addons not allowed for private windows. Don't add private window variants of ordinary behavior tests. Every API returning information needs a case in `tests/api/suites/privacy.js`.
 
 ## Committing
