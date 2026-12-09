@@ -88,8 +88,8 @@ export function queryAll(query) {
     for (const win of windows.values()) {
       if (query.windowId && !matched(win.id, query.windowId))
         continue;
-      const [sourceTabs, offset, sourceMap] = sourceTabsForQuery(query, win);
-      tabs = tabs.concat(query.iterator ? getMatchedTabsIterator(sourceTabs, query, offset, sourceMap) : extractMatchedTabs(sourceTabs, query, offset, sourceMap));
+      const [sourceTabs, offset, sourceMap, range] = sourceTabsForQuery(query, win);
+      tabs = tabs.concat(query.iterator ? getMatchedTabsIterator(sourceTabs, query, offset, sourceMap, range) : extractMatchedTabs(sourceTabs, query, offset, sourceMap, range));
     }
     query.elapsed = Date.now() - startAt;
     if (query.iterator) {
@@ -113,9 +113,11 @@ export function queryAll(query) {
   }
 }
 
-// For ordered queries, this returns a list of tab ids and a map to resolve them
-// instead of a generator like win.getOrderedTabs(), because iterating a
-// generator for each query is much more expensive than iterating an array.
+// For ordered queries, this returns the order of the window (a list of tab ids),
+// a map to resolve them and the range of the order to be iterated, instead of a
+// generator like win.getOrderedTabs(), because iterating a generator for each
+// query is much more expensive than iterating an array. The order is not copied
+// because most queries stop at the first few ids.
 function sourceTabsForQuery(query, win) {
   let offset = 0;
   if (!query.ordered)
@@ -137,16 +139,30 @@ function sourceTabsForQuery(query, win) {
     fromId = query.fromId;
     offset = query.fromId ? win.order.indexOf(query.fromId) : 0;
   }
-  if (query.last || query.reversed)
-    return [win.sliceOrder(fromId, toId, win.order.slice(0).reverse()), offset, query.tabs || win.tabs];
-  return [win.sliceOrder(fromId, toId), offset, query.tabs || win.tabs];
+  const range = win.getOrderRange(fromId, toId, !!(query.last || query.reversed));
+  return [win.order, offset, query.tabs || win.tabs, range];
 }
 
-function extractMatchedTabs(tabsInStore, query, offset, map) {
+function extractMatchedTabs(tabsInStore, query, offset, map, range) {
   const matchedTabs = [];
   let firstTime     = true;
   let logicalIndex  = offset || 0;
-  for (const item of tabsInStore) {
+  // With a range, tabsInStore is an array of ids, otherwise an iterator of tabs.
+  let index = range ? range[0] : 0;
+  while (true) {
+    let item;
+    if (range) {
+      if (index == range[1])
+        break;
+      item = tabsInStore[index];
+      index += range[2];
+    }
+    else {
+      const next = tabsInStore.next();
+      if (next.done)
+        break;
+      item = next.value;
+    }
     const tab = map ? map.get(item) : item;
     if (!tab ||
         !tabs.has(tab.id) ||
@@ -168,10 +184,25 @@ function extractMatchedTabs(tabsInStore, query, offset, map) {
   return matchedTabs;
 }
 
-function* getMatchedTabsIterator(tabsInStore, query, offset, map) {
+function* getMatchedTabsIterator(tabsInStore, query, offset, map, range) {
   let firstTime     = true;
   let logicalIndex  = offset || 0;
-  for (const item of tabsInStore) {
+  // With a range, tabsInStore is an array of ids, otherwise an iterator of tabs.
+  let index = range ? range[0] : 0;
+  while (true) {
+    let item;
+    if (range) {
+      if (index == range[1])
+        break;
+      item = tabsInStore[index];
+      index += range[2];
+    }
+    else {
+      const next = tabsInStore.next();
+      if (next.done)
+        break;
+      item = next.value;
+    }
     const tab = map ? map.get(item) : item;
     if (!tab ||
         !tabs.has(tab.id) ||
@@ -311,8 +342,8 @@ export function query(query) {
     for (const win of windows.values()) {
       if (query.windowId && !matched(win.id, query.windowId))
         continue;
-      const [sourceTabs, offset, sourceMap] = sourceTabsForQuery(query, win);
-      tabs = tabs.concat(extractMatchedTabs(sourceTabs, query, offset, sourceMap));
+      const [sourceTabs, offset, sourceMap, range] = sourceTabsForQuery(query, win);
+      tabs = tabs.concat(extractMatchedTabs(sourceTabs, query, offset, sourceMap, range));
       if (tabs.length > 0)
         break;
     }
