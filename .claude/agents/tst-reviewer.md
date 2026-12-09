@@ -22,7 +22,13 @@ This is the most important item, because it is easy to miss when the result look
   - a second helper with the same purpose as an existing one
 - A "fast path" kept beside the original implementation is also duplication.
 - The preferred form is to extend the original: add a parameter or option to it, or use an existing one (for example, the `toId` / `fromId` / `first` / `last` options of tab queries). Then the flow changes in one place.
-- If duplication is the only way to get a needed speedup, it is not your decision. Report the trade-off with the numbers, so the maintainer can decide.
+- Duplication is acceptable only when it is much faster than extending the original implementation, measured with the same method. A small gain doesn't justify it.
+- An accepted duplication must have a comment at the duplicated code. The comment says:
+  - that the logic is duplicated intentionally for speed
+  - where the original is
+  - that both places must be changed together
+  Report a missing or vague comment as a problem.
+- Report every duplication you find with the measured difference between the two approaches. If the numbers are missing, report that, so the maintainer can decide.
 
 ### Behavior
 
