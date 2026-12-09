@@ -49,23 +49,22 @@ export async function testTooltipFollowsPermission(t) {
   }
 }
 
-// The panel with the tree of a collapsed tree must be kept for a while after
-// the mouse pointer leaves the tab, to allow moving the pointer onto the panel.
-// It must not depend on the state of the tab, which can be reset after the
-// panel is shown.
-export async function testTooltipOfCollapsedTreeIsKeptAfterLeave(t) {
-  await t.configure({
-    showCollapsedDescendantsByTooltip: true,
-    tabPreviewTooltipRenderIn:         1, // kIN_CONTENT_PANEL_RENDER_IN_SIDEBAR
-    tabPreviewTooltipDelayMsec:        0,
-  });
-  await t.openTabs(`
-    A
-      B
-  `, { verify: false });
-  await t.collapse('A');
+const MOUSELEAVE_MAX_DELAY = 500;
 
-  const substanceSelector = `#tab-${t.id('A')} tab-item-substance`;
+// Sets up collapsed trees whose panel is rendered in the sidebar page, and
+// returns helpers to operate them.
+async function prepareCollapsedTrees(t, tree) {
+  await t.configure({
+    showCollapsedDescendantsByTooltip:          true,
+    showCollapsedDescendantsMouseleaveMaxDelay: MOUSELEAVE_MAX_DELAY,
+    tabPreviewTooltipRenderIn:                  1, // kIN_CONTENT_PANEL_RENDER_IN_SIDEBAR
+    tabPreviewTooltipDelayMsec:                 0,
+  });
+  await t.openTabs(tree, { verify: false });
+  await t.collapse('*');
+  await t.device.grantPermissions([], ALL_URLS);
+  await t.sleep(200);
+
   const panelSelector = '.in-content-panel-root.tab-preview-panel.extended .in-content-panel.open';
   const isPanelOpen = async () => {
     try {
@@ -75,28 +74,43 @@ export async function testTooltipOfCollapsedTreeIsKeptAfterLeave(t) {
       return false;
     }
   };
+  // These events must not bubble up, as the actual ones: a mouseleave of a tab
+  // must not reach the tab bar.
+  const dispatch = (selector, type) => t.command('sidebarDom', {
+    windowId: t.windowId,
+    selector,
+    events:   [{ type, init: { bubbles: false } }],
+  });
+  const substance = name => `#tab-${t.id(name)} tab-item-substance`;
+  return {
+    isPanelOpen,
+    enter: name => dispatch(substance(name), 'mouseenter'),
+    leave: name => dispatch(substance(name), 'mouseleave'),
+    leaveTabbar: () => dispatch('#tabbar', 'mouseleave'),
+    waitForOpen: message => t.waitFor(isPanelOpen, open => open, 5000).then(open => assert(open, message)),
+    waitForClosed: message => t.waitFor(async () => !(await isPanelOpen()), closed => closed, 3000).then(closed => assert(closed, message)),
+  };
+}
 
+// The panel with the tree of a collapsed tree must be kept for a while after
+// the mouse pointer leaves the tab and the sidebar, to allow moving the pointer
+// onto the panel. It must not depend on the state of the tab, which can be
+// reset after the panel is shown.
+export async function testTooltipOfCollapsedTreeIsKeptAfterLeave(t) {
   try {
-    await t.device.grantPermissions([], ALL_URLS);
-    await t.sleep(200);
-    await t.command('sidebarDom', {
-      windowId: t.windowId,
-      selector: substanceSelector,
-      events:   [{ type: 'mouseenter' }],
-    });
-    assert(await t.waitFor(isPanelOpen, open => open, 5000),
-           'the panel should be shown when the pointer enters the collapsed tree');
+    const { isPanelOpen, enter, leave, leaveTabbar, waitForOpen, waitForClosed } = await prepareCollapsedTrees(t, `
+      A
+        B
+    `);
+    await enter('A');
+    await waitForOpen('the panel should be shown when the pointer enters the collapsed tree');
 
-    await t.command('sidebarDom', {
-      windowId: t.windowId,
-      selector: substanceSelector,
-      events:   [{ type: 'mouseleave' }],
-    });
+    await leave('A');
+    await leaveTabbar();
     await t.sleep(150);
     assert(await isPanelOpen(),
-           'the panel should be kept just after the pointer leaves the tab');
-    assert(await t.waitFor(async () => !(await isPanelOpen()), closed => closed, 3000),
-           'the panel should be hidden after the delay');
+           'the panel should be kept just after the pointer leaves the tab and the sidebar');
+    await waitForClosed('the panel should be hidden after the delay');
   }
   finally {
     await t.device.revokePermissions([], ALL_URLS);
@@ -106,57 +120,29 @@ export async function testTooltipOfCollapsedTreeIsKeptAfterLeave(t) {
 // The delayed hide for a tab must not reset the state for another tab hovered
 // while it is waiting.
 export async function testTooltipOfCollapsedTreeIsKeptAfterLeaveOfAnotherTree(t) {
-  await t.configure({
-    showCollapsedDescendantsByTooltip: true,
-    tabPreviewTooltipRenderIn:         1, // kIN_CONTENT_PANEL_RENDER_IN_SIDEBAR
-    tabPreviewTooltipDelayMsec:        0,
-  });
-  await t.openTabs(`
-    A
-      A1
-    B
-      B1
-  `, { verify: false });
-  await t.collapse('*');
-
-  const panelSelector = '.in-content-panel-root.tab-preview-panel.extended .in-content-panel.open';
-  const isPanelOpen = async () => {
-    try {
-      return !!(await t.command('sidebarDom', { windowId: t.windowId, selector: panelSelector }));
-    }
-    catch(_error) {
-      return false;
-    }
-  };
-  const dispatch = (name, type) => t.command('sidebarDom', {
-    windowId: t.windowId,
-    selector: `#tab-${t.id(name)} tab-item-substance`,
-    // mouseleave of the tab must not bubble up to the tab bar, as the actual one
-    events:   [{ type, init: { bubbles: false } }],
-  });
-
   try {
-    await t.device.grantPermissions([], ALL_URLS);
-    await t.sleep(200);
-    await dispatch('A', 'mouseenter');
-    assert(await t.waitFor(isPanelOpen, open => open, 5000),
-           'the panel should be shown for the first tree');
+    const { isPanelOpen, enter, leave, waitForOpen, waitForClosed } = await prepareCollapsedTrees(t, `
+      A
+        A1
+      B
+        B1
+    `);
+    await enter('A');
+    await waitForOpen('the panel should be shown for the first tree');
     const leftAt = Date.now();
-    await dispatch('A', 'mouseleave');
-    await dispatch('B', 'mouseenter');
-    assert(await t.waitFor(isPanelOpen, open => open, 5000),
-           'the panel should be shown for the second tree');
+    await leave('A');
+    await enter('B');
+    await waitForOpen('the panel should be shown for the second tree');
     // Wait until the delayed hide for the first tree is done.
-    await t.sleep(Math.max(0, 700 - (Date.now() - leftAt)));
+    await t.sleep(Math.max(0, MOUSELEAVE_MAX_DELAY + 200 - (Date.now() - leftAt)));
     assert(await isPanelOpen(),
            'the panel for the second tree should not be hidden by the delayed hide for the first tree');
 
-    await dispatch('B', 'mouseleave');
+    await leave('B');
     await t.sleep(150);
     assert(await isPanelOpen(),
            'the panel should be kept just after the pointer leaves the second tree');
-    assert(await t.waitFor(async () => !(await isPanelOpen()), closed => closed, 3000),
-           'the panel should be hidden after the delay');
+    await waitForClosed('the panel should be hidden after the delay');
   }
   finally {
     await t.device.revokePermissions([], ALL_URLS);
