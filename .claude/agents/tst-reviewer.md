@@ -89,6 +89,7 @@ This is the most important item, because it is easy to miss when the result look
 - Are user-visible changes in both `history.en.md` and `history.ja.md`, under ` - trunk/HEAD`, at the top of the right group? Improvements and new features come first, then fixes of user-visible behavior.
 - Are internal changes kept out of the change log?
 - Are comments in English and explaining why?
+- Does a new file of new code have the MPL 2.0 header (as in `webextensions/background/background-cache.js`)? The MPL 1.1/GPL/LGPL block is only for code derived from files under it.
 - Do comments explain the code as it is, not the history of one change? A reason for a particular change (e.g. "bumped because ...") belongs in the commit message.
 
 ## Report

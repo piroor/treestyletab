@@ -36,6 +36,7 @@ The user watches this file to follow your work, so keep each line short and conc
 ## Implementing
 
 - Keep the diff minimal and focused on the plan. Don't refactor or reformat unrelated code.
+- A new file of new code is licensed under MPL 2.0: use the header of `webextensions/background/background-cache.js`. Don't copy the MPL 1.1/GPL 2.0/LGPL 2.1 block from other files. Keep the original license only for code derived from an existing file, and say so in the report.
 - Write comments in English, in the style of surrounding code. Explain why, not what.
   - A comment explains the code as it is. The reason for one particular change (e.g. why a version constant was bumped this time) belongs in the commit message, not in a comment that would pile up with each change.
 - Prefer extending an existing implementation, with a parameter or an existing option, over writing a similar one.
