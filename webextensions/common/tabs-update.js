@@ -95,6 +95,9 @@ function flushBufferedUpdates() {
       delete update.attributes.updated.incognito;
       delete update.attributes.updated.attention;
       delete update.attributes.updated.discarded;
+      // favIconUrl is sent only via kCOMMAND_NOTIFY_TAB_FAVICON_UPDATED, because
+      // it can be a long data: URI and sending it multiple times is wasteful.
+      delete update.attributes.updated.favIconUrl;
       if (Object.keys(update.attributes.updated).length > 0 ||
           Object.keys(update.attributes.added).length > 0 ||
           update.attributes.removed.size > 0 ||
@@ -212,8 +215,6 @@ export function updateTab(tab, newState = {}, options = {}) {
   }
   else if (options.forceApply ||
            'favIconUrl' in newState) {
-    tab.$TST.setAttribute(Constants.kCURRENT_FAVICON_URI, update.attributes.added[Constants.kCURRENT_FAVICON_URI] = tab.favIconUrl);
-    update.attributes.removed.delete(Constants.kCURRENT_FAVICON_URI);
     // "favIconUrl" will be "undefined" if the website has no favicon.
     // Keys with "undefined" value will be removed from JSON-stringified result,
     // so we need to use "null" instead of it.
@@ -224,9 +225,7 @@ export function updateTab(tab, newState = {}, options = {}) {
     // "about:treestyletab-group" can set error icon for the favicon and
     // reloading doesn't clear that, so we need to clear favIconUrl manually.
     tab.favIconUrl = null;
-    delete update.attributes.added[Constants.kCURRENT_FAVICON_URI];
     update.attributes.removed.add(Constants.kCURRENT_URI);
-    tab.$TST.removeAttribute(Constants.kCURRENT_FAVICON_URI);
     update.favIconUrl = null;
   }
 

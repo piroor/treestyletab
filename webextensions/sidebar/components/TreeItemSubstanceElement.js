@@ -641,7 +641,7 @@ index = ${raw.index}
       if (this.getAttribute(Constants.kCURRENT_URI) != uri)
         this.setAttribute(Constants.kCURRENT_URI, uri);
 
-      const favIconUri = this.$TST.getAttribute(Constants.kCURRENT_FAVICON_URI) || tab?.favIconUrl;
+      const favIconUri = tab?.favIconUrl;
       if (this.getAttribute(Constants.kCURRENT_FAVICON_URI) != favIconUri)
         this.setAttribute(Constants.kCURRENT_FAVICON_URI, favIconUri);
 

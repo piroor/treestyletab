@@ -26,6 +26,7 @@ export function inspectElement(view, { selector, shadow, events }) {
     scrollTopMax: element.scrollTopMax,
     height:       rect.height,
     src:          element.getAttribute('src'),
+    attributes:   Object.fromEntries(Array.from(element.attributes, attribute => [attribute.name, attribute.value])),
     style:        element.getAttribute('style'),
     center:       { x: center.clientX, y: center.clientY },
   };

@@ -512,7 +512,7 @@ export class TreeItemElement extends HTMLElement {
       if (this.getAttribute(Constants.kCURRENT_URI) != uri)
         this.setAttribute(Constants.kCURRENT_URI, uri);
 
-      const favIconUri = this.$TST.getAttribute(Constants.kCURRENT_FAVICON_URI) || tab?.favIconUrl;
+      const favIconUri = tab?.favIconUrl;
       if (this.getAttribute(Constants.kCURRENT_FAVICON_URI) != favIconUri)
         this.setAttribute(Constants.kCURRENT_FAVICON_URI, favIconUri);
 
@@ -555,6 +555,15 @@ export class TreeItemElement extends HTMLElement {
   set favIconUrl(url) {
     if (this.substanceElement)
       this.substanceElement.favIconUrl = url;
+    // The attribute is not kept in $TST.attributes to avoid holding and
+    // exchanging the same (possibly long data: URI) value many times.
+    if (url) {
+      if (this.getAttribute(Constants.kCURRENT_FAVICON_URI) != url)
+        this.setAttribute(Constants.kCURRENT_FAVICON_URI, url);
+    }
+    else {
+      this.removeAttribute(Constants.kCURRENT_FAVICON_URI);
+    }
   }
 
   get overflow() {

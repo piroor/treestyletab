@@ -2,6 +2,7 @@
 // observe tabs. Test procedures themselves are written in the Node side.
 import { configs } from '/common/common.js';
 import * as Constants from '/common/constants.js';
+import * as TabsUpdate from '/common/tabs-update.js';
 import * as TSTAPI from '/common/tst-api.js';
 import { Tab } from '/common/TreeItem.js';
 import { inspectElement, dragElement, dragAndDrop } from './test-dom-operations.js';
@@ -236,6 +237,12 @@ export const commands = {
     if (!view)
       throw new Error('no sidebar page');
     setTimeout(() => view.location.reload(), 0);
+  },
+  // Applies a new favicon to a tab as if it was notified by Firefox.
+  async setFavIconUrl({ tabId, favIconUrl }) {
+    const tab = Tab.get(tabId);
+    tab.favIconUrl = favIconUrl;
+    TabsUpdate.updateTab(tab, { favIconUrl });
   },
   async reload() {
     setTimeout(() => browser.runtime.reload(), 500);

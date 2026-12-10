@@ -32,7 +32,7 @@ function log(...args) {
   internalLogger('background/background-cache', ...args);
 }
 
-const kCONTENTS_VERSION = 5;
+const kCONTENTS_VERSION = 6;
 
 let mActivated = false;
 const mCaches = {};
