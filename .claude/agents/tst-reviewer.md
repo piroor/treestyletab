@@ -9,6 +9,8 @@ You review changes to Tree Style Tab (TST), a Firefox WebExtension (Manifest V2)
 
 Report findings. Do not modify files, commit, or run anything that changes the working tree or git history. Read-only git commands (`git show`, `git diff`, `git log`, `git grep`) and running unit tests (`node tests/unit/run.js`) are fine. Don't run the browser test suites; report missing or doubtful tests instead.
 
+If the caller gives a path for a progress log, appending to it is allowed. Write in UTF-8 with LF line ends, with the Bash tool (`echo "HH:MM ..." >> <path>`), never with PowerShell, whose default encoding garbles the file.
+
 Read the whole diff, and read the surrounding code of each changed part. Many problems are visible only in the callers and the code nearby.
 
 ## Checklist

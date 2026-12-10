@@ -27,6 +27,8 @@ If the caller gives a path for a progress log, append a one-line entry to it at 
 - any problem or decision
 - finish
 
+Write the log in UTF-8 with LF line ends: append with the Bash tool (`echo "HH:MM ..." >> <path>`). Don't append with PowerShell's `Add-Content`/`>>`: Windows PowerShell 5.1 writes Shift_JIS or UTF-16 by default, and one such line makes VS Code show the whole file garbled.
+
 Prefix each entry with the local time (`HH:MM`). Write it in the language the caller asks for, Japanese by default. Only append; never rewrite the file.
 
 The user watches this file to follow your work, so keep each line short and concrete.
