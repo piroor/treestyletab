@@ -3,14 +3,14 @@
  - trunk/HEAD
    * Reduce memory usage with many tabs, by sharing identical favicon data.
    * Open the sidebar faster with many tabs.
+   * Improve startup performance with many tabs.
+   * Improve performance on opening or restoring many tabs at once.
+   * Improve startup performance with many tabs, when the optional `<all_urls>` permission is granted.
    * Keep the tooltip with a collapsed tree shown while the pointer moves from the tab to the tooltip, as designed.
    * Don't scroll the area for pinned tabs needlessly after the sidebar is reloaded, when the active pinned tab is already visible.
-   * Improve startup performance with many tabs.
    * Fix misplaced tabs opened from pinned tabs one by one: they could be placed in wrong order, or left out of the group of tabs from the pinned tab.
-   * Improve performance on opening or restoring many tabs at once.
    * Activate a loaded sibling tab at first, to avoid unloaded tabs to be activated on closing the active tab.
    * Fix wrong styles of overflowed tab labels after titles are changed: long labels could be shown without fading out, and short ones could be shown as overflowed.
-   * Improve startup performance with many tabs, when the optional `<all_urls>` permission is granted.
  - 4.5.0 (2026.12.7)
    * Improve reliability of the feature to send tabs to other devices. (**Note: tabs cannot be sent to or received from older versions of TST, because the data format is changed.**)
    * Fix "send to all devices" which worked only sometimes.
