@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+ - 4.5.1 (2026.12.10)
    * Reduce memory usage with many tabs, by sharing identical favicon data.
    * Open the sidebar faster with many tabs.
    * Improve startup performance with many tabs.
