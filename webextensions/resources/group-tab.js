@@ -50,7 +50,7 @@ window.addEventListener('DOMContentLoaded', async function prepare(_event, retry
       if (matched)
         title = decodeURIComponent(matched[1]);
     }
-    return title || browser.i18n.getMessage('groupTab_label_default');
+    return title || '';
   }
 
   function setTitle(title) {
@@ -294,7 +294,7 @@ window.addEventListener('DOMContentLoaded', async function prepare(_event, retry
     window.setTitle    = window.setTitle || setTitle;
     window.updateTree  = window.updateTree || updateTree;
 
-    const messageKeys = l10n.collectUsedKeys(document.documentElement);
+    const messageKeys = ['groupTab_label_default', ...l10n.collectUsedKeys(document.documentElement)];
     const [themeDeclarations, contextualIdentitiesColorInfo, configs, userStyleRules, messages, animationEnabled] = await Promise.all([
       CrossContextMessaging.sendMessage({
         type: 'treestyletab:get-theme-declarations'
@@ -324,6 +324,9 @@ window.addEventListener('DOMContentLoaded', async function prepare(_event, retry
     ]);
 
     l10n.updateDocument(messages);
+
+    if (!getTitle())
+      setTitle(messages.groupTab_label_default);
 
     const contextualIdentitiesMarkerDeclarations = Object.keys(contextualIdentitiesColorInfo.colors).map(id =>
       `#tabs a[data-cookie-store-id="${id}"] .contextual-identity-marker {

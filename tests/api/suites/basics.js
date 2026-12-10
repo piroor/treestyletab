@@ -65,6 +65,27 @@ export async function testReady(t) {
 }
 testReady.freshDevice = true;
 
+export async function testGroupTabKeptAfterReload(t, { params }) {
+  await t.openTabs(`
+    A
+    B
+  `);
+  const item = await t.operate('group-tabs', { tabs: ['A', 'B'].map(name => t.id(name)), ...params });
+  t.ids.set('G', item.id);
+  await t.sleep(1000); // wait until the page is initialized
+  await reloadTST(t);
+  await t.assertTree(`
+    G
+      A
+      B
+  `);
+}
+testGroupTabKeptAfterReload.params = {
+  'with title':    { params: { title: 'G' } },
+  'without title': { params: {} },
+};
+testGroupTabKeptAfterReload.freshDevice = true;
+
 // The response must be rejected regardless of pages of TST opened. Firefox
 // resolves it instead, if any page listening messages from other addons doesn't
 // keep it pending.
