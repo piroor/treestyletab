@@ -52,11 +52,12 @@ export async function testTooltipFollowsPermission(t) {
 const MOUSELEAVE_MAX_DELAY = 500;
 
 // Sets up collapsed trees whose panel is rendered in the sidebar page, and
-// returns helpers to operate them.
-async function prepareCollapsedTrees(t, tree) {
+// returns helpers to operate them. "maxDelay" is the delay to hide the panel
+// after the pointer leaves.
+async function prepareCollapsedTrees(t, tree, { maxDelay = MOUSELEAVE_MAX_DELAY } = {}) {
   await t.configure({
     showCollapsedDescendantsByTooltip:          true,
-    showCollapsedDescendantsMouseleaveMaxDelay: MOUSELEAVE_MAX_DELAY,
+    showCollapsedDescendantsMouseleaveMaxDelay: maxDelay,
     tabPreviewTooltipRenderIn:                  1, // kIN_CONTENT_PANEL_RENDER_IN_SIDEBAR
     tabPreviewTooltipDelayMsec:                 0,
   });
@@ -84,11 +85,11 @@ async function prepareCollapsedTrees(t, tree) {
   const substance = name => `#tab-${t.id(name)} tab-item-substance`;
   return {
     isPanelOpen,
-    enter: name => dispatch(substance(name), 'mouseenter'),
-    leave: name => dispatch(substance(name), 'mouseleave'),
-    leaveTabbar: () => dispatch('#tabbar', 'mouseleave'),
-    waitForOpen: message => t.waitFor(isPanelOpen, open => open, 5000).then(open => assert(open, message)),
-    waitForClosed: message => t.waitFor(async () => !(await isPanelOpen()), closed => closed, 3000).then(closed => assert(closed, message)),
+    enter:         name => dispatch(substance(name), 'mouseenter'),
+    leave:         name => dispatch(substance(name), 'mouseleave'),
+    leaveTabbar:   () => dispatch('#tabbar', 'mouseleave'),
+    waitForOpen:   message => t.waitFor(isPanelOpen, open => open, 5000).then(open => assert(open, message)),
+    waitForClosed: message => t.waitFor(async () => !(await isPanelOpen()), closed => closed, 3000 + maxDelay).then(closed => assert(closed, message)),
   };
 }
 
@@ -98,10 +99,12 @@ async function prepareCollapsedTrees(t, tree) {
 // reset after the panel is shown.
 export async function testTooltipOfCollapsedTreeIsKeptAfterLeave(t) {
   try {
+    // The delay is long enough to check the panel after some operations via
+    // the browser, which can take a long time under load.
     const { isPanelOpen, enter, leave, leaveTabbar, waitForOpen, waitForClosed } = await prepareCollapsedTrees(t, `
       A
         B
-    `);
+    `, { maxDelay: 2000 });
     await enter('A');
     await waitForOpen('the panel should be shown when the pointer enters the collapsed tree');
 
