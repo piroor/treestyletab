@@ -19,6 +19,7 @@ import {
 
 import * as ApiTabs from '/common/api-tabs.js';
 import * as Constants from '/common/constants.js';
+import { internFavIcon } from '/common/favicon-pool.js';
 import * as TabsInternalOperation from '/common/tabs-internal-operation.js';
 import * as TabsStore from '/common/tabs-store.js';
 import * as TabsUpdate from '/common/tabs-update.js';
@@ -1363,8 +1364,9 @@ BackgroundConnection.onMessage.addListener(async message => {
       if (!tab ||
           !lastMessage)
         return;
-      tab.favIconUrl = lastMessage.favIconUrl;
-      tab.$TST.favIconUrl = lastMessage.favIconUrl;
+      const favIconUrl = internFavIcon(lastMessage.favIconUrl);
+      tab.favIconUrl = favIconUrl;
+      tab.$TST.favIconUrl = favIconUrl;
     }; break;
 
     case Constants.kCOMMAND_NOTIFY_TAB_SOUND_STATE_UPDATED: {

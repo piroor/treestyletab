@@ -28,6 +28,7 @@ import * as Constants from './constants.js';
 import * as ContextualIdentities from './contextual-identities.js';
 import * as SidebarConnection from './sidebar-connection.js';
 import * as TabsStore from './tabs-store.js';
+import { internFavIcon } from './favicon-pool.js';
 import * as UniqueId from './unique-id.js';
 
 import Window from './Window.js';
@@ -3299,6 +3300,10 @@ export class Tab extends TreeItem {
     const trackedTab = Tab.get(tab.id);
     if (trackedTab)
       tab = trackedTab;
+    // Share the value of the object actually used as the tab. Don't create
+    // the property for objects which don't have it.
+    if (tab.favIconUrl)
+      tab.favIconUrl = internFavIcon(tab.favIconUrl);
     tab.$TST = trackedTab?.$TST || new Tab(tab);
     // The request to the background is skipped if the unique id is already
     // known (imported from the background), because requesting it for each tab
@@ -3352,6 +3357,12 @@ export class Tab extends TreeItem {
     // Tab.track() replaces $TST of a tab not tracked yet with a new one, so
     // the exported data must be kept before tracking.
     const exportedTreeItems = exportedTabs.map(exportedTab => exportedTab.$TST);
+    // Tab.track() may ignore the given object if the tab is already tracked,
+    // and apply() copies values of exported tabs to the tracked tabs.
+    for (const exportedTab of exportedTabs) {
+      if (exportedTab.favIconUrl)
+        exportedTab.favIconUrl = internFavIcon(exportedTab.favIconUrl);
+    }
     const track = (exportedTab, index) => Tab.track(exportedTab, {
       existing: true,
       uniqueId: exportedTreeItems[index].uniqueId?.id,

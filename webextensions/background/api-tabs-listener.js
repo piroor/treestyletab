@@ -36,6 +36,7 @@ import {
 } from '/common/common.js';
 import * as ApiTabs from '/common/api-tabs.js';
 import * as Constants from '/common/constants.js';
+import { internFavIcon } from '/common/favicon-pool.js';
 import * as SidebarConnection from '/common/sidebar-connection.js';
 import * as TabsInternalOperation from '/common/tabs-internal-operation.js';
 import * as TabsStore from '/common/tabs-store.js';
@@ -295,7 +296,7 @@ async function onUpdated(tabId, changeInfo, tab) {
         continue;
       if (key in updatedTab)
         oldState[key] = updatedTab[key];
-      updatedTab[key] = changeInfo[key];
+      updatedTab[key] = key == 'favIconUrl' ? internFavIcon(changeInfo[key]) : changeInfo[key];
     }
     if (changeInfo.url ||
         changeInfo.status == 'complete') {
