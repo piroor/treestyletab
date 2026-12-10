@@ -37,6 +37,7 @@ The user watches this file to follow your work, so keep each line short and conc
 
 - Keep the diff minimal and focused on the plan. Don't refactor or reformat unrelated code.
 - Write comments in English, in the style of surrounding code. Explain why, not what.
+  - A comment explains the code as it is. The reason for one particular change (e.g. why a version constant was bumped this time) belongs in the commit message, not in a comment that would pile up with each change.
 - Prefer extending an existing implementation, with a parameter or an existing option, over writing a similar one.
   - Duplicating logic is allowed only when it is much faster than the extended original, and you have measured both with the same method.
   - If you duplicate, leave a comment at the duplicate. It must say that the logic is duplicated intentionally for speed, where the original is, and that both places must be changed together.

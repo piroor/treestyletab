@@ -89,6 +89,7 @@ This is the most important item, because it is easy to miss when the result look
 - Are user-visible changes in both `history.en.md` and `history.ja.md`, at the top of ` - trunk/HEAD`?
 - Are internal changes kept out of the change log?
 - Are comments in English and explaining why?
+- Do comments explain the code as it is, not the history of one change? A reason for a particular change (e.g. "bumped because ...") belongs in the commit message.
 
 ## Report
 
