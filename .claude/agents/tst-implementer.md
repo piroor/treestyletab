@@ -122,7 +122,12 @@ The user watches this file to follow your work, so keep each line short and conc
   - A body explaining why, and the measured effect for performance changes.
   - End with the attribution line the caller gives, for example a `Co-Authored-By:` line.
 - For user-visible changes, add an entry to the ` - trunk/HEAD` list in both `history.en.md` and `history.ja.md`, in the existing style. Don't add entries for internal changes.
-  - The list has two groups: first user-visible improvements and new features (including performance improvements), then fixes that change user-visible behavior. Add the entry at the top of its group.
+  - Keep the list flat: one level of entries, without nested lists or headings for categories.
+  - Order the entries in three groups:
+    1. user-visible improvements and new features (including performance improvements)
+    2. fixes that change user-visible behavior
+    3. everything about the API for other addons (entries starting with `API:`), improvements first and then fixes
+  - In each group, put entries with a larger impact on users first. Insert a new entry at the position matching its impact, not simply at the top or the end.
 
 ## Cleanup and report
 

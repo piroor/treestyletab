@@ -86,7 +86,8 @@ This is the most important item, because it is easy to miss when the result look
 
 - Is there one commit per purpose, with no unrelated changes or formatting?
 - Is each message in English, with a subject in the imperative mood and a body explaining why?
-- Are user-visible changes in both `history.en.md` and `history.ja.md`, under ` - trunk/HEAD`, at the top of the right group? Improvements and new features come first, then fixes of user-visible behavior.
+- Are user-visible changes in both `history.en.md` and `history.ja.md`, under ` - trunk/HEAD`, in the same order and as a flat list without nesting?
+- Are the entries in the right order? Improvements and new features come first, then fixes of user-visible behavior, and entries about the API (`API:`) come last, improvements before fixes. In each group, entries with a larger impact on users come first.
 - Are internal changes kept out of the change log?
 - Are comments in English and explaining why?
 - Does a new file of new code have the MPL 2.0 header (as in `webextensions/background/background-cache.js`)? The MPL 1.1/GPL/LGPL block is only for code derived from files under it.
