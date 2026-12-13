@@ -1426,9 +1426,7 @@ export async function getTargetRenderedTabs(message, sender) {
 }
 
 async function getTabsByQueries(queries, { windowId, queryOptions, sender }) {
-  const win = !windowId && await browser.windows.getLastFocused({
-    populate: true
-  }).catch(ApiTabs.createErrorHandler());
+  const win = !windowId && await browser.windows.getLastFocused().catch(ApiTabs.createErrorHandler());
   const activeWindow = TabsStore.windows.get(windowId || win.id) || win;
   const tabs = await Promise.all(queries.map(query => getTabsByQuery(query, { activeWindow, queryOptions, sender }).catch(error => {
     console.error(error);

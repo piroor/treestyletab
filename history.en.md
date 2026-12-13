@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * API: Fix `add-tab-state` which added no state when the states to add were given as `states` instead of `state`. (regression at 4.5.0)
+   * API: Improve performance of requests specifying tabs without a window, like `get-tree` with `tab`, with many tabs.
  - 4.5.1 (2026.12.10)
    * Reduce memory usage with many tabs, by sharing identical favicon data.
    * Open the sidebar faster with many tabs.
