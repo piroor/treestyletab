@@ -285,6 +285,41 @@ testAddAndRemoveTabState.params = {
   'array of states': { state: ['test-state', 'test-another-state'] },
 };
 
+export async function testAddAndRemoveTabStateWithStatesAlias(t, { states }) {
+  const expectedStates = [states].flat();
+  const tabs = [t.id('E'), t.id('G')];
+  await t.operate('add-tab-state', { tabs, states });
+  for (const name of ['E', 'G']) {
+    for (const state of expectedStates) {
+      assert.strictEqual(await hasState(t, name, state), true, `${state} of ${name} must be added`);
+    }
+  }
+  await t.operate('remove-tab-state', { tabs, states });
+  for (const name of ['E', 'G']) {
+    for (const state of expectedStates) {
+      assert.strictEqual(await hasState(t, name, state), false, `${state} of ${name} must be removed`);
+    }
+  }
+}
+testAddAndRemoveTabStateWithStatesAlias.params = {
+  'a state':         { states: 'test-state' },
+  'array of states': { states: ['test-state', 'test-another-state'] },
+};
+
+export async function testChangeTabStateFilteredByStates(t) {
+  const tabs = [t.id('E'), t.id('G')];
+  await t.operate('add-tab-state', { tabs: [t.id('E')], state: 'test-filter' });
+
+  await t.operate('add-tab-state', { tabs, state: 'test-state', states: ['test-filter'] });
+  assert.deepStrictEqual([await hasState(t, 'E', 'test-state'), await hasState(t, 'G', 'test-state')], [true, false],
+                         'only tabs with the state given as "states" must be changed');
+
+  await t.operate('add-tab-state', { tabs: [t.id('G')], state: 'test-state' });
+  await t.operate('remove-tab-state', { tabs, state: 'test-state', states: ['test-filter'] });
+  assert.deepStrictEqual([await hasState(t, 'E', 'test-state'), await hasState(t, 'G', 'test-state')], [false, true],
+                         'only tabs with the state given as "states" must be changed');
+}
+
 export async function testStickTab(t) {
   assert.strictEqual(await t.operate('stick-tab', { tab: t.id('E') }), true);
   assert.strictEqual(await hasState(t, 'E', 'sticky'), true);

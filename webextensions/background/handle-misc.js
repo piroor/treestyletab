@@ -674,6 +674,21 @@ function isSafeReferenceTab(message, sender) {
   return !tab || TSTAPI.isSafeAtIncognito(sender.id, { tab });
 }
 
+// "add-tab-state" and "remove-tab-state" have accepted "states" as an alias of
+// "state", the states to be changed, while "states" is also a parameter to
+// filter target tabs. Without "state", "states" must be treated as the alias,
+// otherwise "add-tab-state" never adds states to tabs without them.
+function getTabStateChangeParams(message) {
+  const statesAsAlias = message.state === undefined && message.states !== undefined;
+  let states = statesAsAlias ? message.states : message.state;
+  if (!Array.isArray(states))
+    states = [states];
+  return {
+    states:        mapAndFilterUniq(states, state => state && String(state) || undefined),
+    targetMessage: statesAsAlias ? { ...message, states: undefined } : message,
+  };
+}
+
 // This must be synchronous and return Promise on demand, to avoid
 // blocking to other listeners.
 function onMessageExternal(message, sender) {
@@ -1094,11 +1109,8 @@ function onMessageExternal(message, sender) {
 
     case TSTAPI.kADD_TAB_STATE:
       return (async () => {
-        const tabs = await TSTAPI.getTargetTabs(message, sender);
-        let states = message.state || message.states;
-        if (!Array.isArray(states))
-          states = [states];
-        states = mapAndFilterUniq(states, state => state && String(state) || undefined);
+        const { states, targetMessage } = getTabStateChangeParams(message);
+        const tabs = await TSTAPI.getTargetTabs(targetMessage, sender);
         if (states.length == 0)
           return true;
         const tabsArray = await doProgressively(
@@ -1119,11 +1131,8 @@ function onMessageExternal(message, sender) {
 
     case TSTAPI.kREMOVE_TAB_STATE:
       return (async () => {
-        const tabs = await TSTAPI.getTargetTabs(message, sender);
-        let states = message.state || message.states;
-        if (!Array.isArray(states))
-          states = [states];
-        states = mapAndFilterUniq(states, state => state && String(state) || undefined);
+        const { states, targetMessage } = getTabStateChangeParams(message);
+        const tabs = await TSTAPI.getTargetTabs(targetMessage, sender);
         if (states.length == 0)
           return true;
         const tabsArray = await doProgressively(
