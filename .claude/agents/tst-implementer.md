@@ -62,6 +62,7 @@ The user watches this file to follow your work, so keep each line short and conc
 - Define UI elements in HTML markup where possible, not by building DOM trees in scripts. Follow `TabGroupMenuPanel.js`.
 - Switch theme-dependent icons and appearance statically in CSS, for example with `:root[data-style="..."]`, not in scripts.
 - Put rules common to all themes in `base.css`.
+- Decide whether to animate with `shouldApplyAnimation()` in `webextensions/common/common.js`, not with `configs.animation` alone. It also respects the reduced motion preference of the system and `configs.animationForce`.
 
 ### Behave like Firefox
 

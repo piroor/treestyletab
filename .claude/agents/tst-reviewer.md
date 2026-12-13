@@ -59,6 +59,7 @@ This is the most important item, because it is easy to miss when the result look
   - HTML markup for UI, as in `TabGroupMenuPanel.js`, rather than DOM built in scripts
   - static CSS, such as `:root[data-style="..."]`, for theme-dependent icons
   - `base.css` for rules common to all themes
+- Is animation decided with `shouldApplyAnimation()` rather than `configs.animation` alone?
 - Are theme files derived from Firefox's code (Nova, Proton) left without restructuring or reformatting? They must stay comparable with upstream.
 - Is the code ES modules only, without `require` / `module.exports`?
 - Do variable names show their meaning in the context? Mixing similar variables, such as filtered and unfiltered lists of tabs, in related calls is a problem.
