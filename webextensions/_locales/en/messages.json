@@ -474,7 +474,7 @@
   "config_style_none_info": { "message": " (*Please decorate everything by yourself via \"Advanced\" => \"User Style Sheet\")" },
 
   "config_applyBrowserThemeColors_label": { "message": "Apply colors of the browser theme to the sidebar" },
-  "config_applyBrowserThemeColors_description": { "message": "*Light colors may be applied to the sidebar if you use the Dark mode with some non-system themes unexpectedly, due to the bug 1542044, then turn this off." },
+  "config_applyBrowserThemeColors_description": { "message": "*Turn this off if only the sidebar is shown with light colors in the dark mode. (Usually this is detected automatically.)" },
 
   "config_colorScheme_caption": { "message": "Color scheme:" },
   "config_colorScheme_photon": { "message": "Photon" },
