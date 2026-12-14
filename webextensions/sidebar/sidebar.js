@@ -458,7 +458,10 @@ async function applyBrowserTheme(theme = null) {
   theme ||= await browser.theme.getCurrent(mTargetWindow);
   log('applying theme ', theme);
 
-  const browserThemeStyle = await BrowserTheme.generateThemeDeclarations(theme);
+  // Decide it only once, because it depends on the current color scheme which
+  // can be changed while we are waiting for something.
+  const applicableTheme = BrowserTheme.getApplicableTheme(theme);
+  const browserThemeStyle = await BrowserTheme.generateThemeDeclarations(applicableTheme);
   // Apply theme color at first, to use given colors as the base of following "face-*" colors.
   mBrowserThemeDefinition.textContent = browserThemeStyle;
 
@@ -477,10 +480,9 @@ async function applyBrowserTheme(theme = null) {
     defaultColors,
     browserThemeStyle
   ].join('\n');
-  // This must reflect whether the colors are actually applied, not whether the
-  // theme has colors: the browser theme can be ignored (see getApplicableTheme())
-  // and styles for themed windows are not appropriate in that case.
-  document.documentElement.classList.toggle(Constants.kTABBAR_STATE_LWTHEME_APPLIED, !!BrowserTheme.getApplicableTheme(theme)?.colors);
+  // This must reflect whether the colors are actually applied: the browser
+  // theme can be ignored, and styles for themed windows don't fit in that case.
+  document.documentElement.classList.toggle(Constants.kTABBAR_STATE_LWTHEME_APPLIED, !!applicableTheme?.colors);
 }
 
 function updateContextualIdentitiesStyle() {

@@ -88,20 +88,19 @@ function normalizeTheme(theme) {
 //  * the window is dark (`prefers-color-scheme` of the sidebar and the
 //    background page follows the actual color scheme of the browser window),
 //  * the theme gives colors (otherwise it is not a theme with variants),
-//  * `properties.color_scheme` is neither "dark" nor "system" (these make
-//    Firefox use the dark colors of the "theme" part, or the system colors,
-//    without the variant), and
-//  * the "theme" part itself is light, in both of the frame and the toolbar.
-//    If the "theme" part is dark, the window is dark with or without the
-//    variant, and then we cannot tell whether the variant is applied (and
-//    its colors are dark anyway). Which part decides the color scheme of the
-//    window depends on the version of Firefox (the frame in Firefox 162, the
-//    toolbar in ESR 140), so both of them are examined. The lightness is
-//    calculated in the same way as LightweightThemeConsumer.
-// A theme whose light/dark parts are reversed (the "theme" part has a dark
-// frame and a light toolbar, or the opposite) is not detected, and also
-// colors we cannot parse make us give up detecting. In such a case the
-// option to ignore the browser theme is still available for the user.
+//  * `properties.color_scheme` is neither "dark" nor "system", because
+//    `prefers-color-scheme` can be dark with them (on ESR 140) even if the
+//    light "theme" part is applied, so it is no evidence of the variant, and
+//  * the "theme" part is light in both of the frame and the toolbar. Which of
+//    them decides the color scheme of the window depends on the version of
+//    Firefox (the frame in Firefox 162, the toolbar in ESR 140), so a theme
+//    with only one of them light is deliberately not detected, to avoid
+//    misdetection. The lightness is calculated in the same way as
+//    LightweightThemeConsumer.
+// A theme whose "theme" part is dark and "dark_theme" part is light (reversed)
+// is not detected either, and colors we cannot parse make us give up
+// detecting. In such a case the option to ignore the browser theme is still
+// available for the user.
 const FIREFOX_LUMINANCE_THRESHOLD = 127;
 const isLightColorForFirefox = color => Color.isBrightColor(color, FIREFOX_LUMINANCE_THRESHOLD);
 

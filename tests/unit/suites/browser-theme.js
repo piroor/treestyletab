@@ -3,7 +3,7 @@
 import assert from 'assert';
 import '../lib/environment.js';
 
-const { isDarkVariantApplied } = await import('../../../webextensions/common/browser-theme.js');
+const { isDarkVariantApplied, getApplicableTheme } = await import('../../../webextensions/common/browser-theme.js');
 
 const LIGHT = '#f0f0f4';
 const DARK  = '#1c1b22';
@@ -121,5 +121,39 @@ testDetection.parameters = {
   },
   'unparsable toolbar': {
     theme: lightTheme({ toolbar: 'color-mix(in srgb, white, red)' }), isDarkPreferred: true, expected: false,
+  },
+};
+
+// The sidebar passes the result of getApplicableTheme() to generateThemeDeclarations(),
+// which applies it again.
+export function testApplicableThemeIsIdempotent({ theme, isDark }) {
+  const original = window.matchMedia;
+  window.matchMedia = () => ({ matches: isDark });
+  try {
+    const once = getApplicableTheme(theme);
+    assert.deepStrictEqual(getApplicableTheme(once), once);
+  }
+  finally {
+    window.matchMedia = original;
+  }
+}
+testApplicableThemeIsIdempotent.parameters = {
+  'RGB arrays and gradients, light window': {
+    theme: {
+      colors: { frame: [240, 240, 244], toolbar: [255, 255, 255, 0.5] },
+      images: { additional_backgrounds: [{ 'linear-gradient': '135deg, #fff 0%, #000 100%' }], theme_frame: 'header.png' },
+    },
+    isDark: false,
+  },
+  'RGB arrays and gradients, dark window (ignored)': {
+    theme: {
+      colors: { frame: [240, 240, 244], toolbar: [255, 255, 255, 0.5] },
+      images: { additional_backgrounds: [{ 'linear-gradient': '135deg, #fff 0%, #000 100%' }] },
+    },
+    isDark: true,
+  },
+  'no colors': {
+    theme: { colors: null, images: null },
+    isDark: true,
   },
 };
