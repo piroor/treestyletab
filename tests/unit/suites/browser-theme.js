@@ -127,14 +127,14 @@ testDetection.parameters = {
 // The sidebar passes the result of getApplicableTheme() to generateThemeDeclarations(),
 // which applies it again.
 export function testApplicableThemeIsIdempotent({ theme, isDark }) {
-  const original = window.matchMedia;
-  window.matchMedia = () => ({ matches: isDark });
+  const original = globalThis.window.matchMedia;
+  globalThis.window.matchMedia = () => ({ matches: isDark });
   try {
     const once = getApplicableTheme(theme);
     assert.deepStrictEqual(getApplicableTheme(once), once);
   }
   finally {
-    window.matchMedia = original;
+    globalThis.window.matchMedia = original;
   }
 }
 testApplicableThemeIsIdempotent.parameters = {
@@ -153,7 +153,7 @@ testApplicableThemeIsIdempotent.parameters = {
     isDark: true,
   },
   'no colors': {
-    theme: { colors: null, images: null },
+    theme:  { colors: null, images: null },
     isDark: true,
   },
 };
