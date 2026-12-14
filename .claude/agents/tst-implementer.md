@@ -114,9 +114,10 @@ The user watches this file to follow your work, so keep each line short and conc
 
 - Commit finished work, one commit per purpose. Never push; the maintainer pushes after reviewing. Never amend existing commits.
 - Stage only the files you changed. Unrelated untracked files may exist in the working tree; leave them alone.
-- The pre-commit hook runs `make lint`, and you must never skip it.
-  - On Windows, `make` is unavailable, so run `git commit` in WSL. Write the commands in a script file and run it with `wsl -d Ubuntu -- bash <script>`, with `git -c core.filemode=false`.
-  - If lint fails, fix the problem and commit again.
+- Run `make lint` at the root of the repository before each commit, and confirm that it exits with 0. Don't rely on the pre-commit hook alone: it checks only `webextensions/`, not `tests/`, and it skips lint silently when `node` or `make` is not found.
+  - On Windows, `make` is unavailable, so run both `make lint` and `git commit` in WSL. Write the commands in a script file and run it with `wsl -d Ubuntu -- bash -ic 'bash <script>'`, with `git -c core.filemode=false`. The `-i` is required, because `node` installed with nvm is found only in an interactive shell. On Git Bash, also set `MSYS_NO_PATHCONV=1`.
+  - Never skip the hook. If lint fails, fix the problem and commit again.
+  - Report lint as passed only if you saw its output.
 - Commit messages:
   - English.
   - A short subject in the imperative mood.
