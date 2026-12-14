@@ -477,7 +477,10 @@ async function applyBrowserTheme(theme = null) {
     defaultColors,
     browserThemeStyle
   ].join('\n');
-  document.documentElement.classList.toggle(Constants.kTABBAR_STATE_LWTHEME_APPLIED, !!theme?.colors);
+  // This must reflect whether the colors are actually applied, not whether the
+  // theme has colors: the browser theme can be ignored (see getApplicableTheme())
+  // and styles for themed windows are not appropriate in that case.
+  document.documentElement.classList.toggle(Constants.kTABBAR_STATE_LWTHEME_APPLIED, !!BrowserTheme.getApplicableTheme(theme)?.colors);
 }
 
 function updateContextualIdentitiesStyle() {
