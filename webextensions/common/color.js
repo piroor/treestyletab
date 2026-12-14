@@ -191,9 +191,9 @@ function mixColors(base, over) {
   return { red, green, blue, alpha: 1 };
 }
 
-export function isBrightColor(color) {
+export function isBrightColor(color, threshold = 110) {
   color = parseCSSColor(color);
   // https://searchfox.org/mozilla-central/rev/532e4b94b9e807d157ba8e55034aef05c1196dc9/browser/base/content/browser.js#8200
   const luminance = (color.red * 0.2125) + (color.green * 0.7154) + (color.blue * 0.0721);
-  return luminance > 110;
+  return luminance > threshold;
 }

@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Don't apply light colors to the sidebar in a dark window, when the theme of the browser has both light and dark variants. ([#4010](https://github.com/piroor/treestyletab/issues/4010))
    * API: Improve performance of requests specifying tabs without a window, like `get-tree` with `tab`, with many tabs.
    * API: Fix `add-tab-state` which added no state when the states to add were given as `states` instead of `state`. (regression at 4.5.0)
  - 4.5.1 (2026.12.10)

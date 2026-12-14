@@ -834,7 +834,14 @@ const BASE_ICONS = {
   '24': '/resources/24x24.svg',
   '32': '/resources/32x32.svg',
 };
+let mLastIconUpdateId = 0;
 async function updateIconForBrowserTheme(theme) {
+  // This can be called again before the previous call finishes, for example by
+  // browser.theme.onUpdated and then by the change of the color scheme, and
+  // the earlier call can take more time (to fetch icons) than the later one.
+  // Only the latest call should apply its result.
+  const updateId = ++mLastIconUpdateId;
+
   // generate icons with theme specific color
   const toolbarIcons = {};
   const menuIcons    = {};
@@ -874,6 +881,11 @@ async function updateIconForBrowserTheme(theme) {
       toolbarIcons[size] = `${url}#toolbar-${styleSuffix}`;
       menuIcons[size] = sidebarIcons[size] = `${url}#default-${styleSuffix}`;
     }
+  }
+
+  if (updateId != mLastIconUpdateId) {
+    log('updateIconForBrowserTheme: skip applying icons, outdated');
+    return;
   }
 
   log('updateIconForBrowserTheme: applying icons: ', {

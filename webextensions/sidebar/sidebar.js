@@ -242,14 +242,6 @@ export async function init() {
       window.addEventListener('resize', onResize);
       mTabBar.addEventListener('transitionend', onTransisionEnd);
 
-      browser.theme.onUpdated.addListener(onBrowserThemeChanged);
-
-      // We need to re-calculate mixed colors when the system color scheme is changed.
-      // See also: https://github.com/piroor/treestyletab/issues/2314
-      window.matchMedia('(prefers-color-scheme: dark)').addListener(async _event => {
-        applyBrowserTheme();
-      });
-
       browser.runtime.onMessage.addListener(onMessage);
 
       onBuilt.dispatch();
@@ -354,6 +346,18 @@ async function applyTheme({ style } = {}) {
   ]);
   applyBrowserTheme(theme);
   applyThemePostProcess();
+
+  // These must be registered here, not later in the initialization which takes
+  // more time (waiting for the background page): applyBrowserTheme() above has
+  // already looked at the current color scheme (to detect the variant of the
+  // theme applied in a dark window) and the theme, so a change after that
+  // would be lost.
+  browser.theme.onUpdated.addListener(onBrowserThemeChanged);
+  // We need to re-calculate mixed colors when the system color scheme is changed.
+  // See also: https://github.com/piroor/treestyletab/issues/2314
+  window.matchMedia('(prefers-color-scheme: dark)').addListener(_event => {
+    applyBrowserTheme();
+  });
 
   if (!syncLoaded) {
     await configs.$syncLoaded;

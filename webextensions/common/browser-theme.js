@@ -78,17 +78,71 @@ function normalizeTheme(theme) {
 // and later, e.g. "Dusk" and other "Firefox themes", and "Alpenglow"), and
 // Firefox applies the "dark_theme" variant when the system color scheme is
 // dark. However browser.theme.getCurrent() and browser.theme.onUpdated
-// always return only the "theme" (light) variant, so we cannot know actual
-// colors applied to the browser window in such cases, and the sidebar
-// would be rendered with light colors in a dark window. There is no way to
-// detect this reliably from an extension, so we just provide an option to
-// ignore the browser theme and use our own colors for the current color
-// scheme instead.
+// always return only the "theme" (light) variant, so the dark colors
+// themselves are unavailable for us.
 // See also: https://bugzilla.mozilla.org/show_bug.cgi?id=1542044
+//
+// Instead we detect whether the dark variant is applied, and ignore the
+// browser theme in that case, to use our own colors for the dark color
+// scheme. The dark variant is applied only when:
+//  * the window is dark (`prefers-color-scheme` of the sidebar and the
+//    background page follows the actual color scheme of the browser window),
+//  * the theme gives colors (otherwise it is not a theme with variants),
+//  * `properties.color_scheme` is neither "dark" nor "system" (these make
+//    Firefox use the dark colors of the "theme" part, or the system colors,
+//    without the variant), and
+//  * the "theme" part itself is light, in both of the frame and the toolbar.
+//    If the "theme" part is dark, the window is dark with or without the
+//    variant, and then we cannot tell whether the variant is applied (and
+//    its colors are dark anyway). Which part decides the color scheme of the
+//    window depends on the version of Firefox (the frame in Firefox 162, the
+//    toolbar in ESR 140), so both of them are examined. The lightness is
+//    calculated in the same way as LightweightThemeConsumer.
+// A theme whose light/dark parts are reversed (the "theme" part has a dark
+// frame and a light toolbar, or the opposite) is not detected, and also
+// colors we cannot parse make us give up detecting. In such a case the
+// option to ignore the browser theme is still available for the user.
+const FIREFOX_LUMINANCE_THRESHOLD = 127;
+const isLightColorForFirefox = color => Color.isBrightColor(color, FIREFOX_LUMINANCE_THRESHOLD);
+
+export function isDarkVariantApplied(theme, isDarkPreferred = window.matchMedia('(prefers-color-scheme: dark)').matches) {
+  if (!isDarkPreferred ||
+      !theme?.colors ||
+      ['dark', 'system'].includes(theme.properties?.color_scheme))
+    return false;
+
+  const colors = theme.colors;
+  const frameColor        = colors.frame || colors.accentcolor /* old name */;
+  const toolbarColor      = colors.toolbar;
+  const toolbarTextColor  = colors.toolbar_text || colors.bookmark_text;
+  const inactiveTextColor = colors.tab_background_text || colors.textcolor /* old name */;
+  const hasHeaderImage    = !!(theme.images?.theme_frame || theme.images?.headerURL /* old name */);
+
+  if ([frameColor, toolbarColor, toolbarTextColor, inactiveTextColor].some(color => color && !Color.isParsable(color)))
+    return false;
+
+  const frameAlpha = frameColor ? Color.parseCSSColor(frameColor).alpha : 0;
+  const isFrameLight = hasHeaderImage ?
+    // Firefox looks at the text color if the frame has an image.
+    !isLightColorForFirefox(inactiveTextColor || 'rgb(0, 0, 0)') :
+    // Firefox ignores the alpha of the frame color, but fully transparent one is treated as white.
+    frameAlpha == 0 || isLightColorForFirefox(frameColor);
+
+  const isToolbarLight =
+    toolbarColor && Color.parseCSSColor(toolbarColor).alpha == 1 ? // translucent toolbars like Alpenglow's are not used for the decision
+      isLightColorForFirefox(toolbarColor) :
+      toolbarTextColor ?
+        !isLightColorForFirefox(toolbarTextColor) :
+        isFrameLight;
+
+  return isFrameLight && isToolbarLight;
+}
+
 export function getApplicableTheme(theme) {
   theme = normalizeTheme(theme);
   if (theme &&
-      !configs.applyBrowserThemeColors)
+      (!configs.applyBrowserThemeColors ||
+       isDarkVariantApplied(theme)))
     return { ...theme, colors: null, images: null };
   return theme;
 }
