@@ -39,6 +39,7 @@ import { Tab } from '/common/TreeItem.js';
 
 import * as BackgroundConnection from './background-connection.js';
 import * as GapCanceller from './gap-canceller.js';
+import * as Scroll from './scroll.js';
 import * as SidebarItems from './sidebar-items.js';
 import * as Size from './size.js';
 
@@ -187,6 +188,7 @@ export function reposition(options = {}) {
   log('reposition: ', { maxWidth, faviconized, width, oneTabHeight, maxCol, maxRow, pinnedTabsAreaRatio, allTabsAreaHeight, xOffset, yOffset, mMaxVisibleRows, mAreaHeight });
   log('overflow: mContentsHeight > mAreaHeight : ', mContentsHeight > mAreaHeight);
   SidebarItems.pinnedContainer.classList.toggle('overflow', mContentsHeight > mAreaHeight);
+  Scroll.updateScrollbarSizes(SidebarItems.pinnedContainer);
 }
 
 export function reserveToReposition(options = {}) {

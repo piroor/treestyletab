@@ -100,20 +100,106 @@ body,
 }
 
 
-/* overflow-start-indicator and overflow-end-indicator
-   ref: https://searchfox.org/mozilla-central/rev/1ef947827852125825dda93d8f4f83d1f55739eb/browser/themes/shared/tabs.css#527-563 */
-.overflow-indicator {
-  height: 1.5em;
+/* Tab Overflow: contents of scrollable tab bars fade out at the scrollable edges with a mask, instead of overlaid gradients,
+   so that the fade blends into any kind of background (gradients, images of themes and so on).
+   ref: https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/tabbrowser/tabs.css#2604-2722 */
 
-  &.start {
-    background-image: linear-gradient(to top, transparent, var(--toolbox-background-color));
-    background-position: 0 -0.3em;
-    border-block-start: 0.05em solid rgba(255, 255, 255, 0.2);
+@property --tab-overflow-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tab-overflow-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Widths of the scrollbar at each physical side, given by scroll.js. The scrollbar is placed at the left or the right
+   depending on the direction ("put scrollbar farside from the content area" in base.css), and it is 0 for overlay scrollbars.
+   Upstream uses env(scrollbar-inline-size), but it is not available on Firefox 162 or older. */
+@property --tab-overflow-scrollbar-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --tab-overflow-scrollbar-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Sizes of the areas of sticky tabs, given by scroll.js. They are not inherited to avoid restyling of all tabs. */
+@property --tab-overflow-sticky-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tab-overflow-sticky-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.overflow-indicator {
+  display: none;
+}
+
+#pinned-tabs-container,
+#normal-tabs-container {
+  /* Upstream uses a full tab height, but calculateScrollDeltaForItem() in scroll.js leaves a half of the tab
+     (a third of the tab for pinned tabs) after a tab is scrolled into view, so the fade is as long as that
+     to keep the tab clear of the fade. */
+  --tab-overflow-fade-length: calc(var(--tab-size) / 2);
+
+  :root.animation & {
+    transition:
+      --tab-overflow-fade-start 150ms ease,
+      --tab-overflow-fade-end 150ms ease;
   }
-  &.end {
-    background-image: linear-gradient(to bottom, transparent, var(--toolbox-background-color));
-    background-position: 0 0.3em;
-    border-block-end: 0.05em solid rgba(255, 255, 255, 0.2);
+
+  &.overflow {
+    /* The first layer is the fade, and the second layer keeps the scrollbar unmasked.
+       Areas of sticky tabs are fully opaque, and the fade starts from their inner edges. */
+    mask-image:
+      linear-gradient(
+        to bottom,
+        black var(--tab-overflow-sticky-start),
+        transparent var(--tab-overflow-sticky-start),
+        black calc(var(--tab-overflow-sticky-start) + min(var(--tab-overflow-fade-start), 25%)),
+        black max(calc(100% - var(--tab-overflow-sticky-end) - var(--tab-overflow-fade-end)), 75%),
+        transparent calc(100% - var(--tab-overflow-sticky-end)),
+        black calc(100% - var(--tab-overflow-sticky-end))
+      ),
+      linear-gradient(black, black),
+      linear-gradient(black, black);
+    mask-position:
+      0 0,
+      left,
+      right;
+    mask-repeat: no-repeat;
+    mask-size:
+      100% 100%,
+      var(--tab-overflow-scrollbar-left) 100%,
+      var(--tab-overflow-scrollbar-right) 100%;
+  }
+
+  &.overflow.scrolled {
+    --tab-overflow-fade-start: var(--tab-overflow-fade-length);
+  }
+
+  &.overflow:not(.fully-scrolled) {
+    --tab-overflow-fade-end: var(--tab-overflow-fade-length);
+  }
+}
+
+#pinned-tabs-container {
+  --tab-overflow-fade-length: calc(var(--tab-size) / 3);
+
+  :root.faviconize-pinned-tabs & {
+    --tab-overflow-fade-length: calc(var(--faviconized-tab-size) / 3);
   }
 }
 

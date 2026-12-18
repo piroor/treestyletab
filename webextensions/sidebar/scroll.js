@@ -646,8 +646,23 @@ function updateStickyItems(renderableItems, { staticRendering, skipRefreshItems 
   log('updateStickyItems ', stickyItems, { above: [...stickyItemIdsAbove], below: [...stickyItemIdsBelow] });
   mLastStickyItemIdsAbove = stickyItemIdsAbove;
   mLastStickyItemIdsBelow = stickyItemIdsBelow;
+  updateStickyAreaSizes(stickyItemIdsAbove.size * itemSize, stickyItemIdsBelow.size * itemSize);
 
   return stickyItems;
+}
+
+// The mask to fade out tabs at edges of the scroll box (see nova.css) needs to know sizes of areas of sticky tabs,
+// because sticky tabs must be kept opaque and the fade must start from inner edges of those areas.
+// Custom properties are updated only when the value is changed, to reduce needless style computation.
+function updateStickyAreaSizes(sizeAbove, sizeBelow) {
+  if (updateStickyAreaSizes.lastSizeAbove !== sizeAbove) {
+    updateStickyAreaSizes.lastSizeAbove = sizeAbove;
+    mNormalScrollBox.style.setProperty('--tab-overflow-sticky-start', `${sizeAbove}px`);
+  }
+  if (updateStickyAreaSizes.lastSizeBelow !== sizeBelow) {
+    updateStickyAreaSizes.lastSizeBelow = sizeBelow;
+    mNormalScrollBox.style.setProperty('--tab-overflow-sticky-end', `${sizeBelow}px`);
+  }
 }
 
 function getScrollBoxFor(item, { allowFallback } = {}) {
@@ -1227,6 +1242,7 @@ function reserveToUpdateScrolledState(scrollBox) {
     const fullyScrolled = scrollBox.$scrollTop == scrollBox.$scrollTopMax;
     scrollBox.classList.toggle(Constants.kTABBAR_STATE_SCROLLED, scrolled);
     scrollBox.classList.toggle(Constants.kTABBAR_STATE_FULLY_SCROLLED, fullyScrolled);
+    updateScrollbarSizes(scrollBox);
 
     if (scrollBox == mNormalScrollBox) {
       mTabBar.classList.toggle(Constants.kTABBAR_STATE_SCROLLED, scrolled);
@@ -1235,6 +1251,24 @@ function reserveToUpdateScrolledState(scrollBox) {
 
     Size.updateContainers();
   });
+}
+
+// The mask to fade out tabs at edges of the scroll box (see nova.css) must keep the scrollbar unmasked, so it needs to know
+// widths of the scrollbar at each side. The widths are measured only when the box starts or stops overflowing or the direction is changed, to avoid needless layout
+// computation while scrolling.
+export function updateScrollbarSizes(scrollBox) {
+  const overflow = scrollBox.classList.contains(Constants.kTABBAR_STATE_OVERFLOW);
+  // The side of the scrollbar depends on the direction (see "put scrollbar farside from the content area" in base.css).
+  const rootClasses = document.documentElement.classList;
+  const state = `${overflow}/${rootClasses.contains('regular')}/${rootClasses.contains('rtl')}`;
+  if (scrollBox.$lastStateForScrollbarSizes === state)
+    return;
+  scrollBox.$lastStateForScrollbarSizes = state;
+  // clientLeft includes the scrollbar placed at the left side.
+  const left = overflow ? scrollBox.clientLeft : 0;
+  const right = overflow ? scrollBox.offsetWidth - scrollBox.clientWidth - left : 0;
+  scrollBox.style.setProperty('--tab-overflow-scrollbar-left', `${left}px`);
+  scrollBox.style.setProperty('--tab-overflow-scrollbar-right', `${right}px`);
 }
 
 function reserveToSaveScrollPosition() {

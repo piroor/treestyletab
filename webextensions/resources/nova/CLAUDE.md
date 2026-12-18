@@ -39,14 +39,17 @@ source, so that an AI agent such as Claude Code can reproduce it.
 
 (Both directories are `webextensions/<path above>`.) `nova.css` itself is not in this table; see above.
 
-Some parts of `nova.css` and `tabs.css` follow Firefox's code of the container tab (contextual identity) too, so check
-them on updates, even though their files are not simply copied:
+Some parts of `nova.css` and `tabs.css` follow Firefox's code of the container tab (contextual identity) and the fade of the
+scrollable tab bar too, so check them on updates, even though their files are not simply copied:
 
 - The "contextual identity (aka Container Tab) in tabs" section of `nova.css` reflects the line of container tabs
   in `browser/themes/shared/tabbrowser/tabs.css` (the rules for `.tab-context-line`, and the tokens
   `--tab-context-line-*` which are copied to `:root` of `sidebar/styles/nova/tabs.css`), and the colors
   `--identity-color` in `browser/components/contextualidentity/content/usercontext.css`
   (as `--contextual-identity-color-*`). The permalinks of the referred revision are in the comments there.
+- The "Tab Overflow" section of `nova.css` reflects the mask to fade out tabs at
+  the edges of the scrollable tab bar in `browser/themes/shared/tabbrowser/tabs.css` (the rules for `#tabbrowser-arrowscrollbox`
+  with `overflowing` and `scrolledtostart`/`scrolledtoend` of vertical tabs, "Tab Overflow"). The permalink of the referred revision is in the comment there.
 
 ## The `tokens.css` aggregator
 
