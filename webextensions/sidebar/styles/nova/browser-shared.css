@@ -30,14 +30,14 @@
     --toolbox-background-image: var(--toolbox-background-gradient);
   }
 
-  &.lwthenme-applied/*[lwtheme]*/ {
+  &.lwtheme-applied/*[lwtheme]*/ {
     --toolbox-background-image: var(--lwt-additional-images);
     --toolbox-background-repeat: var(--lwt-background-tiling);
     --toolbox-background-position: var(--lwt-background-alignment);
     --toolbox-background-size: var(--lwt-background-size);
   }
 
-  &.lwthenme-applied/*[lwtheme-image]*/ {
+  &.lwtheme-applied/*[lwtheme-image]*/ {
     /* When a theme defines both theme_frame and additional_backgrounds, show
        the latter atop the former. */
     --toolbox-background-image: var(--lwt-header-image), var(--lwt-additional-images);
@@ -71,7 +71,7 @@
     --inactive-window-transition: 0s;
   }
 
-  &.lwthenme-applied/*[lwtheme]*/ {
+  &.lwtheme-applied/*[lwtheme]*/ {
     /* Theme colors don't need to use design tokens. */
     /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens */
     color: var(--lwt-text-color);
