@@ -91,7 +91,7 @@ This is the most important item, because it is easy to miss when the result look
 - Are the entries in the right order? Improvements and new features come first, then fixes of user-visible behavior, and entries about the API (`API:`) come last, improvements before fixes. In each group, entries with a larger impact on users come first.
 - Are internal changes kept out of the change log?
 - Are comments in English and explaining why?
-- Does a new file of new code have the MPL 2.0 header (as in `webextensions/background/background-cache.js`)? The MPL 1.1/GPL/LGPL block is only for code derived from files under it.
+- Does a new file of new code have the MPL 2.0 header (as in `webextensions/background/background-cache.js`)? The MPL 1.1/GPL/LGPL block is only for code derived from files under it. Files under `tests/` are included (`.json` and `.md` are not).
 - Do comments explain the code as it is, not the history of one change? A reason for a particular change (e.g. "bumped because ...") belongs in the commit message.
 
 ## Report
