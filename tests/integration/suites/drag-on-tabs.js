@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Tests of the API for other addons to follow dragging on tabs:
 // https://github.com/piroor/treestyletab/wiki/API-for-other-addons
 // The sidebar receives mouse events while the button is pressed, even outside of

@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Sharing of identical favicon strings.
 // Identity of strings is not observable in JavaScript, so sharing is verified
 // with the size of the pool: the value of the same string is not added again.

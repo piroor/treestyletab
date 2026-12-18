@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Tests of the height of the area for pinned tabs. Each pinned tab is a row, with
 // "faviconizePinnedTabs: false". Resizing with the mouse is emulated with
 // synthesized events: see also tests/integration/suites/resize.js.

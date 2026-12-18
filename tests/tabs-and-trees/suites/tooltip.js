@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Tests of tooltips of tabs, which depend on the permission for all URLs. The
 // sidebar page is opened in another window, instead of the actual sidebar.
 import assert from 'assert';

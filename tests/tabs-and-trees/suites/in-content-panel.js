@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // The panel rendered in web pages (or in the sidebar) can be destroyed at any
 // time, even while it is still being shown. No error must be raised by that.
 import assert from 'assert';

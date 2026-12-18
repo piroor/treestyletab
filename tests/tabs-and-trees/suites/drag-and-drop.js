@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Tests of dropping on the sidebar. The sidebar page is opened in another window,
 // and drag and drop operations are emulated with synthesized events, because drag
 // sessions cannot be started by emulated mouse operations.

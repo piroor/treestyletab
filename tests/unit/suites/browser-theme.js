@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Detection of the dark variant of the browser theme applied in a dark window.
 // The rule is based on observations of Firefox 162 and ESR 140, see the comment in browser-theme.js.
 import assert from 'assert';

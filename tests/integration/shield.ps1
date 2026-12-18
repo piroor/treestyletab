@@ -1,3 +1,7 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
 # Shows an empty window which accepts no drop, to drop things on outside of
 # Firefox safely: dropping on the desktop or other applications may have side
 # effects. The position and the size are given in physical pixels.

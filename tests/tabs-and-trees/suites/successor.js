@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Tests of the tab to be activated when the active tab is closed or hidden.
 const inTree = (t, configs = {}) => t.configure({
   successorTabControlLevel: t.k.kSUCCESSOR_TAB_CONTROL_IN_TREE,

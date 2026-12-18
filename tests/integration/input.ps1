@@ -1,3 +1,7 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
 # Sends real mouse and keyboard input, following commands given as lines via
 # stdin. Each command is answered with a line "ok ..." or "error ...".
 $ErrorActionPreference = 'Stop'

@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Test only module for tests of tabs and trees: commands to operate and to
 // observe tabs. Test procedures themselves are written in the Node side.
 import { configs } from '/common/common.js';

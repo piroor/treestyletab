@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Operations of tests of features to send tabs to other devices. Two instances
 // of Firefox work as two devices, and Firefox Sync is emulated by copying items
 // of storage.sync between them.

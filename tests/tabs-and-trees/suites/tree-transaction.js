@@ -1,3 +1,9 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
 // Tests of synchronization of the tree to sidebars, while changes are grouped
 // into a transaction. Sidebar pages are opened in other windows, instead of the
 // actual sidebars.
