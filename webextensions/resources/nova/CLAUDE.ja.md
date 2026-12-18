@@ -39,6 +39,15 @@ Claude Code などの AI エージェントが再現できるようにまとめ�
 (どちらのディレクトリも `webextensions/<上記のパス>` である。)`nova.css` 自体はこの表に含まれない。前述の
 通り。
 
+`nova.css` と `tabs.css` の一部は、単純な複製ではないものの、Firefox のコンテナータブ（contextual identity）に
+関するコードにも追従している。更新時にはそれらも確認すること。
+
+- `nova.css` の「contextual identity (aka Container Tab) in tabs」の節は、`browser/themes/shared/tabbrowser/tabs.css`
+  にあるコンテナータブの線（`.tab-context-line` のルールと、`sidebar/styles/nova/tabs.css` の `:root` に複製した
+  `--tab-context-line-*` トークン）と、`browser/components/contextualidentity/content/usercontext.css` の色
+  `--identity-color`（`--contextual-identity-color-*` として）を反映している。参照したリビジョンのパーマリンクは
+  その箇所のコメントにある。
+
 ## `tokens.css` 集約ファイル
 
 `webextensions/resources/nova/tokens.css` は、Firefox からの流用ではない TST 独自の小さなファイルで、上記の

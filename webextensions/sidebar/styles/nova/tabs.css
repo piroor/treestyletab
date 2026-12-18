@@ -17,6 +17,14 @@
   &.mac/*@media (-moz-platform: macos)*/ {
     --tab-vertical-scrollbar-color: color-mix(in srgb, currentColor 26%, transparent) transparent;
   }
+
+  /* Sizing and positioning of the container tab line. */
+  /*@media -moz-pref("browser.nova.enabled") {*/
+    --tab-context-line-thickness: 2px;
+    --tab-context-line-gap: 2px;
+    --tab-context-line-short-length: 16px;
+    --tab-context-line-outer-offset: calc(-1 * (var(--tab-context-line-gap) + var(--tab-context-line-thickness)));
+  /*}*/
 }
 
 /*.tab-background {*/

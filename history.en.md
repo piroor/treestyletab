@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Follow the new design of container tabs of Firefox with the Nova style: the line is placed outside of the tab with a gap, colors are updated, and the border of the selected tab and the outline of multiselected tabs take the color of the container.
    * Don't apply light colors to the sidebar in a dark window, when the theme of the browser has both light and dark variants. ([#4010](https://github.com/piroor/treestyletab/issues/4010))
    * Fix wrong appearance of the sidebar with the Nova style, when applying colors of the browser theme is turned off and a theme is used.
    * API: Improve performance of requests specifying tabs without a window, like `get-tree` with `tab`, with many tabs.

@@ -287,10 +287,11 @@ tab-item:is(:hover, .has-active-substance) tab-item-substance.split-substances-c
 #subpanel-selector-anchor:hover::before {
   background: var(--tab-surface);
   border-radius: var(--tab-border-radius);
-  inset-block-start: var(--tab-visual-padding);
+  /* --tab-context-line-clearance-* are defined only for container tabs: the pill must leave room for the line. */
+  inset-block-start: max(var(--tab-visual-padding), var(--tab-context-line-clearance-block-start, 0px));
   inset-block-end: var(--tab-visual-padding);
-  inset-inline-start: var(--tab-visual-padding);
-  inset-inline-end: var(--tab-visual-padding);
+  inset-inline-start: max(var(--tab-visual-padding), var(--tab-context-line-clearance-inline-start, 0px));
+  inset-inline-end: max(var(--tab-visual-padding), var(--tab-context-line-clearance-inline-end, 0px));
 }
 #subpanel-selector-anchor:hover::before {
   --tab-visual-padding: 0;
@@ -465,39 +466,121 @@ tab-item:not(.faviconized).subtree-collapsed tab-item-substance.all-descendants-
   display: none;
 }
 
-/* contextual identity marker in tabs */
+/* contextual identity (aka Container Tab) in tabs */
 
-tab-item .contextual-identity-marker {
-  --tab-context-line-block-offset: calc(((var(--tab-size) - var(--favicon-size)) / 2 - var(--contextual-identity-marker-size)) / 2);
-  border-radius: var(--border-radius-xsmall);
-  height: var(--contextual-identity-marker-size);
-  inset-inline: anchor(start) anchor(end);
-  inset-block: anchor(start) auto;
-  margin-block-start: var(--tab-context-line-block-offset);
-  margin-inline: 1.2em;
-  position: absolute;
-  position-anchor: --tab-pill;
-  width: auto;
+/* Colors of containers. Plain :root rules here are overridden by user style rules which come later in sidebar.html,
+   and override ones in #contextual-identity-styling which come earlier.
+   ref: https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/components/contextualidentity/content/usercontext.css#12-96
+   The names turquoise and toolbar are WebExtensions names of cyan and gray. */
+:root {
+  --contextual-identity-color-blue: light-dark(var(--color-blue-50), var(--color-blue-40));
+  --contextual-identity-color-cyan: var(--color-cyan-40);
+  --contextual-identity-color-turquoise: var(--contextual-identity-color-cyan);
+  --contextual-identity-color-green: light-dark(var(--color-green-50), var(--color-green-40));
+  --contextual-identity-color-yellow: var(--color-yellow-30);
+  --contextual-identity-color-orange: var(--color-orange-40);
+  --contextual-identity-color-red: var(--color-red-40);
+  --contextual-identity-color-pink: var(--color-pink-40);
+  --contextual-identity-color-purple: var(--color-purple-40);
+  --contextual-identity-color-violet: var(--color-violet-50);
+  --contextual-identity-color-gray: light-dark(var(--color-gray-40), var(--color-gray-15));
+  --contextual-identity-color-toolbar: var(--contextual-identity-color-gray);
 }
-tab-item:not(.faviconized) {
-  tab-item-substance.split-view-main .contextual-identity-marker {
-    margin-inline-start: calc(var(--twisty-size) + 0.25em);
+
+/* The line of container tabs is placed outside of the tab pill, with a gap, instead of inside of the pill.
+   It lies in the bounds of tab-item-substance, because containers of tabs clip overflowing contents and tabs may
+   have no margin, so the pill leaves room for the line with --tab-context-line-clearance-* (see the rule of the pill above).
+   Normal tabs have a vertical line at the inline-end side (the inline-start side with inverted), and faviconized
+   tabs and panes of split views have a horizontal line above the pill.
+   Default tabs and private tabs don't have the class of containers.
+   ref: https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/tabbrowser/tabs.css#1166-1266 */
+
+tab-item-substance[class*="contextual-identity-firefox-container-"] {
+  --tab-context-line-clearance: calc(-1 * var(--tab-context-line-outer-offset));
+
+  :root.regular tab-item:not(.faviconized, .split-view) & {
+    --tab-context-line-clearance-inline-end: var(--tab-context-line-clearance);
   }
 
-  tab-item-substance:not(.active) .contextual-identity-marker {
-    :root.regular:not(.rtl) &,
-    :root.inverted.rtl & {
-      mask-image: linear-gradient(to left, transparent, black var(--tab-label-mask-size));
-    }
+  :root.inverted tab-item:not(.faviconized, .split-view) & {
+    --tab-context-line-clearance-inline-start: var(--tab-context-line-clearance);
+  }
 
-    :root.inverted:not(.rtl) &,
-    :root.regular.rtl & {
-      mask-image: linear-gradient(to right, transparent, black var(--tab-label-mask-size));
+  tab-item.faviconized &,
+  tab-item.split-view &:not(.split-substances-container) {
+    --tab-context-line-clearance-block-start: var(--tab-context-line-clearance);
+  }
+
+  .contextual-identity-marker {
+    /* border guarantees that it's snapped to device pixels */
+    border: 0 solid transparent;
+    border-radius: 0;
+  }
+
+  tab-item:not(.faviconized, .split-view) & .contextual-identity-marker {
+    border-inline-width: calc(var(--tab-context-line-thickness) / 2);
+    height: var(--tab-context-line-short-length);
+    inset-block: 0;
+    margin-block: auto;
+    width: 0;
+  }
+
+  :root.regular tab-item:not(.faviconized, .split-view) & .contextual-identity-marker {
+    border-end-end-radius: var(--tab-context-line-thickness);
+    border-start-end-radius: var(--tab-context-line-thickness);
+    inset-inline: auto 0;
+  }
+
+  :root.inverted tab-item:not(.faviconized, .split-view) & .contextual-identity-marker {
+    border-end-start-radius: var(--tab-context-line-thickness);
+    border-start-start-radius: var(--tab-context-line-thickness);
+    inset-inline: 0 auto;
+  }
+
+  tab-item.faviconized &,
+  tab-item.split-view &:not(.split-substances-container) {
+    .contextual-identity-marker {
+      border-block-width: calc(var(--tab-context-line-thickness) / 2);
+      border-start-end-radius: var(--tab-context-line-thickness);
+      border-start-start-radius: var(--tab-context-line-thickness);
+      height: 0;
+      inset-block: 0 auto;
+      inset-inline: 0;
+      margin-block: 0;
+      margin-inline: auto;
+      width: var(--tab-context-line-short-length);
     }
   }
 }
-tab-item.faviconized .contextual-identity-marker {
-  margin-inline: calc(var(--toolbarbutton-border-radius) * 0.65 / 2);
+
+/* The pill shared by panes of a split view also leaves room for the lines of its panes. */
+tab-item.split-view:has(tab-item-substance[class*="contextual-identity-firefox-container-"]:not(.split-substances-container))
+  tab-item-substance.split-substances-container .background:not(.base) {
+  inset-block-start: calc(-1 * var(--tab-context-line-outer-offset));
+}
+
+/* The border of the selected tab and the outline of multiselected tabs take the color of the container, except in the forced colors mode. */
+:root:not(.forced-colors) tab-item-substance[class*="contextual-identity-firefox-container-"] {
+  --tab-border-color-selected: var(--contextual-identity-color);
+  --tab-border-color-selected-leading: var(--contextual-identity-color);
+  --tab-border-color-selected-trailing: var(--contextual-identity-color);
+  --tab-border-color-accent: var(--contextual-identity-color);
+}
+/* Colors of themed windows are applied via --browser-tab-highlighter, which has a priority to --tab-border-color-selected. */
+:root.lwtheme-applied:not(.forced-colors) tab-item-substance[class*="contextual-identity-firefox-container-"]:is(.active, .bundled-active) .background:not(.base) {
+  outline-color: var(--contextual-identity-color);
+}
+:root.mutiple-highlighted:not(.forced-colors) tab-item-substance.highlighted[class*="contextual-identity-firefox-container-"] {
+  .background:not(.base),
+  &:hover .background:not(.base) {
+    outline-color: var(--contextual-identity-color);
+  }
+}
+/* The pill of highlighted tabs which are neither active nor hovered has no insets, so it must leave room for the line too. */
+:root.mutiple-highlighted tab-item:not(:hover) tab-item-substance.highlighted[class*="contextual-identity-firefox-container-"]:not(.active, .bundled-active) .background:not(.base) {
+  inset-block-start: var(--tab-context-line-clearance-block-start, 0px);
+  inset-inline-start: var(--tab-context-line-clearance-inline-start, 0px);
+  inset-inline-end: var(--tab-context-line-clearance-inline-end, 0px);
 }
 
 .newtab-button {
