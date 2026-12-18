@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-/* https://searchfox.org/firefox-main/rev/073470574580ca3c5d05feddc3fd7b98408e80fc/browser/themes/shared/browser-colors.css */
+/* https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/browser-colors.css */
 
 :root {
   --content-area-shadow: var(--card-box-shadow);
@@ -34,8 +34,9 @@
 
   &.lwtheme-applied/*[lwtheme]:not([theme-in-app])*/ {
     --tabs-navbar-separator-color: light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.3));
+    --color-accent-attention: light-dark(#2ac3a2, #54ffbd);
 
-    /* Upstream now wraps the rest of this block (link-color/-hover/-active, color-accent-attention,
+    /* Upstream now wraps the rest of this block (link-color/-hover/-active,
      * focus-outline-color -- originally documented as: "These colors are for when an AMO LWT is
      * installed, we force blue/cyan for the link/focus colors.") in
      * `@media not -moz-pref("browser.nova.enabled")`: since Nova is always active here, that block never

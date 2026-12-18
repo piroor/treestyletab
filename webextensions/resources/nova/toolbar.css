@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-/* https://searchfox.org/firefox-main/rev/073470574580ca3c5d05feddc3fd7b98408e80fc/toolkit/themes/shared/design-system/src/toolbar.css */
+/* https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/toolkit/themes/shared/design-system/src/toolbar.css */
 
 @layer tokens-foundation {
   /* These tokens are declared inside of tokens-foundation layer so that the

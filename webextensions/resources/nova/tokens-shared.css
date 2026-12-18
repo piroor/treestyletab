@@ -1,15 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-/* https://searchfox.org/firefox-main/rev/073470574580ca3c5d05feddc3fd7b98408e80fc/toolkit/themes/shared/design-system/dist/tokens-shared.css */
+/* https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/toolkit/themes/shared/design-system/dist/tokens-shared.css */
 
 @layer tokens-foundation {
   :root {
     /** background-color **/
     --background-color-box: light-dark(var(--color-white), var(--color-gray-80));
     --background-color-critical: light-dark(var(--color-red-0), var(--color-red-90));
-    --background-color-dimmed: light-dark(color-mix(in srgb, currentColor 12%, transparent), color-mix(in srgb, currentColor 17%, transparent));
-    --background-color-dimmed-further: light-dark(color-mix(in srgb, currentColor 20%, transparent), color-mix(in srgb, currentColor 14%, transparent));
     --background-color-information: light-dark(var(--color-blue-0), var(--color-blue-90));
     --background-color-overlay: var(--color-black-alpha-50);
     --background-color-success: light-dark(var(--color-green-0), var(--color-green-90));
@@ -31,14 +29,45 @@
     --border-width: 1px;
 
     /** box-shadow **/
+    --box-shadow-blur-radius-level-1-layer-1: 1px;
+    --box-shadow-blur-radius-level-1-layer-2: 2px;
+    --box-shadow-blur-radius-level-2-layer-1: 0.75px;
+    --box-shadow-blur-radius-level-2-layer-2: 6px;
+    --box-shadow-blur-radius-level-3-layer-1: 1.5px;
+    --box-shadow-blur-radius-level-3-layer-2: 12px;
+    --box-shadow-blur-radius-level-4-layer-1: 2px;
+    --box-shadow-blur-radius-level-4-layer-2: 16px;
     --box-shadow-color-darker-layer-1: light-dark(rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.2));
     --box-shadow-color-darker-layer-2: light-dark(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.4));
     --box-shadow-color-lighter-layer-1: light-dark(rgba(0, 0, 0, 0.03), rgba(0, 0, 0, 0.15));
     --box-shadow-color-lighter-layer-2: light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.2));
-    --box-shadow-level-1: 0 0 1px var(--box-shadow-color-darker-layer-1), 0 1px 2px var(--box-shadow-color-darker-layer-2);
-    --box-shadow-level-2: 0 0.25px 0.75px var(--box-shadow-color-lighter-layer-1), 0 2px 6px var(--box-shadow-color-lighter-layer-2);
-    --box-shadow-level-3: 0 0.375px 1.5px var(--box-shadow-color-lighter-layer-1), 0 3px 12px var(--box-shadow-color-lighter-layer-2);
-    --box-shadow-level-4: 0 0.5px 2px var(--box-shadow-color-lighter-layer-1), 0 4px 16px var(--box-shadow-color-lighter-layer-2);
+    --box-shadow-level-1:
+      var(--box-shadow-offset-x) var(--box-shadow-offset-y-level-1-layer-1) var(--box-shadow-blur-radius-level-1-layer-1) var(--box-shadow-color-darker-layer-1),
+      var(--box-shadow-offset-x) var(--box-shadow-offset-y-level-1-layer-2) var(--box-shadow-blur-radius-level-1-layer-2) var(--box-shadow-color-darker-layer-2);
+    --box-shadow-level-2:
+      var(--box-shadow-offset-x) var(--box-shadow-offset-y-level-2-layer-1) var(--box-shadow-blur-radius-level-2-layer-1)
+        var(--box-shadow-color-lighter-layer-1),
+      var(--box-shadow-offset-x) var(--box-shadow-offset-y-level-2-layer-2) var(--box-shadow-blur-radius-level-2-layer-2)
+        var(--box-shadow-color-lighter-layer-2);
+    --box-shadow-level-3:
+      var(--box-shadow-offset-x) var(--box-shadow-offset-y-level-3-layer-1) var(--box-shadow-blur-radius-level-3-layer-1)
+        var(--box-shadow-color-lighter-layer-1),
+      var(--box-shadow-offset-x) var(--box-shadow-offset-y-level-3-layer-2) var(--box-shadow-blur-radius-level-3-layer-2)
+        var(--box-shadow-color-lighter-layer-2);
+    --box-shadow-level-4:
+      var(--box-shadow-offset-x) var(--box-shadow-offset-y-level-4-layer-1) var(--box-shadow-blur-radius-level-4-layer-1)
+        var(--box-shadow-color-lighter-layer-1),
+      var(--box-shadow-offset-x) var(--box-shadow-offset-y-level-4-layer-2) var(--box-shadow-blur-radius-level-4-layer-2)
+        var(--box-shadow-color-lighter-layer-2);
+    --box-shadow-offset-x: 0;
+    --box-shadow-offset-y-level-1-layer-1: 0;
+    --box-shadow-offset-y-level-1-layer-2: 1px;
+    --box-shadow-offset-y-level-2-layer-1: 0.25px;
+    --box-shadow-offset-y-level-2-layer-2: 2px;
+    --box-shadow-offset-y-level-3-layer-1: 0.375px;
+    --box-shadow-offset-y-level-3-layer-2: 3px;
+    --box-shadow-offset-y-level-4-layer-1: 0.5px;
+    --box-shadow-offset-y-level-4-layer-2: 4px;
 
     /** button **/
     --button-attention-dot-color: var(--color-accent-attention);
@@ -145,10 +174,10 @@
     --button-text-color-destructive-active: var(--button-text-color-destructive);
     --button-text-color-destructive-disabled: var(--button-text-color-destructive);
     --button-text-color-destructive-selected: var(--button-text-color-destructive-active);
-    --button-text-color-ghost: inherit;
-    --button-text-color-ghost-hover: inherit;
-    --button-text-color-ghost-active: inherit;
-    --button-text-color-ghost-disabled: inherit;
+    --button-text-color-ghost: currentColor;
+    --button-text-color-ghost-hover: currentColor;
+    --button-text-color-ghost-active: currentColor;
+    --button-text-color-ghost-disabled: currentColor;
     --button-text-color-ghost-selected: var(--button-text-color-ghost-active);
     --button-text-color-menu: var(--button-text-color-ghost);
     --button-text-color-menu-hover: var(--button-text-color-ghost-hover);
@@ -236,8 +265,6 @@
     --color-blue-70: oklch(48% 0.2 260);
     --color-blue-80: oklch(41% 0.17 260);
     --color-blue-90: oklch(34% 0.14 260);
-    --color-blue-100: oklch(27% 0.1 260);
-    --color-blue-110: oklch(20% 0.05 260);
     --color-cyan-0: oklch(97% 0.05 205);
     --color-cyan-10: oklch(90% 0.07 205);
     --color-cyan-20: oklch(83% 0.11 205);
@@ -248,8 +275,6 @@
     --color-cyan-70: oklch(48% 0.2 205);
     --color-cyan-80: oklch(41% 0.17 205);
     --color-cyan-90: oklch(34% 0.14 205);
-    --color-cyan-100: oklch(27% 0.1 205);
-    --color-cyan-110: oklch(20% 0.05 205);
     --color-gray-0: #fbfbfe;
     --color-gray-20: #f0f0f4;
     --color-gray-30: #bac2ca;
@@ -269,8 +294,6 @@
     --color-green-70: oklch(48% 0.2 145);
     --color-green-80: oklch(41% 0.17 145);
     --color-green-90: oklch(34% 0.14 145);
-    --color-green-100: oklch(27% 0.1 145);
-    --color-green-110: oklch(20% 0.05 145);
     --color-orange-0: oklch(97% 0.05 50);
     --color-orange-10: oklch(90% 0.1 50);
     --color-orange-20: oklch(86% 0.14 50);
@@ -281,8 +304,6 @@
     --color-orange-70: oklch(48% 0.2 50);
     --color-orange-80: oklch(41% 0.17 50);
     --color-orange-90: oklch(34% 0.14 50);
-    --color-orange-100: oklch(27% 0.1 50);
-    --color-orange-110: oklch(20% 0.05 50);
     --color-pink-0: oklch(97% 0.05 360);
     --color-pink-10: oklch(90% 0.1 360);
     --color-pink-20: oklch(83% 0.14 360);
@@ -293,8 +314,6 @@
     --color-pink-70: oklch(48% 0.2 360);
     --color-pink-80: oklch(41% 0.17 360);
     --color-pink-90: oklch(34% 0.14 360);
-    --color-pink-100: oklch(27% 0.1 360);
-    --color-pink-110: oklch(20% 0.05 360);
     --color-purple-0: oklch(97% 0.05 315);
     --color-purple-10: oklch(90% 0.1 315);
     --color-purple-20: oklch(83% 0.14 315);
@@ -306,7 +325,6 @@
     --color-purple-80: oklch(41% 0.17 315);
     --color-purple-90: oklch(34% 0.14 315);
     --color-purple-100: oklch(27% 0.1 315);
-    --color-purple-110: oklch(20% 0.05 315);
     --color-red-0: oklch(97% 0.05 15);
     --color-red-10: oklch(90% 0.1 15);
     --color-red-20: oklch(83% 0.14 15);
@@ -317,8 +335,6 @@
     --color-red-70: oklch(48% 0.2 15);
     --color-red-80: oklch(41% 0.17 15);
     --color-red-90: oklch(34% 0.14 15);
-    --color-red-100: oklch(27% 0.1 15);
-    --color-red-110: oklch(20% 0.05 15);
     --color-violet-0: oklch(97% 0.05 290);
     --color-violet-10: oklch(90% 0.13 290);
     --color-violet-20: oklch(83% 0.17 290);
@@ -352,7 +368,14 @@
     --color-yellow-80: oklch(41% 0.2 90);
     --color-yellow-90: oklch(34% 0.17 90);
     --color-yellow-100: oklch(27% 0.13 90);
-    --color-yellow-110: oklch(20% 0.08 90);
+    /** dialog **/
+    --dialog-background-color: var(--popup-background-color);
+    --dialog-border-color: var(--popup-border-color);
+    --dialog-border-radius: var(--popup-border-radius);
+    --dialog-box-shadow: var(--popup-box-shadow);
+    --dialog-padding: var(--space-large);
+    --dialog-text-color: var(--popup-text-color);
+
 
     /** focus-outline **/
     --focus-outline: var(--focus-outline-width) solid var(--focus-outline-color);
@@ -399,20 +422,18 @@
     --info-bar-margin: 4px;
 
     /** input **/
+    --input-background-color-disabled: var(--button-background-color-disabled);
+    --input-border: var(--border-width) solid var(--input-border-color);
     --input-border-color: var(--border-color-interactive);
-    --input-folder-gap: var(--space-medium);
+    --input-border-color-disabled: var(--border-color-interactive-disabled);
+    --input-border-radius: var(--border-radius-medium);
     --input-height: var(--size-item-small);
-    --input-search-border-radius: var(--input-text-border-radius);
-    --input-search-icon-size: var(--input-text-icon-size);
-    --input-text-background-color-disabled: var(--button-background-color-disabled);
-    --input-text-border: var(--border-width) solid var(--input-text-border-color);
-    --input-text-border-color: var(--border-color);
-    --input-text-border-color-disabled: var(--border-color-interactive-disabled);
-    --input-text-border-radius: var(--border-radius-medium);
+    --input-icon-size: var(--icon-size-xsmall);
+    --input-min-height: var(--button-min-height);
+    --input-opacity-disabled: var(--button-opacity-disabled);
+    --input-search-border-radius: var(--input-border-radius);
+    --input-search-icon-size: var(--input-icon-size);
     --input-text-color-disabled: var(--input-text-color);
-    --input-text-icon-size: var(--icon-size-xsmall);
-    --input-text-min-height: var(--button-min-height);
-    --input-text-opacity-disabled: var(--button-opacity-disabled);
     --input-width: var(--size-item-small);
 
     /** link **/
@@ -423,6 +444,10 @@
     --link-color-visited: var(--link-color);
     /* Not using --force-outline-offset for links because that's intended for elements with a background, and we only want a slight offset here while not overlapping adjacent text */
     --link-focus-outline-offset: 1px;
+    /** motion **/
+    --motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+    --motion-easing-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
 
     /** opacity **/
     --opacity-deemphasized: 0.8;
@@ -430,28 +455,40 @@
 
     /** panel **/
     --panel-background-color: light-dark(var(--color-white), rgb(66, 65, 77));
-    --panel-background-color-dimmed: var(--background-color-dimmed);
-    --panel-background-color-dimmed-further: var(--background-color-dimmed-further);
-    --panel-border-color: light-dark(rgb(240, 240, 244), rgb(82, 82, 94));
-    --panel-border-radius: var(--border-radius-medium);
+    --panel-border-color: var(--popup-border-color);
+    --panel-border-radius: var(--popup-border-radius);
     --panel-box-shadow: 0 0 var(--panel-box-shadow-margin) hsla(0, 0%, 0%, 0.2);
     --panel-box-shadow-margin: 4px;
+    --panel-footer-background-color: light-dark(color-mix(in srgb, currentColor 12%, transparent), color-mix(in srgb, currentColor 17%, transparent));
+    --panel-footer-text-color: inherit;
     --panel-menuitem-border-radius: var(--border-radius-small);
     /* Block margin must be 0 so that there's always an item highlighted and no dead space when moving the pointer across items. */
     --panel-menuitem-margin: 0 var(--panel-menuitem-margin-inline);
     --panel-menuitem-margin-inline: 8px;
+    --panel-menuitem-motion-duration-hover: var(--toolbarbutton-motion-duration-hover);
+    --panel-menuitem-motion-easing: var(--toolbarbutton-motion-easing);
     --panel-menuitem-padding: var(--panel-menuitem-padding-block) var(--panel-menuitem-padding-inline);
     --panel-menuitem-padding-block: 8px;
     --panel-menuitem-padding-inline: 8px;
+    --panel-motion-duration-enter: 150ms;
+    --panel-motion-duration-exit: 120ms;
+    --panel-motion-duration-fade: 120ms;
+    --panel-motion-easing: var(--motion-easing-emphasized);
+    --panel-motion-scale: 0.96;
+    --panel-motion-translate-y: -4px;
     --panel-padding: 16px;
     --panel-padding-block: 4px;
     --panel-separator-color: color-mix(in srgb, currentColor 25%, transparent);
     --panel-separator-padding: var(--panel-separator-padding-block) var(--panel-separator-padding-inline);
     --panel-separator-padding-block: 4px;
     --panel-separator-padding-inline: 8px;
+    --panel-subview-motion-duration-enter: 185ms;
+    --panel-subview-motion-duration-exit: 130ms;
+    --panel-subview-motion-duration-fade-reduced: 120ms;
+    --panel-subview-motion-duration-parent-exit: 150ms;
+    --panel-subview-motion-easing: var(--motion-easing-emphasized);
+    --panel-subview-motion-easing-fade: var(--motion-easing-standard);
     --panel-text-color: light-dark(var(--color-black), rgb(251, 251, 254));
-    --panel-text-color-dimmed: var(--panel-text-color);
-    --panel-text-color-dimmed-further: var(--panel-text-color);
     --panel-width: initial;
 
     /** popup **/
@@ -459,11 +496,23 @@
     --popup-border-color: light-dark(rgb(240, 240, 244), rgb(82, 82, 94));
     --popup-border-radius: var(--border-radius-medium);
     --popup-box-shadow: var(--box-shadow-level-3);
+    --popup-text-color: var(--text-color);
 
     /** sidebar **/
     --sidebar-background-color: light-dark(white, rgb(28, 27, 34));
     --sidebar-border-color: var(--card-border-color);
+    --sidebar-max-width: 75vw;
+    --sidebar-min-width: 14em;
+    --sidebar-motion-duration-enter: 200ms;
+    --sidebar-motion-duration-exit: 160ms;
+    --sidebar-motion-easing: var(--motion-easing-emphasized);
+    --sidebar-panel-content-motion-duration-fade: 130ms;
+    --sidebar-panel-content-motion-easing-fade: var(--motion-easing-standard);
+    --sidebar-panel-motion-duration-enter: 230ms;
+    --sidebar-panel-motion-duration-exit: 190ms;
     --sidebar-text-color: light-dark(rgb(21, 20, 26), rgb(249, 249, 250));
+    --sidebar-width: 280px;
+    --sidebar-width-narrow: 118px;
 
     /** size **/
     --size-image-xsmall: 40px;
@@ -482,8 +531,6 @@
     --size-layout-medium: 300px;
     --size-layout-large: 400px;
     --size-layout-xlarge: 500px;
-    --size-sidebar: 280px;
-    --size-sidebar-narrow: 118px;
 
     /** space **/
     --space-xxsmall: 0.125rem;
@@ -497,7 +544,7 @@
     /** table **/
     --table-background-color: light-dark(#f8f8fa, rgb(35, 34, 43));
     --table-border-color: color-mix(in srgb, currentColor 41%, transparent);
-    --table-header-background-color: var(--color-accent-primary);
+    --table-header-text-color: var(--text-color);
     --table-row-background-color: var(--background-color-canvas);
 
     /** text-color **/
@@ -528,17 +575,25 @@
     --toolbarbutton-badge-min-width: 14px;
     --toolbarbutton-badge-padding-block-end: 1px;
     --toolbarbutton-badge-padding-inline: 2px;
+    --toolbarbutton-badge-size: 14px;
     --toolbarbutton-border-radius: var(--button-border-radius);
-    --toolbarbutton-icon-fill: light-dark(var(--color-gray-70), var(--color-gray-0));
+    --toolbarbutton-icon-fill: light-dark(color-mix(in srgb, currentColor 69%, transparent), currentColor);
     --toolbarbutton-icon-fill-hover: var(--toolbarbutton-icon-fill);
     --toolbarbutton-icon-fill-active: var(--toolbarbutton-icon-fill);
+    --toolbarbutton-icon-fill-disabled: var(--toolbarbutton-icon-fill);
     --toolbarbutton-icon-fill-attention: light-dark(var(--color-blue-60), var(--color-cyan-30));
     --toolbarbutton-icon-fill-attention-text: light-dark(var(--color-gray-20), var(--color-gray-90));
+    --toolbarbutton-motion-duration-hover: 100ms;
+    --toolbarbutton-motion-duration-press: 60ms;
+    --toolbarbutton-motion-duration-release: 100ms;
+    --toolbarbutton-motion-easing: var(--motion-easing-standard);
+    --toolbarbutton-motion-scale: 0.95;
     --toolbarbutton-opacity-disabled: var(--button-opacity-disabled);
     --toolbarbutton-outline: var(--border-width) solid var(--toolbarbutton-outline-color);
     --toolbarbutton-outline-color: transparent;
     --toolbarbutton-outline-color-hover: transparent;
     --toolbarbutton-outline-color-active: transparent;
+    --toolbarbutton-outline-color-disabled: var(--toolbarbutton-outline-color);
     --toolbarbutton-outline-color-selected: var(--toolbarbutton-outline-color-active);
     --toolbarbutton-outline-offset: calc(-1 * var(--border-width));
     --toolbarbutton-padding-inner: 8px;
@@ -588,6 +643,8 @@
       --button-text-color-ghost: var(--button-text-color);
       --button-text-color-ghost-hover: var(--button-text-color-hover);
       --button-text-color-ghost-active: var(--button-text-color-active);
+      --button-text-color-ghost-disabled: currentColor;
+      --button-text-color-menu: currentColor;
 
       /** card **/
       --card-border-color: color-mix(in srgb, currentColor 41%, transparent);
@@ -615,7 +672,7 @@
 
       /** text-color **/
       --text-color: CanvasText;
-      --text-color-deemphasized: inherit;
+      --text-color-deemphasized: currentColor;
       --text-color-error: inherit;
       --text-color-list-item-hover: SelectedItemText;
 
@@ -686,9 +743,11 @@
       --button-text-color-ghost: var(--button-text-color);
       --button-text-color-ghost-hover: var(--button-text-color-hover);
       --button-text-color-ghost-active: var(--button-text-color-active);
+      --button-text-color-ghost-disabled: var(--button-text-color-disabled);
       --button-text-color-menu: MenuText;
       --button-text-color-menu-hover: -moz-menuhovertext;
       --button-text-color-menu-active: var(--button-text-color-menu-hover);
+      --button-text-color-menu-disabled: var(--button-text-color-disabled);
       --button-text-color-menu-selected: var(--button-text-color-primary-selected);
       --button-text-color-primary: ButtonFace;
       --button-text-color-primary-hover: SelectedItemText;
@@ -746,9 +805,12 @@
       --toolbarbutton-icon-fill: var(--button-text-color);
       --toolbarbutton-icon-fill-hover: var(--button-text-color-ghost-hover);
       --toolbarbutton-icon-fill-active: var(--button-text-color-ghost-active);
+      --toolbarbutton-icon-fill-disabled: var(--button-text-color-disabled);
+      --toolbarbutton-opacity-disabled: var(--button-opacity-disabled);
       --toolbarbutton-outline-color: ButtonText;
       --toolbarbutton-outline-color-hover: SelectedItem;
       --toolbarbutton-outline-color-active: ButtonText;
+      --toolbarbutton-outline-color-disabled: var(--button-border-color-disabled);
       --toolbarbutton-outline-color-selected: SelectedItem;
     }
   /*}*/
@@ -827,10 +889,11 @@
     --button-text-color-ghost-hover: var(--button-text-color-ghost);
     --button-text-color-ghost-active: var(--button-text-color-ghost);
     --button-text-color-ghost-selected: var(--button-text-color-ghost-active);
-    --button-text-color-menu-hover: light-dark(var(--button-text-color-ghost-hover), var(--button-text-color-hover));
-    --button-text-color-menu-active: light-dark(var(--button-text-color-ghost-active), var(--button-text-color-active));
-    --button-text-color-menu-disabled: light-dark(var(--button-text-color-ghost-disabled), var(--button-text-color-disabled));
-    --button-text-color-menu-selected: light-dark(var(--button-text-color-ghost-selected), var(--button-text-color-selected));
+    --button-text-color-menu: var(--button-text-color-ghost);
+    --button-text-color-menu-hover: var(--button-text-color-ghost-hover);
+    --button-text-color-menu-active: var(--button-text-color-ghost-active);
+    --button-text-color-menu-disabled: var(--button-text-color-ghost-disabled);
+    --button-text-color-menu-selected: var(--button-text-color-ghost-selected);
     --button-text-color-muted: var(--button-text-color);
     --button-text-color-muted-hover: var(--button-text-color-muted);
     --button-text-color-muted-active: var(--button-text-color-muted);
@@ -988,10 +1051,10 @@
     --info-bar-margin: 0;
 
     /** input **/
+    --input-background-color: var(--background-color-box);
+    --input-background-color-disabled: var(--button-background-color-ghost-disabled);
     --input-search-border-radius: var(--border-radius-circle);
     --input-search-icon-size: var(--icon-size-small);
-    --input-text-background-color: var(--background-color-box);
-    --input-text-background-color-disabled: var(--button-background-color-ghost-disabled);
 
     /** link **/
     --link-border-radius-focus: var(--border-radius-xsmall);
@@ -1001,17 +1064,16 @@
 
     /** panel **/
     --panel-background-color: var(--popup-background-color);
-    --panel-border-color: var(--popup-border-color);
-    --panel-border-radius: var(--popup-border-radius);
     --panel-menuitem-border-radius: var(--border-radius-large);
-    --panel-text-color: var(--text-color);
+    --panel-text-color: var(--popup-text-color);
 
     /** popup **/
     --popup-border-color: var(--border-color-deemphasized);
     --popup-border-radius: var(--border-radius-xlarge);
+    --popup-text-color: var(--text-color);
 
     /** sidebar **/
-    --sidebar-border-color: var(--chrome-content-separator-color);
+    --sidebar-border-color: var(--chrome-content-separator-color, var(--card-border-color));
 
     /** text-color **/
     --text-color: light-dark(var(--color-violet-desaturated-90), var(--color-violet-desaturated-0));
@@ -1019,8 +1081,8 @@
 
     /** toolbar **/
     --toolbar-background-color: light-dark(rgba(255, 255, 255, 0.4), rgba(0, 0, 0, 0.2));
-    --toolbar-field-background-color: var(--toolbar-background-color);
-    --toolbar-field-background-color-focus: var(--background-color-box);
+    --toolbar-field-background-color: light-dark(var(--color-white-alpha-40), var(--color-black-alpha-20));
+    --toolbar-field-background-color-focus: var(--panel-background-color);
     --toolbar-field-border-color: light-dark(var(--color-gray-20), var(--color-gray-60));
     --toolbar-field-border-color-focus: var(--focus-outline-color);
     --toolbar-field-text-color: light-dark(var(--color-violet-desaturated-70), var(--color-violet-desaturated-10));
@@ -1034,20 +1096,21 @@
     --toolbarbutton-icon-fill-attention: var(--color-accent-primary);
     --toolbarbutton-opacity-disabled: 0.4;
     --toolbarbutton-outline-color: transparent;
+    --toolbarbutton-outline-color-disabled: transparent;
     --toolbarbutton-outline-color-selected: var(--toolbarbutton-outline-color-active);
     --toolbarbutton-outline-offset: -1px;
 
     /** toolbox **/
     --toolbox-background-color: light-dark(var(--color-white), var(--color-gray-70));
-    --toolbox-background-color-gradient-leading: light-dark(var(--color-violet-10), var(--color-violet-desaturated-70));
-    --toolbox-background-color-gradient-trailing: light-dark(var(--color-orange-10), var(--color-orange-70));
     --toolbox-background-color-inactive: transparent;
     /* This gradient is only used for Nova */
     --toolbox-background-gradient: linear-gradient(
       96deg,
-      color-mix(var(--toolbox-background-color-gradient-leading) 50%, transparent) 39.84%,
-      color-mix(var(--toolbox-background-color-gradient-trailing) 50%, transparent) 101.72%
+      color-mix(var(--toolbox-background-gradient-leading) 50%, transparent) 39.84%,
+      color-mix(var(--toolbox-background-gradient-trailing) 50%, transparent) 101.72%
     );
+    --toolbox-background-gradient-leading: light-dark(var(--color-violet-10), var(--color-violet-desaturated-70));
+    --toolbox-background-gradient-trailing: light-dark(var(--color-orange-10), var(--color-orange-70));
     --toolbox-text-color: var(--text-color);
     /* Figma aliases this to toolbox/text/color so designers see a real color, but CSS must use currentColor: the tab inherits --lwt-text-color under an lwtheme and --toolbox-text-color-inactive in a background window, neither of which --toolbox-text-color tracks. Listed in figma-import.mjs's FIGMA_IGNORES so the alias doesn't overwrite this. */
     --toolbox-text-color-current: var(--toolbox-text-color);
@@ -1065,7 +1128,10 @@
       --text-color-error: inherit;
 
       /** toolbar **/
+      --toolbar-field-background-color: Field;
+      --toolbar-field-background-color-focus: var(--panel-background-color);
       --toolbar-field-border-color-focus: var(--focus-outline-color);
+      --toolbar-field-text-color-focus: var(--panel-text-color);
     }
   }
 }
@@ -1121,7 +1187,9 @@
       --button-text-color-destructive-selected: var(--button-text-color-destructive-active);
       --button-text-color-ghost-hover: var(--button-text-color-ghost-active);
       --button-text-color-ghost-selected: var(--button-text-color-selected);
+      --button-text-color-menu: MenuText;
       --button-text-color-menu-hover: -moz-menuhovertext;
+      --button-text-color-menu-active: var(--button-text-color-menu-hover);
       --button-text-color-menu-disabled: var(--button-text-color-disabled);
       --button-text-color-menu-selected: var(--button-text-color-primary-selected);
       --button-text-color-muted: ButtonText;
@@ -1151,8 +1219,10 @@
 
       /** toolbar **/
       --toolbar-background-color: Canvas;
+      --toolbar-field-background-color-focus: var(--popup-background-color);
       --toolbar-field-border-color: ButtonText;
-      --toolbar-field-text-color: var(--text-color);
+      --toolbar-field-text-color: FieldText;
+      --toolbar-field-text-color-focus: var(--popup-text-color);
 
       /** toolbarbutton **/
       --toolbarbutton-background-color-hover: var(--button-background-color-ghost-hover);
@@ -1161,12 +1231,13 @@
       --toolbarbutton-outline-color: var(--button-border-color);
       --toolbarbutton-outline-color-hover: var(--button-border-color-hover);
       --toolbarbutton-outline-color-active: var(--button-border-color-active);
+      --toolbarbutton-outline-color-disabled: var(--button-border-color-disabled);
 
       /** toolbox **/
-      --toolbox-background-color-gradient-leading: Canvas;
-      --toolbox-background-color-gradient-trailing: Canvas;
       /* This gradient is only used for Nova */
       --toolbox-background-gradient: image(transparent);
+      --toolbox-background-gradient-leading: Canvas;
+      --toolbox-background-gradient-trailing: Canvas;
     }
   /*}*/
 }
