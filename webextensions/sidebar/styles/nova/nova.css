@@ -169,7 +169,7 @@ body,
         black var(--tab-overflow-sticky-start),
         transparent var(--tab-overflow-sticky-start),
         black calc(var(--tab-overflow-sticky-start) + min(var(--tab-overflow-fade-start), 25%)),
-        black max(calc(100% - var(--tab-overflow-sticky-end) - var(--tab-overflow-fade-end)), 75%),
+        black calc(100% - var(--tab-overflow-sticky-end) - min(var(--tab-overflow-fade-end), 25%)),
         transparent calc(100% - var(--tab-overflow-sticky-end)),
         black calc(100% - var(--tab-overflow-sticky-end))
       ),
