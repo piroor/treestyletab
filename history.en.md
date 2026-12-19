@@ -3,6 +3,7 @@
  - trunk/HEAD
    * Follow the new design of container tabs of Firefox with the Nova style: the line is placed outside of the tab with a gap, colors are updated, and the border of the selected tab and the outline of multiselected tabs take the color of the container.
    * Fade out tabs at the edges of the scrollable tab bar into the background with the Nova style, like the vertical tabs of Firefox, instead of covering them with a gradient of a different color.
+   * Follow the latest Firefox for the border and the shadow of the icon of playing audio or muted state on pinned tabs, with the Nova style.
    * Don't apply light colors to the sidebar in a dark window, when the theme of the browser has both light and dark variants. ([#4010](https://github.com/piroor/treestyletab/issues/4010))
    * Fix missing background of pinned tabs with the Nova style. (regression at 4.4.10)
    * Fix the animation after loading of inactive tabs, including panes of split views, which was shown as a rectangle instead of being cropped to the shape of the tab with the Nova style. (regression at 4.4.10)

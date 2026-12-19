@@ -536,7 +536,6 @@ tab-item {
 
     &:hover::before {
       background: var(--tab-text);
-      box-shadow: 0 0 0.1em rgba(255, 255, 255, 0.3);
       opacity: 0.1;
     }
 
@@ -554,8 +553,82 @@ tab-item {
     background: var(--tab-text);
   }
 
+  /* Upstream has no shadow for the hover state of the button in normal tabs, unlike the closebox. */
+  tab-closebox:hover::before {
+    box-shadow: 0 0 0.1em rgba(255, 255, 255, 0.3);
+  }
+
   .burster {
     --throbber-color: var(--tab-icon-fill-loading);
+  }
+}
+
+/* The badge of the sound button on faviconized tabs: an opaque circle which looks like the selected tab, with a shadow and a border.
+   Layers of backgrounds are built as the selected tab, but fully opaque: --lwt-accent-color (opaque, only with themes),
+   then --toolbox-background-color, then --tab-background-color-selected. --audio-overlay-extra-background is for the
+   feedback of hover and active. The size and the position are kept as they were.
+   Upstream sets color-scheme with --tab-selected-color-scheme, which is not defined in TST.
+   ref: https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/tabbrowser/tabs.css#L657-L735 */
+tab-item.faviconized tab-sound-button {
+  --audio-overlay-extra-background: transparent;
+  --sound-button-background-layers: image(var(--audio-overlay-extra-background)), image(var(--toolbox-background-color));
+  --sound-button-icon-color: var(--toolbox-text-color);
+
+  &:-moz-window-inactive {
+    --sound-button-background-layers: image(var(--audio-overlay-extra-background)), image(var(--toolbox-background-color-inactive));
+    --sound-button-icon-color: var(--toolbox-text-color-inactive);
+  }
+
+  &:hover {
+    --audio-overlay-extra-background: var(--button-background-color-ghost-hover);
+  }
+  &:hover:active {
+    --audio-overlay-extra-background: var(--button-background-color-ghost-active);
+  }
+
+  /* The opacity of the whole button for hover and active is not used for the badge. */
+  &:is(:hover, :active) {
+    opacity: 1;
+  }
+
+  &::before {
+    background-color: var(--lwt-accent-color);
+    background-image: var(--sound-button-background-layers);
+    border-radius: var(--border-radius-circle);
+    box-shadow: var(--box-shadow-level-1);
+    opacity: 1;
+    /* An outline is used instead of a border, to keep the size of the badge. */
+    outline: var(--border-width) solid var(--button-border-color);
+    outline-offset: calc(-1 * var(--border-width));
+  }
+  &:hover::before {
+    opacity: 1;
+  }
+
+  &::after {
+    fill: var(--sound-button-icon-color);
+  }
+  :root.simulate-svg-context-fill &::after {
+    background: var(--sound-button-icon-color);
+  }
+}
+tab-item.faviconized tab-item-substance:is(.active, .bundled-active) tab-sound-button,
+:root.mutiple-highlighted tab-item.faviconized tab-item-substance.highlighted tab-sound-button {
+  --sound-button-background-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-background-color-selected)), image(var(--toolbox-background-color));
+  --sound-button-icon-color: var(--tab-text-color-selected);
+
+  &:-moz-window-inactive {
+    --sound-button-background-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-background-color-selected)), image(var(--toolbox-background-color-inactive));
+    --sound-button-icon-color: var(--tab-text-color-selected);
+  }
+}
+/* In the forced colors mode, --audio-overlay-extra-background is opaque, so the foreground needs to match that. */
+:root.forced-colors tab-item.faviconized tab-sound-button {
+  &:hover {
+    --sound-button-icon-color: var(--button-text-color-ghost-hover);
+  }
+  &:hover:active {
+    --sound-button-icon-color: var(--button-text-color-ghost-active);
   }
 }
 

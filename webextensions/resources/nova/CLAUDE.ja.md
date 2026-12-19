@@ -40,7 +40,7 @@ Claude Code などの AI エージェントが再現できるようにまとめ�
 通り。
 
 `nova.css` と `tabs.css` の一部は、単純な複製ではないものの、Firefox のコンテナータブ（contextual identity）に
-関するコードと、スクロール可能なタブバーの端のフェードにも追従している。更新時にはそれらも確認すること。
+関するコードと、スクロール可能なタブバーの端のフェードと、音声ボタンのバッジにも追従している。更新時にはそれらも確認すること。
 
 - `nova.css` の「contextual identity (aka Container Tab) in tabs」の節は、`browser/themes/shared/tabbrowser/tabs.css`
   にあるコンテナータブの線（`.tab-context-line` のルールと、`sidebar/styles/nova/tabs.css` の `:root` に複製した
@@ -50,6 +50,9 @@ Claude Code などの AI エージェントが再現できるようにまとめ�
 - `nova.css` の「Tab Overflow」の節は、`browser/themes/shared/tabbrowser/tabs.css` にある、
   スクロール可能なタブバーの端のタブを薄く表示するマスク（垂直タブの `#tabbrowser-arrowscrollbox` の `overflowing` と
   `scrolledtostart`/`scrolledtoend` に関するルール）を反映している。参照したリビジョンのパーマリンクはその箇所のコメントにある。
+- `nova.css` の「ピン留めされたタブの音声ボタンのバッジ」の部分は、`browser/themes/shared/tabbrowser/tabs.css` の
+  `.tab-icon-overlay`（再生中・ミュート中・ブロック中を示す円の枠線、影、背景）を反映している。アイコンの画像は変更していない。
+  参照したリビジョンのパーマリンクはその箇所のコメントにある。
 
 ## `tokens.css` 集約ファイル
 
