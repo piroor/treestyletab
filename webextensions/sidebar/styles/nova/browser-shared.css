@@ -18,10 +18,6 @@
   --toolbox-background-position: /*right top*/
     right calc(0px - (var(--browser-window-width) - var(--browser-sidebar-width) - var(--browser-sidebar-x-offset)))
     top calc(0px - var(--browser-sidebar-y-offset));
-  --browser-bg-position-definition: "\
-    right calc(0px - (var(--browser-window-width) - var(--browser-sidebar-width) - var(--browser-sidebar-x-offset))) \
-    top calc(0px - var(--browser-sidebar-y-offset)) \
-  ";
   --toolbox-background-size: /*auto*/
     var(--browser-window-width)
     calc(var(--browser-sidebar-height) + var(--browser-sidebar-y-offset));

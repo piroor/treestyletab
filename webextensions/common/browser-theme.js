@@ -176,9 +176,9 @@ export function generateThemeRules(theme) {
   return rules.join('\n');
 }
 
-const BG_POSITION_TOP_OFFSET   = 'calc(0px - var(--browser-sidebar-y-offset) - var(--element-y-offset, 0px))';
-const BG_POSITION_LEFT_OFFSET  = 'var(--browser-sidebar-x-offset) - var(--element-x-offset, 0px)';
-const BG_POSITION_RIGHT_OFFSET = 'calc(var(--browser-sidebar-width) - var(--browser-window-width) + var(--browser-sidebar-x-offset) - var(--element-x-end-offset, 0px))';
+const BG_POSITION_TOP_OFFSET   = 'calc(0px - var(--browser-sidebar-y-offset))';
+const BG_POSITION_LEFT_OFFSET  = 'var(--browser-sidebar-x-offset)';
+const BG_POSITION_RIGHT_OFFSET = 'calc(var(--browser-sidebar-width) - var(--browser-window-width) + var(--browser-sidebar-x-offset))';
 
 export async function generateThemeDeclarations(theme) {
   theme = getApplicableTheme(theme);
@@ -309,7 +309,6 @@ export async function generateThemeDeclarations(theme) {
     if (hasImage) {
       extraColors.push('--browser-bg-images: ' + images.map(image => toCSSImage(image.url)).join(','));
       extraColors.push('--browser-bg-position: ' + images.map(image => image.position).join(','));
-      extraColors.push('--browser-bg-position-definition: "' + images.map(image => image.position).join(',') + '"');
       extraColors.push('--browser-bg-repeat: ' + images.map(image => image.repeat).join(','));
       extraColors.push('--browser-bg-size: ' + images.map(image => image.size).join(','));
     }

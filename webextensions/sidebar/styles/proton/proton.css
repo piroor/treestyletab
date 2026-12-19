@@ -370,6 +370,7 @@ tab-item.split-view:hover tab-item-substance:not(.active):not(.highlighted):not(
 
 .sticky-tabs-container tab-item:not(.split-view) tab-item-substance:not(.active):not(.bundled-active) .background.base,
 .sticky-tabs-container tab-item.split-view tab-item-substance.split-substances-container .background.base {
+  background-attachment: fixed; /* to be seamless with #background (a fixed element filling the viewport) wherever the tab is */
   background-color: var(--browser-background, var(--tabbar-bg, var(--bg-color, ButtonFace)));
   background-image: var(--browser-bg-images, none);
   background-position: var(--browser-bg-position, left);

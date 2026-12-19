@@ -478,6 +478,7 @@ tab-item-substance.split-substances-container .background {
 
 .sticky-tabs-container tab-item:not(.split-view) tab-item-substance .background.base,
 .sticky-tabs-container tab-item.split-view tab-item-substance.split-substances-container .background.base {
+  background-attachment: fixed; /* to be seamless with #background (a fixed element filling the viewport) wherever the tab is */
   background-color: var(--browser-background, var(--tabbar-bg));
   background-image: var(--browser-bg-images, none);
   background-position: /*top left, */var(--browser-bg-position, left);

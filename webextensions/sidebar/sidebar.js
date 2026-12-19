@@ -20,7 +20,6 @@ import {
   isRightside,
   notify,
   waitUntilStartupOperationsUnblocked,
-  unquoteCSSString,
 } from '/common/common.js';
 import * as ApiTabs from '/common/api-tabs.js';
 import * as Bookmark from '/common/bookmark.js';
@@ -896,19 +895,10 @@ function updateTabbarLayout({ reason, reasons, timeout, justNow, startup } = {})
 updateTabbarLayout.lastUpdateReasons = 0;
 updateTabbarLayout.lastScrollbarAutohideUpdatedAt = 0;
 
-// Third-party lightweight themes (and TST's own Nova style, which uses the
-// same "#background" gradient mechanism to look seamless behind the window
-// even without a lwtheme, as long as the color scheme is not synced with
-// the OS) need these background position information to be applied to
-// sticky tabs too, so their background images look seamlessly connected to
-// the "#background" element behind the tab bar.
-function shouldUpdateTabBGImages() {
-  return (
-    document.documentElement.classList.contains(Constants.kTABBAR_STATE_LWTHEME_APPLIED) ||
-    (configs.style == 'nova' && configs.colorScheme != 'system-color')
-  );
-}
-
+// These are used to place background images of themes (and the gradient of
+// TST's own Nova style) on the "#background" element behind the tab bar.
+// Sticky tabs paint the same images with "background-attachment: fixed" and
+// the same positions, so they look seamlessly connected to "#background".
 async function updateTabbarDimensionsForTabBGImages(win) {
   if (!win)
     win = await browser.windows.get(mTargetWindow);
@@ -919,37 +909,7 @@ async function updateTabbarDimensionsForTabBGImages(win) {
   style.setProperty('--browser-sidebar-height', `${window.innerHeight}px`);
   style.setProperty('--browser-sidebar-x-offset', `${window.mozInnerScreenX - win.left}px`);
   style.setProperty('--browser-sidebar-y-offset', `${window.mozInnerScreenY - win.top}px`);
-
-  if (shouldUpdateTabBGImages()) {
-    for (const tab of document.querySelectorAll(`.sticky-tabs-container tab-item`)) {
-      updateTabDimensionsForTabBGImages(tab);
-    }
-  }
 }
-
-function updateTabDimensionsForTabBGImages(tab) {
-  if (!tab?.$TST?.element)
-    return;
-
-  const bg = tab?.$TST.element.querySelector(':is(.split-substances-container, .split-view-main:not(.split-view)) .background.base');
-  const style = bg.style;
-
-  const definition = window.getComputedStyle(bg, null).getPropertyValue('--browser-bg-position-definition');
-  style.setProperty('--browser-bg-position', unquoteCSSString(definition));
-
-  const rect = bg.getClientRects()[0];
-  style.setProperty('--element-x-offset', `${Math.round(rect.left)}px`);
-  style.setProperty('--element-x-end-offset', `${Math.round(window.innerWidth - rect.right)}px`);
-  style.setProperty('--element-y-offset', `${Math.round(rect.top)}px`);
-}
-
-SidebarItems.onStickyTabsChanged.addListener(() => {
-  if (shouldUpdateTabBGImages()) {
-    for (const tab of document.querySelectorAll(`.sticky-tabs-container tab-item`)) {
-      updateTabDimensionsForTabBGImages(tab);
-    }
-  }
-});
 
 Scroll.onNormalTabsOverflow.addListener(() => {
   log('Normal Tabs Overflow');
