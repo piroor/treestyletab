@@ -684,6 +684,15 @@ tab-item-substance[class*="contextual-identity-firefox-container-"] {
     --tab-context-line-clearance-block-start: var(--tab-context-line-clearance);
   }
 
+  /* The pill starts below the line, so its center is lower than the center of the tab. Move the favicon down to the center
+     of the pill, keeping the size of the tab. This is a constant for all states: the end inset of the pill is 1px
+     (0 or 2px for multiselected tabs), so it is at most 0.5px off in those states. */
+  tab-item.faviconized & {
+    --tab-context-line-favicon-offset: calc((var(--tab-context-line-clearance) - 1px) / 2);
+    padding-block-end: calc(var(--faviconized-tab-padding) - var(--tab-context-line-favicon-offset));
+    padding-block-start: calc(var(--faviconized-tab-padding) + var(--tab-context-line-favicon-offset));
+  }
+
   .contextual-identity-marker {
     /* border guarantees that it's snapped to device pixels */
     border: 0 solid transparent;
