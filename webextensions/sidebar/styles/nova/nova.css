@@ -365,6 +365,25 @@ tab-item[type="group"].subtree-collapsed {
   position: absolute;
 }
 
+/* The shape of the pill. The last selector is for the burster, which is cropped by overflow of the pill: the pill of
+   tabs showing the animation after loading needs the shape even if they are neither active nor hovered, otherwise the
+   animation is drawn as a rectangle. Highlighted tabs have the shape already. The background is given by the next rule. */
+tab-item-substance:is(.active, .bundled-active) .background:not(.base),
+tab-item-substance.faviconized:not(.highlighted) .background:not(.base),
+tab-item:hover tab-item-substance:not(.split-view-sub:not(.highlighted)) .background:not(.base),
+tab-item:is(:hover, .has-active-substance) tab-item-substance.split-substances-container .background:not(.base),
+.after-tabs button:hover::before,
+.after-tabs [role="button"]:hover::before,
+#subpanel-selector-anchor:hover::before,
+tab-item-substance.bursting:not(.highlighted) .background:not(.base) {
+  border-radius: var(--tab-border-radius);
+  /* --tab-context-line-clearance-* are defined only for container tabs: the pill must leave room for the line. */
+  inset-block-start: max(var(--tab-visual-padding), var(--tab-context-line-clearance-block-start, 0px));
+  inset-block-end: var(--tab-visual-padding);
+  inset-inline-start: max(var(--tab-visual-padding), var(--tab-context-line-clearance-inline-start, 0px));
+  inset-inline-end: max(var(--tab-visual-padding), var(--tab-context-line-clearance-inline-end, 0px));
+}
+
 tab-item-substance:is(.active, .bundled-active) .background:not(.base),
 tab-item-substance.faviconized:not(.highlighted) .background:not(.base),
 tab-item:hover tab-item-substance:not(.split-view-sub:not(.highlighted)) .background:not(.base),
@@ -373,12 +392,6 @@ tab-item:is(:hover, .has-active-substance) tab-item-substance.split-substances-c
 .after-tabs [role="button"]:hover::before,
 #subpanel-selector-anchor:hover::before {
   background: var(--tab-surface);
-  border-radius: var(--tab-border-radius);
-  /* --tab-context-line-clearance-* are defined only for container tabs: the pill must leave room for the line. */
-  inset-block-start: max(var(--tab-visual-padding), var(--tab-context-line-clearance-block-start, 0px));
-  inset-block-end: var(--tab-visual-padding);
-  inset-inline-start: max(var(--tab-visual-padding), var(--tab-context-line-clearance-inline-start, 0px));
-  inset-inline-end: max(var(--tab-visual-padding), var(--tab-context-line-clearance-inline-end, 0px));
 }
 #subpanel-selector-anchor:hover::before {
   --tab-visual-padding: 0;
