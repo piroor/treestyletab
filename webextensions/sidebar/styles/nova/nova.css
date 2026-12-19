@@ -678,10 +678,29 @@ tab-item:not(.faviconized).subtree-collapsed tab-item-substance.all-descendants-
    Normal tabs have a vertical line at the inline-end side (the inline-start side with inverted), and faviconized
    tabs and panes of split views have a horizontal line above the pill.
    Default tabs and private tabs don't have the class of containers.
-   ref: https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/tabbrowser/tabs.css#1166-1266 */
+   While the pinned tabs include a container tab, all pinned tabs leave the room for the line, so that their pills have the
+   same size and position with or without a container (the others just have no line). The :has() is evaluated only for the
+   pinned tabs container, and the others get the value by inheritance.
+   ref: https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/tabbrowser/tabs.css#1166-1266
+        https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/tabbrowser/tabs.css#1262-1265 */
+
+tab-item-substance[class*="contextual-identity-firefox-container-"],
+#pinned-tabs-container:has(tab-item-substance[class*="contextual-identity-firefox-container-"]) {
+  --tab-context-line-clearance: calc(-1 * var(--tab-context-line-outer-offset));
+}
+
+/* These are not defined and the fallbacks of the consumers are used, when there is no container tab in the pinned tabs. */
+tab-item.faviconized tab-item-substance {
+  --tab-context-line-clearance-block-start: var(--tab-context-line-clearance);
+  /* The pill starts below the line, so its center is lower than the center of the tab. Move the favicon down to the center
+     of the pill, keeping the size of the tab. This is a constant for all states: the end inset of the pill is 1px
+     (0 or 2px for multiselected tabs), so it is at most 0.5px off in those states. */
+  --tab-context-line-favicon-offset: calc((var(--tab-context-line-clearance) - 1px) / 2);
+  padding-block-end: calc(var(--faviconized-tab-padding) - var(--tab-context-line-favicon-offset, 0px));
+  padding-block-start: calc(var(--faviconized-tab-padding) + var(--tab-context-line-favicon-offset, 0px));
+}
 
 tab-item-substance[class*="contextual-identity-firefox-container-"] {
-  --tab-context-line-clearance: calc(-1 * var(--tab-context-line-outer-offset));
 
   :root.regular tab-item:not(.faviconized, .split-view) & {
     --tab-context-line-clearance-inline-end: var(--tab-context-line-clearance);
@@ -691,18 +710,8 @@ tab-item-substance[class*="contextual-identity-firefox-container-"] {
     --tab-context-line-clearance-inline-start: var(--tab-context-line-clearance);
   }
 
-  tab-item.faviconized &,
   tab-item.split-view &:not(.split-substances-container) {
     --tab-context-line-clearance-block-start: var(--tab-context-line-clearance);
-  }
-
-  /* The pill starts below the line, so its center is lower than the center of the tab. Move the favicon down to the center
-     of the pill, keeping the size of the tab. This is a constant for all states: the end inset of the pill is 1px
-     (0 or 2px for multiselected tabs), so it is at most 0.5px off in those states. */
-  tab-item.faviconized & {
-    --tab-context-line-favicon-offset: calc((var(--tab-context-line-clearance) - 1px) / 2);
-    padding-block-end: calc(var(--faviconized-tab-padding) - var(--tab-context-line-favicon-offset));
-    padding-block-start: calc(var(--faviconized-tab-padding) + var(--tab-context-line-favicon-offset));
   }
 
   .contextual-identity-marker {
@@ -770,8 +779,9 @@ tab-item.split-view:has(tab-item-substance[class*="contextual-identity-firefox-c
     outline-color: var(--contextual-identity-color);
   }
 }
-/* The pill of highlighted tabs which are neither active nor hovered has no insets, so it must leave room for the line too. */
-:root.mutiple-highlighted tab-item:not(:hover) tab-item-substance.highlighted[class*="contextual-identity-firefox-container-"]:not(.active, .bundled-active) .background:not(.base) {
+/* The pill of highlighted tabs which are neither active nor hovered has no insets, so it must leave room for the line too
+   (including faviconized tabs without a container, which have the room for the line of the others). */
+:root.mutiple-highlighted tab-item:not(:hover) tab-item-substance.highlighted:is([class*="contextual-identity-firefox-container-"], .faviconized):not(.active, .bundled-active) .background:not(.base) {
   inset-block-start: var(--tab-context-line-clearance-block-start, 0px);
   inset-inline-start: var(--tab-context-line-clearance-inline-start, 0px);
   inset-inline-end: var(--tab-context-line-clearance-inline-end, 0px);
