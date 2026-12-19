@@ -149,10 +149,11 @@ body,
 
 #pinned-tabs-container,
 #normal-tabs-container {
-  /* Upstream uses a full tab height, but calculateScrollDeltaForItem() in scroll.js leaves a half of the tab
-     (a third of the tab for pinned tabs) after a tab is scrolled into view, so the fade is as long as that
-     to keep the tab clear of the fade. */
-  --tab-overflow-fade-length: calc(var(--tab-size) / 2);
+  /* Upstream uses a full tab height, but calculateScrollDeltaForItem() in scroll.js leaves only a half of the tab
+     (a third of the tab for pinned tabs) after a tab is scrolled into view, so the fade is shorter than upstream.
+     For normal tabs it is slightly longer than the space, so only the edge of the tab is faded a little.
+     For pinned tabs it is as long as the space, to keep the tab clear of the fade. */
+  --tab-overflow-fade-length: calc(var(--tab-size) * 2 / 3);
 
   :root.animation & {
     transition:
