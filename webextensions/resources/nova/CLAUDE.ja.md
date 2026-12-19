@@ -51,7 +51,7 @@ Claude Code などの AI エージェントが再現できるようにまとめ�
   スクロール可能なタブバーの端のタブを薄く表示するマスク（垂直タブの `#tabbrowser-arrowscrollbox` の `overflowing` と
   `scrolledtostart`/`scrolledtoend` に関するルール）を反映している。参照したリビジョンのパーマリンクはその箇所のコメントにある。
 - `nova.css` の「ピン留めされたタブの音声ボタンのバッジ」の部分は、`browser/themes/shared/tabbrowser/tabs.css` の
-  `.tab-icon-overlay`（再生中・ミュート中・ブロック中を示す円の枠線、影、背景）を反映している。アイコンの画像は変更していない。
+  `.tab-icon-overlay`（再生中・ミュート中・ブロック中を示す円の大きさ、位置、枠線、影、背景。円の大きさはfaviconと同じ）を反映している。アイコンの画像は変更していない。
   参照したリビジョンのパーマリンクはその箇所のコメントにある。
 
 ## `tokens.css` 集約ファイル
