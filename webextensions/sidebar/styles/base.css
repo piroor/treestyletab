@@ -386,8 +386,10 @@ body {
 }
 
 .sticky-tabs-container {
-  inset-inline-start: 0;
-  inset-inline-end: 0;
+  /* Sticky tabs are not in the scroll box, so they must be placed not to cover the scrollbar of the box.
+     The widths of the scrollbar at each side are given by updateScrollbarSizes() in scroll.js. */
+  left: var(--tab-overflow-scrollbar-left, 0px);
+  right: var(--tab-overflow-scrollbar-right, 0px);
   min-height: 0;
   pointer-events: none;
   position: fixed;
@@ -418,7 +420,8 @@ body {
     }
   }
   #pinned-tabs-container > *,
-  #normal-tabs-container > * {
+  #normal-tabs-container > *,
+  #tabbar > .sticky-tabs-container {
     direction: ltr;
   }
 }
@@ -431,7 +434,8 @@ body {
     }
   }
   #pinned-tabs-container > *,
-  #normal-tabs-container > * {
+  #normal-tabs-container > *,
+  #tabbar > .sticky-tabs-container {
     direction: rtl;
   }
 }
@@ -633,11 +637,17 @@ tab-item-substance {
 :root.regular:not(.shift-tabs-for-scrollbar-only-on-hover) {
   #tabbar.scrollbar-autohide
     #normal-tabs-container.overflow
+    tab-item:not(.pinned),
+  #tabbar.scrollbar-autohide.overflow
+    .sticky-tabs-container
     tab-item:not(.pinned) {
     --tab-visual-indent: calc(var(--tab-margin-inline-start) + var(--tab-group-member-indent) + var(--tab-indent) + var(--shift-tabs-for-scrollbar-distance));
   }
 
   #normal-tabs-container.overflow
+    .native-tab-group-line,
+  #tabbar.overflow
+    .sticky-tabs-container
     .native-tab-group-line {
     inset-inline-start: calc(var(--tab-group-member-indent) * 0.5 + var(--shift-tabs-for-scrollbar-distance));
   }
@@ -648,11 +658,17 @@ tab-item-substance {
 :root.inverted:not(.shift-tabs-for-scrollbar-only-on-hover) {
   #tabbar.scrollbar-autohide
     #normal-tabs-container.overflow
+    tab-item:not(.pinned),
+  #tabbar.scrollbar-autohide.overflow
+    .sticky-tabs-container
     tab-item:not(.pinned) {
     --tab-visual-indent: calc(var(--tab-margin-inline-end) + var(--tab-group-member-indent) + var(--tab-indent) + var(--shift-tabs-for-scrollbar-distance));
   }
 
   #normal-tabs-container.overflow
+    .native-tab-group-line,
+  #tabbar.overflow
+    .sticky-tabs-container
     .native-tab-group-line {
     inset-inline-end: calc(var(--tab-group-member-indent) * 0.5 + var(--shift-tabs-for-scrollbar-distance));
   }
@@ -806,7 +822,9 @@ tab-item .native-tab-group-line {
 
   /* auto-hidden scrollbar placeholder workaround */
   #tabbar.scrollbar-autohide
-    #normal-tabs-container.overflow tab-item &.indent{
+    #normal-tabs-container.overflow tab-item &.indent,
+  #tabbar.scrollbar-autohide.overflow
+    .sticky-tabs-container tab-item &.indent {
     width: calc(var(--tab-group-member-indent) + var(--tab-indent) + var(--shift-tabs-for-scrollbar-distance));
   }
   :root.regular tab-item &.indent {

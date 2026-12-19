@@ -80,6 +80,7 @@ export const LOCK_REASON_COLLAPSE = 'collapse';
 
 const mPinnedScrollBox  = document.querySelector('#pinned-tabs-container');
 const mNormalScrollBox  = document.querySelector('#normal-tabs-container');
+const mStickyTabsContainers = document.querySelectorAll('.sticky-tabs-container');
 const mTabBar           = document.querySelector('#tabbar');
 const mOutOfViewTabNotifier = document.querySelector('#out-of-view-tab-notifier');
 
@@ -652,7 +653,7 @@ function updateStickyItems(renderableItems, { staticRendering, skipRefreshItems 
 }
 
 // The mask to fade out tabs at edges of the scroll box (see nova.css) needs to know sizes of areas of sticky tabs,
-// because sticky tabs must be kept opaque and the fade must start from inner edges of those areas.
+// because scrolled tabs must be completely transparent under sticky tabs and the fade must start from inner edges of those areas.
 // Custom properties are updated only when the value is changed, to reduce needless style computation.
 function updateStickyAreaSizes(sizeAbove, sizeBelow) {
   if (updateStickyAreaSizes.lastSizeAbove !== sizeAbove) {
@@ -1119,7 +1120,10 @@ export function autoScrollOnMouseEvent(event) {
       autoScrollOnMouseEvent.invoked)
     return;
 
-  const scrollBox = event.target.closest(`#${mPinnedScrollBox.id}, #${mNormalScrollBox.id}`);
+  // Sticky tabs are not in the scroll box, but they are a part of the normal tabs.
+  const scrollBox = event.target.closest('.sticky-tabs-container') ?
+    mNormalScrollBox :
+    event.target.closest(`#${mPinnedScrollBox.id}, #${mNormalScrollBox.id}`);
   if (!scrollBox ||
       !scrollBox.classList.contains(Constants.kTABBAR_STATE_OVERFLOW))
     return;
@@ -1253,8 +1257,9 @@ function reserveToUpdateScrolledState(scrollBox) {
   });
 }
 
-// The mask to fade out tabs at edges of the scroll box (see nova.css) must keep the scrollbar unmasked, so it needs to know
-// widths of the scrollbar at each side. The widths are measured only when the box starts or stops overflowing or the direction is changed, to avoid needless layout
+// The mask to fade out tabs at edges of the scroll box (see nova.css) must keep the scrollbar unmasked, and sticky tabs
+// must not cover the scrollbar of the normal tabs, so they need to know widths of the scrollbar at each side.
+// The widths are measured only when the box starts or stops overflowing or the direction is changed, to avoid needless layout
 // computation while scrolling.
 export function updateScrollbarSizes(scrollBox) {
   const overflow = scrollBox.classList.contains(Constants.kTABBAR_STATE_OVERFLOW);
@@ -1269,6 +1274,13 @@ export function updateScrollbarSizes(scrollBox) {
   const right = overflow ? scrollBox.offsetWidth - scrollBox.clientWidth - left : 0;
   scrollBox.style.setProperty('--tab-overflow-scrollbar-left', `${left}px`);
   scrollBox.style.setProperty('--tab-overflow-scrollbar-right', `${right}px`);
+  // Sticky tabs are not in the scroll box, so they need the values themselves.
+  if (scrollBox == mNormalScrollBox) {
+    for (const container of mStickyTabsContainers) {
+      container.style.setProperty('--tab-overflow-scrollbar-left', `${left}px`);
+      container.style.setProperty('--tab-overflow-scrollbar-right', `${right}px`);
+    }
+  }
 }
 
 function reserveToSaveScrollPosition() {

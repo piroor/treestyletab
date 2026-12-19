@@ -27,13 +27,15 @@
           <div class="overflow-indicator end"></div>
         </div>
         <div id="pinned-tabs-container-resizer"></div>
+        <!-- Sticky tabs are not in the scroll box, to be excluded from the mask to fade out scrolled tabs (see nova.css).
+             They are placed before the scroll box, because size.js measures the area following the scroll box. -->
+        <div class="sticky-tabs-container above vbox"></div>
+        <div class="sticky-tabs-container below vbox"></div>
         <div id="normal-tabs-container" class="vbox">
           <div class="virtual-scroll-container vbox"></div>
           <div class="tabs-spacer"></div>
           <div class="overflow-indicator start"></div>
           <div class="overflow-indicator end"></div>
-          <div class="sticky-tabs-container above vbox"></div>
-          <div class="sticky-tabs-container below vbox"></div>
         </div>
         <div class="after-tabs vbox">
           <div class="newtab-button-box vbox">

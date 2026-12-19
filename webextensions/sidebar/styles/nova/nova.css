@@ -163,16 +163,15 @@ body,
 
   &.overflow {
     /* The first layer is the fade, and the second layer keeps the scrollbar unmasked.
-       Areas of sticky tabs are fully opaque, and the fade starts from their inner edges. */
+       Scrolled tabs are completely transparent under sticky tabs, and the fade starts from the inner edges of the areas
+       of sticky tabs. Sticky tabs are not in the scroll box, so they are not masked. */
     mask-image:
       linear-gradient(
         to bottom,
-        black var(--tab-overflow-sticky-start),
         transparent var(--tab-overflow-sticky-start),
         black calc(var(--tab-overflow-sticky-start) + min(var(--tab-overflow-fade-start), 25%)),
         black calc(100% - var(--tab-overflow-sticky-end) - min(var(--tab-overflow-fade-end), 25%)),
-        transparent calc(100% - var(--tab-overflow-sticky-end)),
-        black calc(100% - var(--tab-overflow-sticky-end))
+        transparent calc(100% - var(--tab-overflow-sticky-end))
       ),
       linear-gradient(black, black),
       linear-gradient(black, black);
