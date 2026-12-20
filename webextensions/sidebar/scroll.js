@@ -115,6 +115,7 @@ export function init(scrollPosition) {
   mPinnedScrollBox.addEventListener('scroll', onScroll);
   mNormalScrollBox.addEventListener('scroll', onScroll);
   startObserveOverflowStateChange();
+  startObserveScrollbarSizeChange();
   browser.runtime.onMessage.addListener(onMessage);
   BackgroundConnection.onMessage.addListener(onBackgroundMessage);
   TSTAPI.onMessageExternal.addListener(onMessageExternal);
@@ -194,6 +195,18 @@ function startObserveOverflowStateChange() {
 
   onNormalTabsOverflow.addListener(reserveToUpdateScrolledState.bind(null, mNormalScrollBox));
   onNormalTabsUnderflow.addListener(reserveToUpdateScrolledState.bind(null, mNormalScrollBox));
+}
+
+// The content box of a scroll box doesn't include its scrollbar, so it is resized when the scrollbar appears,
+// disappears or changes its width. The callback is also called once when the observation starts.
+function startObserveScrollbarSizeChange() {
+  const observer = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      updateScrollbarSizes(entry.target);
+    }
+  });
+  observer.observe(mPinnedScrollBox);
+  observer.observe(mNormalScrollBox);
 }
 
 function onInitialOverflow() {
@@ -1246,7 +1259,6 @@ function reserveToUpdateScrolledState(scrollBox) {
     const fullyScrolled = scrollBox.$scrollTop == scrollBox.$scrollTopMax;
     scrollBox.classList.toggle(Constants.kTABBAR_STATE_SCROLLED, scrolled);
     scrollBox.classList.toggle(Constants.kTABBAR_STATE_FULLY_SCROLLED, fullyScrolled);
-    updateScrollbarSizes(scrollBox);
 
     if (scrollBox == mNormalScrollBox) {
       mTabBar.classList.toggle(Constants.kTABBAR_STATE_SCROLLED, scrolled);
@@ -1259,19 +1271,22 @@ function reserveToUpdateScrolledState(scrollBox) {
 
 // The mask to fade out tabs at edges of the scroll box (see nova.css) must keep the scrollbar unmasked, and sticky tabs
 // must not cover the scrollbar of the normal tabs, so they need to know widths of the scrollbar at each side.
-// The widths are measured only when the box starts or stops overflowing or the direction is changed, to avoid needless layout
-// computation while scrolling.
+// The widths are measured from the actual geometry of the box instead of its state (overflow, direction and so on),
+// because the state can be changed before the scrollbar is really laid out (for example, when the sidebar is loaded
+// while it is collapsed or hidden), and the measured values would be stale forever. The scroll boxes are observed
+// by a ResizeObserver, because the content box changes when the scrollbar appears, disappears or changes its width.
+// The values are applied only when they are changed, to avoid needless style invalidation.
 export function updateScrollbarSizes(scrollBox) {
-  const overflow = scrollBox.classList.contains(Constants.kTABBAR_STATE_OVERFLOW);
   // The side of the scrollbar depends on the direction (see "put scrollbar farside from the content area" in base.css).
-  const rootClasses = document.documentElement.classList;
-  const state = `${overflow}/${rootClasses.contains('regular')}/${rootClasses.contains('rtl')}`;
-  if (scrollBox.$lastStateForScrollbarSizes === state)
+  // clientLeft includes the scrollbar placed at the left side. The scroll boxes have no border.
+  // The right width can be negative if the box is shrunken to 0 temporarily, and it is meaningless.
+  const left = scrollBox.clientLeft;
+  const right = Math.max(0, scrollBox.offsetWidth - scrollBox.clientWidth - left);
+  if (scrollBox.$lastScrollbarLeft === left &&
+      scrollBox.$lastScrollbarRight === right)
     return;
-  scrollBox.$lastStateForScrollbarSizes = state;
-  // clientLeft includes the scrollbar placed at the left side.
-  const left = overflow ? scrollBox.clientLeft : 0;
-  const right = overflow ? scrollBox.offsetWidth - scrollBox.clientWidth - left : 0;
+  scrollBox.$lastScrollbarLeft = left;
+  scrollBox.$lastScrollbarRight = right;
   scrollBox.style.setProperty('--tab-overflow-scrollbar-left', `${left}px`);
   scrollBox.style.setProperty('--tab-overflow-scrollbar-right', `${right}px`);
   // Sticky tabs are not in the scroll box, so they need the values themselves.
