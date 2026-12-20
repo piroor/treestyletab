@@ -181,3 +181,30 @@ export async function testDropHighlightedTabsInTree(t) {
       E
   `);
 }
+
+// Sticky tabs scrolled out are shown at the edges of the tab bar, so they must be
+// handled by their actual positions.
+async function setUpStuckTabs(t) {
+  const names = Array.from({ length: 50 }, (_value, i) => `T${String(i).padStart(2, '0')}`);
+  await t.openTabs(['Top', ...names, 'Bottom'].join('\n'));
+  await t.listen([]);
+  await t.request({ type: 'stick-tab', tab: t.id('Top') });
+  await t.request({ type: 'stick-tab', tab: t.id('Bottom') });
+  await t.request({ type: 'scroll', window: t.windowId, position: 400 });
+  for (const name of ['Top', 'Bottom']) {
+    await t.waitFor(() => t.dom(`.sticky-tabs-container #tab-${t.id(name)}`), found => !!found?.reachable, 5000);
+  }
+}
+
+export async function testDropTabOnStuckTab(t, { from, to, at, expected }) {
+  await setUpStuckTabs(t);
+  await t.drag(await t.tabPoint(from), await t.tabPoint(to, { at }));
+  await t.assertTree(expected);
+}
+testDropTabOnStuckTab.withApiHelper = true;
+testDropTabOnStuckTab.params = {
+  'on the top tab':                { from: 'T20', to: 'Top', at: 0.5, expected: ['Top', 'Top => T20', 'T19'] },
+  'on the bottom tab':             { from: 'T20', to: 'Bottom', at: 0.5, expected: ['T49', 'Bottom', 'Bottom => T20'] },
+  'below the bottom tab':          { from: 'T20', to: 'Bottom', at: 0.85, expected: ['T49', 'Bottom', 'T20'] },
+  'the top tab on the bottom tab': { from: 'Top', to: 'Bottom', at: 0.5, expected: ['T49', 'Bottom', 'Bottom => Top'] },
+};

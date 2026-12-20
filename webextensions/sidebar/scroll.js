@@ -693,12 +693,16 @@ function getScrollBoxFor(item, { allowFallback } = {}) {
   return mPinnedScrollBox;
 }
 
-export function getItemRect(item, { afterAnimation } = {}) {
+// With "rendered", the actual rect of the element is returned for stuck sticky
+// tabs. They are rendered at the edges of the tab bar, apart from their natural
+// position calculated from the scroll position.
+export function getItemRect(item, { afterAnimation, rendered } = {}) {
   const mainTab = item?.$TST.mainSplitViewTab;
   if (mainTab)
-    return getItemRect(mainTab, { afterAnimation });
+    return getItemRect(mainTab, { afterAnimation, rendered });
 
-  if (item.pinned)
+  if (item.pinned ||
+      (rendered && item.$TST.stuck))
     return item.$TST.element.getBoundingClientRect();
 
   const cacheKey = `${item.id}:${!!afterAnimation}`;

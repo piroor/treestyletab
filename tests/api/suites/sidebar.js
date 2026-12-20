@@ -486,3 +486,32 @@ testContextMenuOpenResult.params = {
   'contextMenu-open':      { type: 'contextMenu-open' },
   'fake-contextMenu-open': { type: 'fake-contextMenu-open' },
 };
+
+// Sticky tabs scrolled out are shown at the edges of the tab bar, so dropping on
+// them must be handled by their actual positions.
+export async function testDropOnStuckTabs(t, { from, to, at, expected }) {
+  await t.openSidebar();
+  await t.operate('stick-tab', { tab: t.id('Z') });
+  await t.operate('stick-tab', { tab: t.id('39') });
+  await t.operate('scroll', { window: t.windowId, position: 400 });
+  const stuck = name => `.sticky-tabs-container ${t.tabSelector(name)}`;
+  for (const name of ['Z', '39']) {
+    assert(await t.waitDom(stuck(name), found => !!found?.reachable), `${name} must be stuck`);
+  }
+  const result = await t.command('sidebarDragAndDrop', {
+    windowId: t.windowId,
+    from:     `${t.tabSelector(from)} tab-item-substance`,
+    to:       `${stuck(to)} tab-item-substance`,
+    at,
+  });
+  assert(result.accepted, 'the tab must be droppable');
+  await t.sleep(300);
+  await t.settle();
+  await t.assertTree(expected);
+}
+testDropOnStuckTabs.params = {
+  'on the top tab':                { from: '20', to: 'Z', at: 0.5, expected: ['Z', 'Z => 20', 'A'] },
+  'on the bottom tab':             { from: '20', to: '39', at: 0.5, expected: ['38', '39', '39 => 20'] },
+  'below the bottom tab':          { from: '20', to: '39', at: 0.85, expected: ['38', '39', '20'] },
+  'the top tab on the bottom tab': { from: 'Z', to: '39', at: 0.5, expected: ['38', '39', '39 => Z'] },
+};

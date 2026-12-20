@@ -455,7 +455,7 @@ function getDropAction(event) {
      (info.draggedItem.type == TreeItem.TYPE_GROUP &&
       targetItem.type != TreeItem.TYPE_GROUP))
   ) ? 2 : 3 ;
-  const targetItemRect       = Scroll.getItemRect(targetItem);
+  const targetItemRect       = Scroll.getItemRect(targetItem, { rendered: true });
   const targetItemCoordinate = onFaviconizedTab ? targetItemRect.left : targetItemRect.top ;
   const targetItemSize       = onFaviconizedTab ? targetItemRect.width : targetItemRect.height ;
   let beforeOrAfterDropAreaSize;
