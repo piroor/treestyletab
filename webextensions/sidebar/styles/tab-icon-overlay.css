@@ -8,7 +8,7 @@
 /* The look of badges on icons of tabs: the sound button of faviconized tabs and the sticky state icon.
    They look like the selected tab, but fully opaque, with a shadow and a border, as .tab-icon-overlay of Firefox:
    layers of backgrounds are --lwt-accent-color (opaque, only with themes), then the background of the toolbar, then the
-   background of the selected tab. --audio-overlay-extra-background is for the feedback of hover and active.
+   background of the selected tab. --tab-icon-overlay-extra-background is for the feedback of hover and active.
    Upstream sets color-scheme with --tab-selected-color-scheme, which is not defined in TST.
    Styles give colors with the following custom properties, which have fallbacks for styles without them:
      --tab-icon-overlay-background(-inactive-window), --tab-icon-overlay-text(-inactive-window),
@@ -21,12 +21,12 @@
    ref: https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/tabbrowser/tabs.css#L657-L735 */
 tab-item.faviconized tab-sound-button,
 .favicon-sticky-state {
-  --audio-overlay-extra-background: transparent;
-  --tab-icon-overlay-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-icon-overlay-background, var(--tab-like-surface)));
+  --tab-icon-overlay-extra-background: transparent;
+  --tab-icon-overlay-layers: image(var(--tab-icon-overlay-extra-background)), image(var(--tab-icon-overlay-background, var(--tab-like-surface)));
   --tab-icon-overlay-icon-color: var(--tab-icon-overlay-text, var(--tab-text-regular));
 
   &:-moz-window-inactive {
-    --tab-icon-overlay-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-icon-overlay-background-inactive-window, var(--tab-icon-overlay-background, var(--tab-like-surface))));
+    --tab-icon-overlay-layers: image(var(--tab-icon-overlay-extra-background)), image(var(--tab-icon-overlay-background-inactive-window, var(--tab-icon-overlay-background, var(--tab-like-surface))));
     --tab-icon-overlay-icon-color: var(--tab-icon-overlay-text-inactive-window, var(--tab-icon-overlay-text, var(--tab-text-regular)));
   }
 
@@ -55,11 +55,11 @@ tab-item.faviconized tab-item-substance:is(.active, .bundled-active) tab-sound-b
 tab-item-substance:is(.active, .bundled-active) .favicon-sticky-state,
 :root.mutiple-highlighted tab-item.faviconized tab-item-substance.highlighted tab-sound-button,
 :root.mutiple-highlighted tab-item-substance.highlighted .favicon-sticky-state {
-  --tab-icon-overlay-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-icon-overlay-selected-background, var(--tab-surface-active))), image(var(--tab-icon-overlay-background, var(--tab-like-surface)));
+  --tab-icon-overlay-layers: image(var(--tab-icon-overlay-extra-background)), image(var(--tab-icon-overlay-selected-background, var(--tab-surface-active))), image(var(--tab-icon-overlay-background, var(--tab-like-surface)));
   --tab-icon-overlay-icon-color: var(--tab-icon-overlay-selected-text, var(--tab-text-active));
 
   &:-moz-window-inactive {
-    --tab-icon-overlay-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-icon-overlay-selected-background, var(--tab-surface-active))), image(var(--tab-icon-overlay-background-inactive-window, var(--tab-icon-overlay-background, var(--tab-like-surface))));
+    --tab-icon-overlay-layers: image(var(--tab-icon-overlay-extra-background)), image(var(--tab-icon-overlay-selected-background, var(--tab-surface-active))), image(var(--tab-icon-overlay-background-inactive-window, var(--tab-icon-overlay-background, var(--tab-like-surface))));
     --tab-icon-overlay-icon-color: var(--tab-icon-overlay-selected-text, var(--tab-text-active));
   }
 }
@@ -70,11 +70,11 @@ tab-item-substance:is(.active, .bundled-active) .favicon-sticky-state,
 tab-item.faviconized tab-sound-button,
 .favicon-sticky-state {
   &:hover {
-    --audio-overlay-extra-background: var(--tab-icon-overlay-hover-background, light-dark(rgba(207, 207, 216, 0.66), rgba(207, 207, 216, 0.2)));
+    --tab-icon-overlay-extra-background: var(--tab-icon-overlay-hover-background, light-dark(rgba(207, 207, 216, 0.66), rgba(207, 207, 216, 0.2)));
     --tab-icon-overlay-hover-icon-color: var(--tab-icon-overlay-hover-text);
   }
   &:hover:active {
-    --audio-overlay-extra-background: var(--tab-icon-overlay-active-background, light-dark(rgb(207, 207, 216), rgba(207, 207, 216, 0.4)));
+    --tab-icon-overlay-extra-background: var(--tab-icon-overlay-active-background, light-dark(rgb(207, 207, 216), rgba(207, 207, 216, 0.4)));
     --tab-icon-overlay-hover-icon-color: var(--tab-icon-overlay-active-text);
   }
 }
