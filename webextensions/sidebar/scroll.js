@@ -69,6 +69,9 @@ export const onPositionUnlocked = new EventListenerManager();
 export const onVirtualScrollViewportUpdated = new EventListenerManager();
 export const onNormalTabsOverflow = new EventListenerManager();
 export const onNormalTabsUnderflow = new EventListenerManager();
+// Dispatched whenever the sizes of the scrollbar are checked, even if they are not changed, because the scrollbar may be
+// changed between an overlay one and a classic one without any change of its size (overflowing of the pinned tabs box).
+export const onScrollbarSizesChecked = new EventListenerManager();
 
 function log(...args) {
   internalLogger('sidebar/scroll', ...args);
@@ -1283,8 +1286,10 @@ export function updateScrollbarSizes(scrollBox) {
   const left = scrollBox.clientLeft;
   const right = Math.max(0, scrollBox.offsetWidth - scrollBox.clientWidth - left);
   if (scrollBox.$lastScrollbarLeft === left &&
-      scrollBox.$lastScrollbarRight === right)
+      scrollBox.$lastScrollbarRight === right) {
+    onScrollbarSizesChecked.dispatch();
     return;
+  }
   scrollBox.$lastScrollbarLeft = left;
   scrollBox.$lastScrollbarRight = right;
   scrollBox.style.setProperty('--tab-overflow-scrollbar-left', `${left}px`);
@@ -1296,6 +1301,7 @@ export function updateScrollbarSizes(scrollBox) {
       container.style.setProperty('--tab-overflow-scrollbar-right', `${right}px`);
     }
   }
+  onScrollbarSizesChecked.dispatch();
 }
 
 function reserveToSaveScrollPosition() {

@@ -766,6 +766,24 @@ reserveToUpdateTabbarLayout.timeout = 0;
 let mLastVisibleTabId = null;
 updateTabbarLayout.lastSizes = {};
 
+// Scrollbars are shown only when hover on Windows 11, Linux, and macOS, and they take no space.
+// It is also called when sizes of the scrollbar are checked, to follow the live change of the system setting.
+function updateScrollbarAutohideState() {
+  // The pinned tabs box has its own scrollbar, so it is the target if only it overflows.
+  const scrollBox = [SidebarItems.normalContainer, SidebarItems.pinnedContainer].find(box => box.classList.contains(Constants.kTABBAR_STATE_OVERFLOW));
+  if (!scrollBox) // no scrollbar: keep the last state
+    return;
+
+  const lastState = mTabBar.classList.contains(Constants.kTABBAR_STATE_SCROLLBAR_AUTOHIDE);
+  const newState = scrollBox.offsetWidth - scrollBox.clientWidth == 0;
+  if (lastState == newState)
+    return;
+
+  mTabBar.classList.toggle(Constants.kTABBAR_STATE_SCROLLBAR_AUTOHIDE, newState);
+  onLayoutUpdated.dispatch()
+}
+Scroll.onScrollbarSizesChecked.addListener(updateScrollbarAutohideState);
+
 function updateTabbarLayout({ reason, reasons, timeout, justNow, startup } = {}) {
   Scroll.clearItemRectCache();
   if (reason && !reasons)
@@ -869,17 +887,7 @@ function updateTabbarLayout({ reason, reasons, timeout, justNow, startup } = {})
           !SidebarItems.normalContainer.classList.contains(Constants.kTABBAR_STATE_OVERFLOW))
         return;
 
-      // scrollbar is shown only when hover on Windows 11, Linux, and macOS.
-      const virtualScrollContainer = document.querySelector('.virtual-scroll-container');
-      const scrollbarOffset = mTabBar.offsetWidth - virtualScrollContainer.offsetWidth;
-
-      const lastState = mTabBar.classList.contains(Constants.kTABBAR_STATE_SCROLLBAR_AUTOHIDE);
-      const newState = scrollbarOffset == 0;
-      if (lastState == newState)
-        return;
-
-      mTabBar.classList.toggle(Constants.kTABBAR_STATE_SCROLLBAR_AUTOHIDE, newState);
-      onLayoutUpdated.dispatch()
+      updateScrollbarAutohideState();
     });
   }
 
@@ -921,6 +929,8 @@ Scroll.onNormalTabsOverflow.addListener(() => {
     windowId,
   });
   window.requestAnimationFrame(() => {
+    // The scrollbar takes no space if it is an overlay one, so its state cannot be detected by resizing of the box.
+    updateScrollbarAutohideState();
     // Tab at the end of the tab bar can be hidden completely or
     // partially (newly opened in small tab bar, or scrolled out when
     // the window is shrunken), so we need to scroll to it explicitely.
