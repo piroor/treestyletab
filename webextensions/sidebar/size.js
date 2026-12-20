@@ -226,13 +226,15 @@ export function updateTabs() {
   const labelRect = dummyTab.querySelector('tab-label').getBoundingClientRect();
   const closeBoxRect = dummyTab.querySelector('tab-closebox').getBoundingClientRect();
 
-  let shiftTabsForScrollbarDistance = configs.shiftTabsForScrollbarDistance.trim() || '0';
-  if (!/^[0-9\.]+(cm|mm|Q|in|pc|pt|px|em|ex|ch|rem|lh|vw|vh|vmin|vmax|%)$/.test(shiftTabsForScrollbarDistance))
-    shiftTabsForScrollbarDistance = '0'; // ignore invalid length
-  if (shiftTabsForScrollbarDistance == '0') {
+  let shiftTabsForScrollbarDistance = configs.shiftTabsForScrollbarDistance.trim();
+  const distanceMatch = shiftTabsForScrollbarDistance.match(/^(?:[0-9]+\.?[0-9]*|\.[0-9]+)(cm|mm|Q|in|pc|pt|px|em|ex|ch|rem|lh|vw|vh|vmin|vmax|%)?$/i);
+  if (!distanceMatch) // blank or invalid length: no minimum, only the width of the overlay scrollbar is applied
+    shiftTabsForScrollbarDistance = '0px';
+  else if (!distanceMatch[1])
     shiftTabsForScrollbarDistance += 'px'; // it is used with CSS calc() and it requires any length unit for each value.
-  }
-  else if (parseFloat(shiftTabsForScrollbarDistance) != 0) { // zero with any unit means "never shift"
+  mOverlayScrollbarWidthUnmeasured = false;
+  if (!distanceMatch ||
+      parseFloat(shiftTabsForScrollbarDistance) != 0) { // zero given explicitly, with any unit, means "never shift"
     // The room must not be narrower than the expanded overlay scrollbar, to keep the whole scrollbar visible
     // and not covered by sticky tabs.
     const overlayScrollbarWidth = measureOverlayScrollbarWidth();
