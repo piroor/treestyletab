@@ -101,11 +101,83 @@ export function getAllTabsAreaSize() {
 export function init() {
   updateTabs();
   updateContainers();
-  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addListener(() => {
+  watchDevicePixelRatioChange();
+}
+
+function watchDevicePixelRatioChange() {
+  // The query matches only the current ratio, so it fires only once when the ratio is changed.
+  // We need to watch the next ratio again.
+  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => {
     updateTabs();
     updateContainers();
-  });
+    watchDevicePixelRatioChange();
+  }, { once: true });
 }
+
+// Overlay (auto-hidden) scrollbars take no space but they are expanded on hover and cover tabs, so the room for them is
+// required. While the overlay scrollbar is active, elementFromPoint() returns the scroll box itself over the scrollbar,
+// and the boundary is the expanded width even if the thin one is shown. So we can measure the width with a temporary
+// invisible scroller, synchronously: it is created, scanned and removed in this function and never painted.
+// Returns 0 if there is no overlay scrollbar, or null if the width cannot be measured now (the sidebar has no size).
+function measureOverlayScrollbarWidth() {
+  const boxWidth  = Math.min(80, window.innerWidth);
+  const boxHeight = Math.min(60, window.innerHeight);
+  if (boxWidth < 20 || boxHeight < 20)
+    return null;
+
+  // User style sheets may change the kind of the scrollbar.
+  const normalBoxStyle = window.getComputedStyle(mNormalScrollBox);
+  const scroller = document.createElement('div');
+  scroller.style.cssText = `
+    border: 0;
+    direction: ${normalBoxStyle.direction};
+    height: ${boxHeight}px;
+    left: 0;
+    margin: 0;
+    opacity: 0;
+    overflow: hidden scroll;
+    padding: 0;
+    position: fixed;
+    scrollbar-width: ${normalBoxStyle.scrollbarWidth};
+    top: 0;
+    width: ${boxWidth}px;
+    z-index: 2147483647;
+  `;
+  const content = document.createElement('div');
+  content.style.cssText = `height: ${boxHeight * 3}px;`;
+  scroller.appendChild(content);
+  document.documentElement.appendChild(scroller);
+  try {
+    if (scroller.offsetWidth - scroller.clientWidth > 0) // classic scrollbar
+      return 0;
+
+    const y = boxHeight / 2;
+    // The distance is measured from the edge at the side of the scrollbar.
+    const scrollbarSideIsLeft = document.elementFromPoint(0.25, y) == scroller;
+    if (!scrollbarSideIsLeft &&
+        document.elementFromPoint(boxWidth - 0.25, y) != scroller)
+      return 0; // no scrollbar (for example, "scrollbar-width: none")
+    const isScrollbar = distance =>
+      document.elementFromPoint(scrollbarSideIsLeft ? distance : boxWidth - distance, y) == scroller;
+    let scrollbarSide = 0.25;
+    let contentSide = boxWidth / 2;
+    if (isScrollbar(contentSide))
+      return 0;
+    while (contentSide - scrollbarSide > 0.05) {
+      const middle = (scrollbarSide + contentSide) / 2;
+      if (isScrollbar(middle))
+        scrollbarSide = middle;
+      else
+        contentSide = middle;
+    }
+    return Math.round(contentSide * 10) / 10;
+  }
+  finally {
+    scroller.remove();
+  }
+}
+
+let mOverlayScrollbarWidthUnmeasured = false;
 
 export function clear() {
   document.querySelector('#size-definition').textContent = '';
@@ -157,8 +229,17 @@ export function updateTabs() {
   let shiftTabsForScrollbarDistance = configs.shiftTabsForScrollbarDistance.trim() || '0';
   if (!/^[0-9\.]+(cm|mm|Q|in|pc|pt|px|em|ex|ch|rem|lh|vw|vh|vmin|vmax|%)$/.test(shiftTabsForScrollbarDistance))
     shiftTabsForScrollbarDistance = '0'; // ignore invalid length
-  if (shiftTabsForScrollbarDistance == '0')
+  if (shiftTabsForScrollbarDistance == '0') {
     shiftTabsForScrollbarDistance += 'px'; // it is used with CSS calc() and it requires any length unit for each value.
+  }
+  else if (parseFloat(shiftTabsForScrollbarDistance) != 0) { // zero with any unit means "never shift"
+    // The room must not be narrower than the expanded overlay scrollbar, to keep the whole scrollbar visible
+    // and not covered by sticky tabs.
+    const overlayScrollbarWidth = measureOverlayScrollbarWidth();
+    mOverlayScrollbarWidthUnmeasured = overlayScrollbarWidth === null;
+    if (overlayScrollbarWidth > 0)
+      shiftTabsForScrollbarDistance = `max(${shiftTabsForScrollbarDistance}, ${overlayScrollbarWidth}px)`;
+  }
 
   // Phase 1: setting `--tab-size` based on the auto-calculated height of the
   // dummy tab, which may be expanded by inserted extra tab contents.
@@ -214,6 +295,12 @@ export function updateTabs() {
 
 export function updateContainers() {
   let modifiedCount = 0;
+
+  // The sidebar may not have any size when the scrollbar was measured.
+  if (mOverlayScrollbarWidthUnmeasured &&
+      window.innerWidth > 0 &&
+      window.innerHeight > 0)
+    updateTabs();
 
   mPinnedTabsScrollBoxRect = mPinnedScrollBox.getBoundingClientRect();
   mNormalTabsScrollBoxRect = mNormalScrollBox.getBoundingClientRect();

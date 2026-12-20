@@ -780,6 +780,8 @@ function updateScrollbarAutohideState() {
     return;
 
   mTabBar.classList.toggle(Constants.kTABBAR_STATE_SCROLLBAR_AUTOHIDE, newState);
+  // The room for the overlay scrollbar depends on the kind of the scrollbar.
+  Size.updateTabs();
   onLayoutUpdated.dispatch()
 }
 Scroll.onScrollbarSizesChecked.addListener(updateScrollbarAutohideState);
