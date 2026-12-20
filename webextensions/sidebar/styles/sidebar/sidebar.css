@@ -35,6 +35,7 @@
     --tab-surface-regular: transparent;
     --tab-surface-active-color: #94A1C0;
     --tab-surface-active-color-pale: #B4C1E0;
+    --tab-surface-active-color-inactive: #A8A8A8;
     --tab-surface-active-gradient: linear-gradient(to bottom, #A0B0CF, #7386AB) repeat-x;
     --tab-surface-active-gradient-pale: linear-gradient(to bottom, #C0D0EF, #93A6CB) repeat-x;
     --tab-surface-active-gradient-inactive: linear-gradient(to bottom, #B4B4B4, #8A8A8A) repeat-x;
