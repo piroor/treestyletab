@@ -1,16 +1,13 @@
 # History
 
  - trunk/HEAD
-   * Follow the latest Firefox for the look of the badge on the sound button of pinned tabs (playing, muted and blocked states) and the icon of sticky tabs, with the Proton, Photon and Sidebar styles.
    * Follow the latest Firefox for the appearance of tabs and related elements with the Nova style.
+   * Follow the latest Firefox for the look of the badge on the sound button of pinned tabs (playing, muted and blocked states) and the icon of sticky tabs, with the Proton, Photon and Sidebar styles.
    * Adjust the width to shift tabs aside for the scrollbar automatically.
    * Fix missing border at the top of the active tab in inactive windows with the Sidebar style.
    * Fix drag and drop onto sticky tabs shown at the edges of the tab bar, which didn't attach dropped tabs as children and inserted them before or after the sticky tab.
    * Don't apply light colors to the sidebar in a dark window, when the theme of the browser has both light and dark variants. ([#4010](https://github.com/piroor/treestyletab/issues/4010))
-   * Fix missing background of pinned tabs with the Nova style. (regression at 4.4.10)
-   * Fix the animation after loading of inactive tabs, including panes of split views, which was shown as a rectangle instead of being cropped to the shape of the tab with the Nova style. (regression at 4.4.10)
    * Fix background images of browser themes on sticky tabs, which were not seamlessly connected to the background of the sidebar with the Proton style, and slightly shifted with the Nova style without themes.
-   * Fix wrong appearance of the sidebar with the Nova style, when applying colors of the browser theme is turned off and a theme is used.
    * API: Improve performance of requests specifying tabs without a window, like `get-tree` with `tab`, with many tabs.
    * API: Fix `add-tab-state` which added no state when the states to add were given as `states` instead of `state`. (regression at 4.5.0)
  - 4.5.1 (2026.12.10)
