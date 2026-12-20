@@ -185,18 +185,18 @@ tab-item-substance.loading tab-favicon:not(.error) .favicon-image[src] ~ .favico
   position: absolute;
   top: calc(var(--svg-small-icon-size) - var(--favicon-size));
 
+  /* The background circle, see tab-icon-overlay.css for its look. It is 1.3 times as large as the icon, with the same center as
+     the icon box shifted by 10% of the icon box toward the end and the bottom. It is sized explicitly instead of being scaled, because
+     the border and the shadow must not be scaled. */
   &::before {
-    background: var(--tab-text-inverted);
-    border-radius: 150%;
+    --circle-size: calc(var(--svg-small-icon-size) * 1.3);
     content: "";
     display: inline-block;
-    height: var(--svg-small-icon-size);
-    inset-inline-start: -10%;
-    opacity: 0.75;
+    height: var(--circle-size);
+    inset-inline-start: calc(-10% - ((var(--circle-size) - var(--svg-small-icon-size)) / 2));
     position: absolute;
-    top: 10%;
-    transform: scale(1.3, 1.3);
-    width: var(--svg-small-icon-size);
+    top: calc(10% - ((var(--circle-size) - var(--svg-small-icon-size)) / 2));
+    width: var(--circle-size);
     z-index: 1;
   }
 

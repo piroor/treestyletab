@@ -1,0 +1,84 @@
+@charset "UTF-8";
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
+/* The look of badges on icons of tabs: the sound button of faviconized tabs and the sticky state icon.
+   They look like the selected tab, but fully opaque, with a shadow and a border, as .tab-icon-overlay of Firefox:
+   layers of backgrounds are --lwt-accent-color (opaque, only with themes), then the background of the toolbar, then the
+   background of the selected tab. --audio-overlay-extra-background is for the feedback of hover and active.
+   Upstream sets color-scheme with --tab-selected-color-scheme, which is not defined in TST.
+   Styles give colors with the following custom properties, which have fallbacks for styles without them:
+     --tab-icon-overlay-background(-inactive-window), --tab-icon-overlay-text(-inactive-window),
+     --tab-icon-overlay-selected-background, --tab-icon-overlay-selected-text,
+     --tab-icon-overlay-border-color, --tab-icon-overlay-border-width, --tab-icon-overlay-shadow,
+     --tab-icon-overlay-hover-background, --tab-icon-overlay-active-background,
+     --tab-icon-overlay-hover-text, --tab-icon-overlay-active-text (only for the color of the icon of the sound button on hover and active;
+       they are optional, and the color of the icon is not changed if they are not given)
+   Sizes and positions are defined by each icon and style.
+   ref: https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/tabbrowser/tabs.css#L657-L735 */
+tab-item.faviconized tab-sound-button,
+.favicon-sticky-state {
+  --audio-overlay-extra-background: transparent;
+  --tab-icon-overlay-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-icon-overlay-background, var(--tab-like-surface)));
+  --tab-icon-overlay-icon-color: var(--tab-icon-overlay-text, var(--tab-text-regular));
+
+  &:-moz-window-inactive {
+    --tab-icon-overlay-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-icon-overlay-background-inactive-window, var(--tab-icon-overlay-background, var(--tab-like-surface))));
+    --tab-icon-overlay-icon-color: var(--tab-icon-overlay-text-inactive-window, var(--tab-icon-overlay-text, var(--tab-text-regular)));
+  }
+
+  &::before {
+    background-color: var(--lwt-accent-color);
+    background-image: var(--tab-icon-overlay-layers);
+    border-radius: var(--border-radius-circle, 9999px);
+    box-shadow: var(--tab-icon-overlay-shadow,
+      0 0 1px light-dark(rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.2)),
+      0 1px 2px light-dark(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.4)));
+    opacity: 1;
+    /* An outline is used instead of a border, to keep the size of the badge. */
+    outline: var(--tab-icon-overlay-border-width, 1px) solid var(--tab-icon-overlay-border-color, transparent);
+    outline-offset: calc(-1 * var(--tab-icon-overlay-border-width, 1px));
+  }
+
+  &::after {
+    fill: var(--tab-icon-overlay-hover-icon-color, var(--tab-icon-overlay-icon-color));
+  }
+  :root.simulate-svg-context-fill &::after {
+    background: var(--tab-icon-overlay-hover-icon-color, var(--tab-icon-overlay-icon-color));
+  }
+}
+
+tab-item.faviconized tab-item-substance:is(.active, .bundled-active) tab-sound-button,
+tab-item-substance:is(.active, .bundled-active) .favicon-sticky-state,
+:root.mutiple-highlighted tab-item.faviconized tab-item-substance.highlighted tab-sound-button,
+:root.mutiple-highlighted tab-item-substance.highlighted .favicon-sticky-state {
+  --tab-icon-overlay-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-icon-overlay-selected-background, var(--tab-surface-active))), image(var(--tab-icon-overlay-background, var(--tab-like-surface)));
+  --tab-icon-overlay-icon-color: var(--tab-icon-overlay-selected-text, var(--tab-text-active));
+
+  &:-moz-window-inactive {
+    --tab-icon-overlay-layers: image(var(--audio-overlay-extra-background)), image(var(--tab-icon-overlay-selected-background, var(--tab-surface-active))), image(var(--tab-icon-overlay-background-inactive-window, var(--tab-icon-overlay-background, var(--tab-like-surface))));
+    --tab-icon-overlay-icon-color: var(--tab-icon-overlay-selected-text, var(--tab-text-active));
+  }
+}
+
+/* Hover and active feedback is only for the clickable sound button.
+   --tab-icon-overlay-hover-icon-color is separated from --tab-icon-overlay-icon-color, to take priority over colors for the selected state.
+   If hover and active colors for the icon are given, the background is opaque and the foreground needs to match that. */
+tab-item.faviconized tab-sound-button {
+  &:hover {
+    --audio-overlay-extra-background: var(--tab-icon-overlay-hover-background, light-dark(rgba(207, 207, 216, 0.66), rgba(207, 207, 216, 0.2)));
+    --tab-icon-overlay-hover-icon-color: var(--tab-icon-overlay-hover-text);
+  }
+  &:hover:active {
+    --audio-overlay-extra-background: var(--tab-icon-overlay-active-background, light-dark(rgb(207, 207, 216), rgba(207, 207, 216, 0.4)));
+    --tab-icon-overlay-hover-icon-color: var(--tab-icon-overlay-active-text);
+  }
+}
+/* The opacity of the whole button for hover and active is not used for the badge. This needs to be more specific than
+   the rules in sound-button.css. */
+tab-item.faviconized tab-item-substance tab-sound-button:is(:hover, :active) {
+  opacity: 1;
+}

@@ -40,7 +40,7 @@ tab-sound-button {
     mask-size: 100%;
   }
 
-  /* background circle */
+  /* background circle, see tab-icon-overlay.css for its look */
   tab-item.faviconized & {
     --sound-button-size: 10px;
     inset-block-end: 0;
@@ -51,16 +51,10 @@ tab-sound-button {
     position: absolute;
 
     &::before {
-      background: var(--tab-text-inverted);
-      border-radius: 150%;
       content: "";
       display: flex;
       height: calc(var(--sound-button-size) * 1.4);
       width: calc(var(--sound-button-size) * 1.4);
-      opacity: 0.95;
-    }
-    &:hover::before {
-      opacity: 0.8;
     }
   }
 }

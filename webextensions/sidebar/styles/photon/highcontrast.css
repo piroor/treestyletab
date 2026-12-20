@@ -17,6 +17,13 @@
   --tab-text-inverted: AccentColorText;
   --tab-border-color: GrayText; /* it should be between ButtonText and ButtonFace. */
   --tab-dropmarker: ButtonText;
+
+  --tab-icon-overlay-border-color: ButtonText;
+  --tab-icon-overlay-hover-background: SelectedItemText;
+  --tab-icon-overlay-active-background: SelectedItemText;
+  /* The hover background is opaque, so the foreground needs to match that. */
+  --tab-icon-overlay-hover-text: SelectedItem;
+  --tab-icon-overlay-active-text: SelectedItem;
 }
 
 

@@ -51,8 +51,11 @@ scrollable tab bar and the badge of the sound button too, so check them on updat
   the edges of the scrollable tab bar in `browser/themes/shared/tabbrowser/tabs.css` (the rules for `#tabbrowser-arrowscrollbox`
   with `overflowing` and `scrolledtostart`/`scrolledtoend` of vertical tabs, "Tab Overflow"). The permalink of the referred revision is in the comment there.
 - The "badge of the sound button on faviconized tabs" part of `nova.css` reflects `.tab-icon-overlay` in
-  `browser/themes/shared/tabbrowser/tabs.css` (the size, the position, the border, the shadow and the backgrounds of the circle for playing, muted and
-  blocked states; the badge is as large as the favicon). Icon images are not changed. The permalink of the referred revision is in the comment there.
+  `browser/themes/shared/tabbrowser/tabs.css` (the size and the position of the circle, which is as large as the favicon, for playing, muted and
+  blocked states). Icon images are not changed. The permalink of the referred revision is in the comment there.
+  The look of the circle (the border, the shadow and the backgrounds) is shared with the sticky state icon of tabs and all other styles,
+  in `sidebar/styles/tab-icon-overlay.css` which follows the same `.tab-icon-overlay`; `nova.css` gives the tokens of Firefox as
+  values of `--tab-icon-overlay-*` there. Check them together.
 
 ## The `tokens.css` aggregator
 

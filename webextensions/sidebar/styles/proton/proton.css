@@ -63,6 +63,10 @@
     rgb(84, 255, 189) /* https://searchfox.org/mozilla-central/rev/74f3c420ee54001059e1850bef3be876749ff873/browser/themes/shared/tabs.inc.css#931 */
   );
   --multiselected-color: var(--tab-surface-active);
+
+  /* A color to be layered over the background of the badge for the selected state, as the selected tab of Firefox. The background
+     image of the tab (--tab-surface-active-bgimage) is not used, because it can include header images of themes. */
+  --tab-icon-overlay-selected-background: var(--browser-selected-tab-bg, var(--non-lwt-selected-tab-background-color-proton, transparent));
 }
 :root[data-user-agent*="Mac"] {
   --non-lwt-selected-tab-background-color-proton: transparent;

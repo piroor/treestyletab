@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Follow the latest Firefox for the look of the badge on the sound button of pinned tabs (playing, muted and blocked states) and the icon of sticky tabs, with the Proton, Photon and Sidebar styles.
    * Follow the latest Firefox for the appearance of tabs and related elements with the Nova style.
    * Adjust the width to shift tabs aside for the scrollbar automatically.
    * Fix drag and drop onto sticky tabs shown at the edges of the tab bar, which didn't attach dropped tabs as children and inserted them before or after the sticky tab.
