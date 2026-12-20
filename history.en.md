@@ -3,6 +3,7 @@
  - trunk/HEAD
    * Follow the latest Firefox for the appearance of tabs and related elements with the Nova style.
    * Adjust the width to shift tabs aside for the scrollbar automatically.
+   * Fix drag and drop onto sticky tabs shown at the edges of the tab bar, which didn't attach dropped tabs as children and inserted them before or after the sticky tab.
    * Don't apply light colors to the sidebar in a dark window, when the theme of the browser has both light and dark variants. ([#4010](https://github.com/piroor/treestyletab/issues/4010))
    * Fix missing background of pinned tabs with the Nova style. (regression at 4.4.10)
    * Fix the animation after loading of inactive tabs, including panes of split views, which was shown as a rectangle instead of being cropped to the shape of the tab with the Nova style. (regression at 4.4.10)
