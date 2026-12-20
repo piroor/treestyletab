@@ -117,7 +117,8 @@ body,
 }
 
 /* Widths of the scrollbar at each physical side, given by scroll.js. The scrollbar is placed at the left or the right
-   depending on the direction ("put scrollbar farside from the content area" in base.css), and it is 0 for overlay scrollbars.
+   depending on the direction ("put scrollbar farside from the content area" in base.css), and it is 0 for overlay scrollbars,
+   for which the room given by --tab-overflow-scrollbar-room-left/right in base.css is used instead.
    Upstream uses env(scrollbar-inline-size), but it is not available on Firefox 162 or older. */
 @property --tab-overflow-scrollbar-left {
   syntax: "<length>";
@@ -182,8 +183,8 @@ body,
     mask-repeat: no-repeat;
     mask-size:
       100% 100%,
-      var(--tab-overflow-scrollbar-left) 100%,
-      var(--tab-overflow-scrollbar-right) 100%;
+      max(var(--tab-overflow-scrollbar-left), var(--tab-overflow-scrollbar-room-left, 0px)) 100%,
+      max(var(--tab-overflow-scrollbar-right), var(--tab-overflow-scrollbar-room-right, 0px)) 100%;
   }
 
   &.overflow.scrolled {

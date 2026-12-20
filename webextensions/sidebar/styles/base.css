@@ -387,9 +387,10 @@ body {
 
 .sticky-tabs-container {
   /* Sticky tabs are not in the scroll box, so they must be placed not to cover the scrollbar of the box.
-     The widths of the scrollbar at each side are given by updateScrollbarSizes() in scroll.js. */
-  left: var(--tab-overflow-scrollbar-left, 0px);
-  right: var(--tab-overflow-scrollbar-right, 0px);
+     The widths of the scrollbar at each side are given by updateScrollbarSizes() in scroll.js.
+     Overlay (auto-hidden) scrollbars take no space, so the room for them (see below) is used instead. */
+  left: max(var(--tab-overflow-scrollbar-left, 0px), var(--tab-overflow-scrollbar-room-left, 0px));
+  right: max(var(--tab-overflow-scrollbar-right, 0px), var(--tab-overflow-scrollbar-room-right, 0px));
   min-height: 0;
   pointer-events: none;
   position: fixed;
@@ -637,16 +638,14 @@ tab-item-substance {
 :root.regular:not(.shift-tabs-for-scrollbar-only-on-hover) {
   #tabbar.scrollbar-autohide
     #normal-tabs-container.overflow
-    tab-item:not(.pinned),
-  #tabbar.scrollbar-autohide.overflow
-    .sticky-tabs-container
     tab-item:not(.pinned) {
     --tab-visual-indent: calc(var(--tab-margin-inline-start) + var(--tab-group-member-indent) + var(--tab-indent) + var(--shift-tabs-for-scrollbar-distance));
   }
 
   #normal-tabs-container.overflow
     .native-tab-group-line,
-  #tabbar.overflow
+  /* With auto-hidden scrollbars, sticky tabs are inset by the room for the scrollbar instead of shifting their contents. */
+  #tabbar.overflow:not(.scrollbar-autohide)
     .sticky-tabs-container
     .native-tab-group-line {
     inset-inline-start: calc(var(--tab-group-member-indent) * 0.5 + var(--shift-tabs-for-scrollbar-distance));
@@ -658,19 +657,44 @@ tab-item-substance {
 :root.inverted:not(.shift-tabs-for-scrollbar-only-on-hover) {
   #tabbar.scrollbar-autohide
     #normal-tabs-container.overflow
-    tab-item:not(.pinned),
-  #tabbar.scrollbar-autohide.overflow
-    .sticky-tabs-container
     tab-item:not(.pinned) {
     --tab-visual-indent: calc(var(--tab-margin-inline-end) + var(--tab-group-member-indent) + var(--tab-indent) + var(--shift-tabs-for-scrollbar-distance));
   }
 
   #normal-tabs-container.overflow
     .native-tab-group-line,
-  #tabbar.overflow
+  /* With auto-hidden scrollbars, sticky tabs are inset by the room for the scrollbar instead of shifting their contents. */
+  #tabbar.overflow:not(.scrollbar-autohide)
     .sticky-tabs-container
     .native-tab-group-line {
     inset-inline-end: calc(var(--tab-group-member-indent) * 0.5 + var(--shift-tabs-for-scrollbar-distance));
+  }
+}
+
+/* Room for overlay (auto-hidden) scrollbars, which take no space by themselves: it is the same space as the shift of tabs above
+   (and the padding of pinned tabs below), so nothing is placed in it. The side is the physical side of the scrollbar,
+   see "put scrollbar farside from the content area". The scroll boxes (the mask in nova.css) and the sticky tabs, which are not
+   in the scroll box and don't shift their own contents, use it to keep the scrollbar clear. */
+:root:is(.regular:not(.rtl), .inverted.rtl):is(.shift-tabs-for-scrollbar-only-on-hover.on-scrollbar-area:hover, :not(.shift-tabs-for-scrollbar-only-on-hover)) {
+  #tabbar.scrollbar-autohide {
+    #normal-tabs-container.overflow,
+    #pinned-tabs-container.overflow {
+      --tab-overflow-scrollbar-room-left: var(--shift-tabs-for-scrollbar-distance);
+    }
+    &.overflow .sticky-tabs-container {
+      --tab-overflow-scrollbar-room-left: var(--shift-tabs-for-scrollbar-distance);
+    }
+  }
+}
+:root:is(.regular.rtl, .inverted:not(.rtl)):is(.shift-tabs-for-scrollbar-only-on-hover.on-scrollbar-area:hover, :not(.shift-tabs-for-scrollbar-only-on-hover)) {
+  #tabbar.scrollbar-autohide {
+    #normal-tabs-container.overflow,
+    #pinned-tabs-container.overflow {
+      --tab-overflow-scrollbar-room-right: var(--shift-tabs-for-scrollbar-distance);
+    }
+    &.overflow .sticky-tabs-container {
+      --tab-overflow-scrollbar-room-right: var(--shift-tabs-for-scrollbar-distance);
+    }
   }
 }
 
@@ -822,9 +846,7 @@ tab-item .native-tab-group-line {
 
   /* auto-hidden scrollbar placeholder workaround */
   #tabbar.scrollbar-autohide
-    #normal-tabs-container.overflow tab-item &.indent,
-  #tabbar.scrollbar-autohide.overflow
-    .sticky-tabs-container tab-item &.indent {
+    #normal-tabs-container.overflow tab-item &.indent {
     width: calc(var(--tab-group-member-indent) + var(--tab-indent) + var(--shift-tabs-for-scrollbar-distance));
   }
   :root.regular tab-item &.indent {
