@@ -585,7 +585,8 @@ tab-item.faviconized tab-sound-button,
   --tab-icon-overlay-active-background: var(--button-background-color-ghost-active);
 }
 /* In the forced colors mode, the hover background is opaque, so the foreground needs to match that. */
-:root.forced-colors tab-item.faviconized tab-sound-button {
+:root.forced-colors tab-item.faviconized tab-sound-button,
+:root.forced-colors .favicon-sticky-state {
   --tab-icon-overlay-hover-text: var(--button-text-color-ghost-hover);
   --tab-icon-overlay-active-text: var(--button-text-color-ghost-active);
 }

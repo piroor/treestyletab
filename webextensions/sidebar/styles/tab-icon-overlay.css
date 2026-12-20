@@ -15,7 +15,7 @@
      --tab-icon-overlay-selected-background, --tab-icon-overlay-selected-text,
      --tab-icon-overlay-border-color, --tab-icon-overlay-border-width, --tab-icon-overlay-shadow,
      --tab-icon-overlay-hover-background, --tab-icon-overlay-active-background,
-     --tab-icon-overlay-hover-text, --tab-icon-overlay-active-text (only for the color of the icon of the sound button on hover and active;
+     --tab-icon-overlay-hover-text, --tab-icon-overlay-active-text (only for the color of the icon on hover and active;
        they are optional, and the color of the icon is not changed if they are not given)
    Sizes and positions are defined by each icon and style.
    ref: https://searchfox.org/firefox-main/rev/b2f50fcc1838f2cd14cfc5c08f20244fd308d26d/browser/themes/shared/tabbrowser/tabs.css#L657-L735 */
@@ -64,10 +64,11 @@ tab-item-substance:is(.active, .bundled-active) .favicon-sticky-state,
   }
 }
 
-/* Hover and active feedback is only for the clickable sound button.
+/* Hover and active feedback.
    --tab-icon-overlay-hover-icon-color is separated from --tab-icon-overlay-icon-color, to take priority over colors for the selected state.
    If hover and active colors for the icon are given, the background is opaque and the foreground needs to match that. */
-tab-item.faviconized tab-sound-button {
+tab-item.faviconized tab-sound-button,
+.favicon-sticky-state {
   &:hover {
     --audio-overlay-extra-background: var(--tab-icon-overlay-hover-background, light-dark(rgba(207, 207, 216, 0.66), rgba(207, 207, 216, 0.2)));
     --tab-icon-overlay-hover-icon-color: var(--tab-icon-overlay-hover-text);
