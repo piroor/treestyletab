@@ -184,10 +184,11 @@ export async function testDropHighlightedTabsInTree(t) {
 
 // Sticky tabs scrolled out are shown at the edges of the tab bar, so they must be
 // handled by their actual positions.
-async function setUpStuckTabs(t) {
-  const names = Array.from({ length: 50 }, (_value, i) => `T${String(i).padStart(2, '0')}`);
-  await t.openTabs(['Top', ...names, 'Bottom'].join('\n'));
-  await t.listen([]);
+const STUCK_TEST_TABS = ['Top', ...Array.from({ length: 50 }, (_value, i) => `T${String(i).padStart(2, '0')}`), 'Bottom'];
+
+async function setUpStuckTabs(t, listeningTypes = []) {
+  await t.openTabs(STUCK_TEST_TABS.join('\n'));
+  await t.listen(listeningTypes);
   await t.request({ type: 'stick-tab', tab: t.id('Top') });
   await t.request({ type: 'stick-tab', tab: t.id('Bottom') });
   await t.request({ type: 'scroll', window: t.windowId, position: 400 });
@@ -203,8 +204,51 @@ export async function testDropTabOnStuckTab(t, { from, to, at, expected }) {
 }
 testDropTabOnStuckTab.withApiHelper = true;
 testDropTabOnStuckTab.params = {
-  'on the top tab':                { from: 'T20', to: 'Top', at: 0.5, expected: ['Top', 'Top => T20', 'T19'] },
-  'on the bottom tab':             { from: 'T20', to: 'Bottom', at: 0.5, expected: ['T49', 'Bottom', 'Bottom => T20'] },
-  'below the bottom tab':          { from: 'T20', to: 'Bottom', at: 0.85, expected: ['T49', 'Bottom', 'T20'] },
-  'the top tab on the bottom tab': { from: 'Top', to: 'Bottom', at: 0.5, expected: ['T49', 'Bottom', 'Bottom => Top'] },
+  'on the top tab':       { from: 'T20', to: 'Top', at: 0.5, expected: ['Top', 'Top => T20', 'T19'] },
+  'on the bottom tab':    { from: 'T20', to: 'Bottom', at: 0.5, expected: ['T49', 'Bottom', 'Bottom => T20'] },
+  'below the bottom tab': { from: 'T20', to: 'Bottom', at: 0.85, expected: ['T49', 'Bottom', 'T20'] },
+};
+
+// Pressing a stuck tab scrolls the tab bar to the natural position of the tab, so
+// the tab unsticks and its element moves out of the container of stuck tabs. With
+// TST alone, a native drag cannot start from the tab if the scroll has already
+// finished when the pointer starts moving, but it starts if the pointer moves
+// right after pressing. Addons like "TST Auto Sticky Tabs" cancel the scroll by
+// replying to "try-scroll-to-activated-tab" for stuck tabs, so with them the drag
+// starts even after the button was held for a while.
+const isStuck = (t, name) => t.dom(`.sticky-tabs-container #tab-${t.id(name)}`);
+
+export async function testDragFromStuckTab(t, { cancelScroll, afterPress, expected }) {
+  if (cancelScroll)
+    await t.helper.command('reply', { replies: { 'try-scroll-to-activated-tab': true } });
+  await setUpStuckTabs(t, cancelScroll ? ['try-scroll-to-activated-tab'] : []);
+  // Pressing an active tab scrolls to it regardless of the reply, so the dragged tab must be inactive.
+  await t.activate('T20');
+  assert.ok(!await t.dom(`#tab-${t.id('Top')}.active`));
+  await t.drag(await t.tabPoint('Top'), await t.tabPoint('Bottom', { at: 0.5 }), {
+    afterPress: () => afterPress(t),
+  });
+  await t.assertTree(expected);
+}
+testDragFromStuckTab.withApiHelper = true;
+testDragFromStuckTab.params = {
+  'while the scroll to the tab is running': {
+    afterPress: async () => {},
+    expected:   ['T49', 'Bottom', 'Bottom => Top'],
+  },
+  'after the scroll to the tab finished': {
+    afterPress: async t => {
+      await t.waitFor(() => isStuck(t, 'Top'), found => !found, 5000);
+      await t.sleep(500);
+    },
+    expected: STUCK_TEST_TABS,
+  },
+  'with an addon canceling the scroll to the tab': {
+    cancelScroll: true,
+    afterPress:   async t => {
+      await t.sleep(1000);
+      assert.ok(await isStuck(t, 'Top'));
+    },
+    expected: ['T49', 'Bottom', 'Bottom => Top'],
+  },
 };

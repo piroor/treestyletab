@@ -200,13 +200,14 @@ class IntegrationTestContext extends TestContext {
   }
 
   // Drags from a point to another one. "whileDragging" is called before the
-  // button is released.
-  async drag(from, to, { whileDragging } = {}) {
+  // button is released. "afterPress" is called after pressing the button, before
+  // moving the pointer.
+  async drag(from, to, { whileDragging, afterPress = () => this.sleep(300) } = {}) {
     await this.assertOperable(from, to);
     await this.moveTo(from);
     await this.sleep(300);
     await this.press('left');
-    await this.sleep(300);
+    await afterPress();
     await this.glide(from, to);
     await whileDragging?.();
     await this.release('left');
