@@ -176,7 +176,7 @@ const mItems = [
       {
         dynamicTitle: true,
         get title() {
-          return browser.i18n.getMessage('config_shiftTabsForScrollbarDistance_label_before') + configs.shiftTabsForScrollbarDistance + browser.i18n.getMessage('config_shiftTabsForScrollbarDistance_label_after')
+          return browser.i18n.getMessage('config_shiftTabsForScrollbarDistance_label_before') + (configs.shiftTabsForScrollbarDistance.trim() || browser.i18n.getMessage('config_shiftTabsForScrollbarDistance_placeholder')) + browser.i18n.getMessage('config_shiftTabsForScrollbarDistance_label_after')
         },
         enabled: false,
         expert:  true
