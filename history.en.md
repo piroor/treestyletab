@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+ - 4.5.2 (2026.12.21)
    * Follow the latest Firefox for the appearance of tabs and related elements with the Nova style.
    * Follow the latest Firefox for the look of the badge on the sound button of pinned tabs (playing, muted and blocked states) and the icon of sticky tabs, with the Proton, Photon and Sidebar styles.
    * Adjust the width to shift tabs aside for the scrollbar automatically.
