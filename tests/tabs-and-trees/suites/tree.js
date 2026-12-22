@@ -293,3 +293,27 @@ testApplyTreeStructureWithClosedTabs.params = {
       E
   ` },
 };
+
+// A tab referred to move tabs can be closed while TST is waiting for something.
+export async function testMoveTabsWithClosedReferenceTab(t) {
+  const destination = t.windowId;
+  await t.openTabs(`
+    A
+    B
+    C
+  `);
+  t.windowId = await t.openWindow({});
+  await t.openTabs('X');
+  await t.command('moveTabsWithClosedReference', {
+    tabIds:         t.idsOf(['X']),
+    windowId:       destination,
+    insertBeforeId: t.id('C'),
+    insertAfterId:  t.id('A'),
+  });
+  t.windowId = destination;
+  await t.settle();
+  assert.deepStrictEqual(
+    (await t.tabs()).map(tab => t.nameOf(tab.id)).filter(name => !!name),
+    ['A', 'X', 'B']
+  );
+}

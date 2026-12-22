@@ -739,3 +739,69 @@ testDropTabsWithOneClosedWhilePinning.params = {
   'pinning':   { pinned: false, expected: 'P! D! A B C' },
   'unpinning': { pinned: true, expected: 'P! A D B C' },
 };
+
+// The end of the tab list can be the header of a group or the counter of its
+// collapsed members, but tabs dropped on the blank area must not be grouped.
+export async function testDropTabOnBlankAreaNextToGroup(t, { sameWindow, copy, activeTab, at = 0.9, grouped = 'B C', expected, expectedSource }) {
+  const destination = t.windowId;
+  const groupNames = new Map();
+  if (!sameWindow) {
+    const source = await t.openWindow({});
+    t.windowId = source;
+    await openSidebar(t);
+    await t.openTabs(`
+      D
+    `);
+  }
+  const source = t.windowId;
+  const name = sameWindow ? 'A' : 'D';
+  t.windowId = destination;
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(grouped.split(' ')), createProperties: { windowId: destination } });
+  groupNames.set(groupId, 'G');
+  if (activeTab)
+    await t.api('tabs.update', t.id(activeTab), { active: true });
+  await t.api('tabGroups.update', groupId, { collapsed: true });
+  await t.sleep(500);
+  const originals = new Map([...t.ids]);
+
+  await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, name) },
+    to:       '#tabbar',
+    at,
+    ...(copy ? { dropEffect: 'copy', init: { ctrlKey: true } } : {}),
+  });
+  await t.sleep(1000); // to detect a group created wrongly
+
+  await assertWindows(t, [
+    [destination, expected],
+    ...(expectedSource ? [[source, expectedSource]] : []),
+  ], { originals, groupNames });
+}
+testDropTabOnBlankAreaNextToGroup.params = {
+  'below a collapsed group': {
+    sameWindow: true,
+    expected:   'B@G C@G A',
+  },
+  'below a collapsed group with the active tab': {
+    sameWindow: true,
+    activeTab:  'B',
+    expected:   'B@G C@G A',
+  },
+  'below a collapsed group, from another window': {
+    expected: 'A B@G C@G D',
+  },
+  'below a collapsed group, copied from another window': {
+    copy:           true,
+    expected:       "A B@G C@G D'",
+    expectedSource: 'D',
+  },
+  'below a collapsed group with the active tab, from another window': {
+    activeTab: 'B',
+    expected:  'A B@G C@G D',
+  },
+  'above a collapsed group, from another window': {
+    at:       -0.01,
+    grouped:  'A B',
+    expected: 'D A@G B@G C',
+  },
+};

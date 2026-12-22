@@ -1618,24 +1618,13 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
       log('moveTabs: all windows and tabs are ready, ', movedTabIds, destinationWindowId);
       let toIndex = (tabs.some(tab => tab.pinned) ? Tab.getPinnedTabs(destinationWindowId) : Tab.getAllTabs(destinationWindowId)).length;
       log('toIndex = ', toIndex);
-      if (options.insertBefore?.windowId == destinationWindowId) {
-        try {
-          toIndex = Tab.get(options.insertBefore.id).index;
-        }
-        catch(e) {
-          ApiTabs.handleMissingTabError(e);
-          log('options.insertBefore is unavailable');
-        }
-      }
-      else if (options.insertAfter?.windowId == destinationWindowId) {
-        try {
-          toIndex = Tab.get(options.insertAfter.id).index + 1;
-        }
-        catch(e) {
-          ApiTabs.handleMissingTabError(e);
-          log('options.insertAfter is unavailable');
-        }
-      }
+      // The reference tabs can be closed while waiting.
+      const insertBefore = options.insertBefore?.windowId == destinationWindowId && Tab.get(options.insertBefore.id);
+      const insertAfter = options.insertAfter?.windowId == destinationWindowId && Tab.get(options.insertAfter.id);
+      if (insertBefore)
+        toIndex = insertBefore.index;
+      else if (insertAfter)
+        toIndex = insertAfter.index + 1;
       if (!isAcrossWindows &&
           movedTabs[0].index < toIndex)
         toIndex--;

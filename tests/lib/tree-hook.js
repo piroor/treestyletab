@@ -255,6 +255,18 @@ export const commands = {
       return result;
     });
   },
+  // moves tabs while the reference tab is closed already
+  async moveTabsWithClosedReference({ tabIds, windowId, insertBeforeId, insertAfterId }) {
+    const [insertBefore, insertAfter] = [insertBeforeId, insertAfterId].map(id => id && Tab.get(id));
+    await closeTab(insertBeforeId);
+    const moved = await Tree.moveTabs(tabIds.map(id => Tab.get(id)), {
+      destinationWindowId: windowId,
+      insertBefore,
+      insertAfter,
+      broadcast:           true,
+    });
+    return moved.map(tab => tab.id);
+  },
   // records arguments of calls of an API method
   async recordAPICalls({ method }) {
     mStopRecording?.();

@@ -656,14 +656,23 @@ async function performTabsDragDrop(tabs, params) {
     return tabs;
   }
 
-  const nativeTabGroupIdFromPositionDeterminedByBrowser = (params.insertAfter && params.insertAfter.groupId != -1) ?
-    params.insertAfter.groupId :
-    params.insertBefore ?
-      params.insertBefore.groupId :
-      -1;
+  // Tabs dropped next to a group must be placed out of it, but Firefox can add
+  // them to the group.
+  const getGroupIdAtPosition = item => item && !getGroupOfPositionItem(item) ? item.groupId : -1;
+  const nativeTabGroupIdAtPosition = getGroupIdAtPosition(params.insertAfter) != -1 ?
+    getGroupIdAtPosition(params.insertAfter) :
+    getGroupIdAtPosition(params.insertBefore);
+  const nativeTabGroupIdFromPositionDeterminedByBrowser =
+    (getGroupOfPositionItem(params.insertAfter) || getGroupOfPositionItem(params.insertBefore))?.id ||
+    nativeTabGroupIdAtPosition;
+  params = {
+    ...params,
+    insertBefore: getTabAtPosition(params.insertBefore, group => group.$TST.firstMember),
+    insertAfter:  getTabAtPosition(params.insertAfter, group => group.$TST.lastMember),
+  };
   const nativeTabGroupId = params.groupId || (
     params.attachTo ? params.attachTo.groupId :
-      nativeTabGroupIdFromPositionDeterminedByBrowser
+      nativeTabGroupIdAtPosition
   );
   const draggedGroupParams = !createsNewTabs && nativeTabGroupId == tabs[0].groupId ?
     tabs[0]?.$TST?.nativeTabGroup?.$TST?.createParams :
@@ -891,6 +900,13 @@ function getGroupOfPositionItem(item) {
     default:
       return null;
   }
+}
+
+// Tabs need to be placed by another tab, even if the position is given as an
+// item of a group.
+function getTabAtPosition(item, getMember) {
+  const group = getGroupOfPositionItem(item);
+  return group ? getMember(group) : item;
 }
 
 async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefore, droppedAfter, insertBefore: positionBefore, insertAfter: positionAfter, groupId, attachTo, windowId, destinationWindowId }) {
