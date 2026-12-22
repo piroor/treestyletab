@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Fix that copying tabs by dragging with the Ctrl key (the Command key on macOS) into or out of the area of pinned tabs pinned or unpinned the original tabs.
    * Fix that nothing happened when a tab group was dropped on a blank area of the sidebar.
    * Fix that copying tabs by dragging with the Ctrl key (the Command key on macOS) into or out of a tab group also moved the original tabs into or out of the group.
    * Fix that tabs could be misordered or moved into wrong tab groups, when a tab group containing trees was moved to another window. (regression at 4.4.10) ([#4012](https://github.com/piroor/treestyletab/issues/4012))

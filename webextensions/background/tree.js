@@ -1496,7 +1496,7 @@ browser.runtime.getBrowserInfo().then(browserInfo => {
     mSlowDuplication = true;
 });
 
-export async function moveTabs(tabs, { duplicate, ...options } = {}) {
+export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {}) {
   tabs = tabs.filter(TabsStore.ensureLivingItem);
   if (tabs.length == 0)
     return [];
@@ -1599,6 +1599,7 @@ export async function moveTabs(tabs, { duplicate, ...options } = {}) {
               UserOperationBlocker.setProgress(50, windowId);
             movedTabs = movedTabs.map(tab => Tab.get(tab.id));
             movedTabIds = movedTabs.map(tab => tab.id);
+            await onDuplicated?.(movedTabs);
           }
           else {
             const movedTabIdsSet = new Set(movedTabIds);

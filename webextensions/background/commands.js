@@ -640,12 +640,12 @@ async function performTabsDragDrop(tabs, params) {
     shouldUnpin:         params.shouldUnpin,
   }));
 
-  if (params.shouldPin) {
-    await ensureTabsPinned(tabs);
-  }
-  if (params.shouldUnpin) {
-    await ensureTabsUnpinned(tabs);
-  }
+  // Copied (or imported from another profile) tabs are newly created ones, so
+  // the dragged tabs must be kept as is.
+  const createsNewTabs = params.duplicate || params.import;
+
+  if (!createsNewTabs)
+    await ensureTabsPinnedOrUnpinned(tabs, params);
 
   const createGroup = params.canCreateGroup && params.nextGroupColor;
   const beforeIndices = tabs.map(tab => tab.index).join(',');
@@ -665,9 +665,6 @@ async function performTabsDragDrop(tabs, params) {
     params.attachTo ? params.attachTo.groupId :
       nativeTabGroupIdFromPositionDeterminedByBrowser
   );
-  // Copied (or imported from another profile) tabs are newly created ones, so
-  // the dragged tabs must be kept as is.
-  const createsNewTabs = params.duplicate || params.import;
   const draggedGroupParams = !createsNewTabs && nativeTabGroupId == tabs[0].groupId ?
     tabs[0]?.$TST?.nativeTabGroup?.$TST?.createParams :
     null;
@@ -739,9 +736,13 @@ async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGro
     ...(createGroup ? { attachTo: null } : {}),
     windowId,
     destinationWindowId,
-    // Same to moved tabs, copies in the window need to be grouped before they
-    // are placed at the destination. Grouping can move them.
-    onTabsCreated: createsNewTabs && !isAcrossWindows ?
+    // Same to moved tabs, copies need to be pinned or unpinned before they are
+    // moved to another window or placed at the destination, otherwise Firefox
+    // refuses to move them into or out of the pinned area.
+    pinOrUnpinNewTabs: createsNewTabs ? newTabs => ensureTabsPinnedOrUnpinned(newTabs, params) : null,
+    // Copies in the window also need to be grouped before they are placed,
+    // because grouping can move them.
+    onTabsCreated:     createsNewTabs && !isAcrossWindows ?
       newTabs => NativeTabGroups.matchTabsGrouped(newTabs, nativeTabGroupId) :
       null,
     // TST automatically optimize rearrangement of tabs, but we need to disable it here to avoid unexpected group modifications by moved other tabs.
@@ -830,6 +831,15 @@ async function ensureTabsPlacedBetweenPinnedAndUnpinnedTabs(tabIds, windowId) {
     );
   }
 
+}
+
+async function ensureTabsPinnedOrUnpinned(tabs, { shouldPin, shouldUnpin }) {
+  if (shouldPin) {
+    await ensureTabsPinned(tabs);
+  }
+  if (shouldUnpin) {
+    await ensureTabsUnpinned(tabs);
+  }
 }
 
 async function ensureTabsPinned(tabs) {
@@ -1107,6 +1117,7 @@ async function moveTabsWithStructure(tabs, params = {}) {
     }
     await wait(100); // wait for all imported tabs are tracked
     movedTabs = movedTabs.map(tab => Tab.get(tab.id));
+    await params.pinOrUnpinNewTabs?.(movedTabs);
     await Tree.applyTreeStructureToTabs(movedTabs, params.structure, {
       broadcast: true
     });
@@ -1120,6 +1131,7 @@ async function moveTabsWithStructure(tabs, params = {}) {
     movedTabs = await Tree.moveTabs(movedTabs, {
       destinationWindowId,
       duplicate:    params.duplicate,
+      onDuplicated: params.pinOrUnpinNewTabs,
       insertBefore: params.insertBefore,
       insertAfter:  params.insertAfter,
       broadcast:    params.broadcast,

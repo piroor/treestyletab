@@ -530,6 +530,80 @@ testDropTabGroupOnBlankArea.params = {
   },
 };
 
+// Copying tabs between the pinned area and others must not pin nor unpin the
+// original tabs.
+export async function testCopyTabToPinOrUnpin(t, { sameWindow, drag, to, at, expected, expectedSource }) {
+  const destination = t.windowId;
+  await t.openTabs(`
+    P pinned
+    Q pinned
+  `, { verify: false });
+
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!sameWindow)
+    await openSidebar(t);
+  await t.openTabs(sameWindow ? `
+    D index=99
+      E index=99
+  ` : `
+    R pinned
+    D index=99
+      E index=99
+  `, { verify: false });
+  if (drag == 'D')
+    await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+  await t.sleep(500);
+
+  t.windowId = destination;
+  const count = (await t.tabs()).length;
+  await drop(t, {
+    dragFrom:   { windowId: source, selector: substance(t, drag) },
+    to:         substance(t, to),
+    at,
+    dropEffect: 'copy',
+    init:       { ctrlKey: true },
+  });
+  await t.waitFor(() => t.tabs(), tabs => tabs.length > count, 5000);
+  await t.settle();
+
+  await assertWindows(t, [
+    [destination, expected],
+    ...(sameWindow ? [] : [[source, expectedSource]]),
+  ], { originals });
+}
+testCopyTabToPinOrUnpin.params = {
+  'to pin in the same window': {
+    sameWindow: true,
+    drag:       'D',
+    to:         'P',
+    at:         0.5,
+    expected:   "P! D'! E'! Q! A B C D E^D",
+  },
+  'to pin from another window': {
+    drag:           'D',
+    to:             'P',
+    at:             0.5,
+    expected:       "P! D'! E'! Q! A B C",
+    expectedSource: 'R! D E^D',
+  },
+  'to unpin in the same window': {
+    sameWindow: true,
+    drag:       'Q',
+    to:         'B',
+    at:         0.1,
+    expected:   "P! Q! A Q' B C D E^D",
+  },
+  'to unpin from another window': {
+    drag:           'R',
+    to:             'B',
+    at:             0.1,
+    expected:       "P! Q! A R' B C",
+    expectedSource: 'R! D E^D',
+  },
+};
+
 // A copy closed while TST is grouping copies must not stop the drop.
 export async function testCopyTreeIntoTabGroupWithCopyClosed(t, { closeNth, at, expected }) {
   const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B', 'C']), createProperties: { windowId: t.windowId } });
