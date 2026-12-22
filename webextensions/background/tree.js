@@ -1866,7 +1866,8 @@ export async function applyTreeStructureToTabs(tabs, treeStructure, options = {}
   tabs = tabs.slice(0, treeStructure.length);
   treeStructure = treeStructure.slice(0, tabs.length);
 
-  const oldParentById = new Map(tabs.map(tab => [tab.id, tab.$TST.parent]));
+  // Some tabs can be closed (tab.$TST is lost) while the caller or this waits.
+  const oldParentById = new Map(tabs.map(tab => [tab.id, tab.$TST?.parent]));
 
   // 1. Parse treeStructure and apply via attach/detach
   const collapsedMap = {}; // { tabId: boolean }
@@ -1887,17 +1888,20 @@ export async function applyTreeStructureToTabs(tabs, treeStructure, options = {}
         expanded = !structureInfo.collapsed;
       }
 
+      // A closed tab keeps its position in tabsInTree, because other items of
+      // the structure point their parents with positions.
+      const living = TabsStore.ensureLivingItem(tab);
       if (parentIndexInTree == TreeBehavior.STRUCTURE_NO_PARENT ||
           parentIndexInTree == TreeBehavior.STRUCTURE_KEEP_PARENT) {
         tabsInTree = [tab];
-        if (parentIndexInTree == TreeBehavior.STRUCTURE_NO_PARENT && tab.$TST.parent)
+        if (parentIndexInTree == TreeBehavior.STRUCTURE_NO_PARENT && living?.$TST.parent)
           TreeTransaction.detach(tab);
       }
       else {
         tabsInTree.push(tab);
         const parent = parentIndexInTree < tabsInTree.length
           ? tabsInTree[parentIndexInTree] : null;
-        if (parent && tab != parent)
+        if (living && TabsStore.ensureLivingItem(parent) && tab != parent)
           TreeTransaction.attach(tab, parent);
       }
 
@@ -1931,7 +1935,7 @@ export async function applyTreeStructureToTabs(tabs, treeStructure, options = {}
 
   // 4. TSTAPI broadcast (maintain existing behavior)
   for (const tab of tabs) {
-    if (tab.$TST.parent) {
+    if (tab.$TST?.parent) {
       if (TSTAPI.hasListenerForMessageType(TSTAPI.kNOTIFY_TREE_ATTACHED)) {
         TSTAPI.broadcastMessage({
           type:   TSTAPI.kNOTIFY_TREE_ATTACHED,
@@ -1953,7 +1957,7 @@ export async function applyTreeStructureToTabs(tabs, treeStructure, options = {}
   // collapseExpandSubtree also handles TSTAPI broadcasting internally.
   for (const tab of tabs) {
     const isCollapsed = collapsedMap[tab.id];
-    if (isCollapsed && tab.$TST.hasChild) {
+    if (isCollapsed && tab.$TST?.hasChild) {
       await collapseExpandSubtree(tab, {
         collapsed: isCollapsed,
         justNow:   true,

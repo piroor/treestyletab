@@ -679,6 +679,38 @@ async function performTabsDragDrop(tabs, params) {
     UserOperationBlocker.blockIn(blockedWindowId, { throbber: true });
   }
 
+  let movedTabs;
+  try {
+    movedTabs = await moveAndRegroupTabs(tabs, params, {
+      nativeTabGroupId,
+      nativeTabGroupIdFromPositionDeterminedByBrowser,
+      draggedGroupParams,
+      createGroup,
+      beforeIndices,
+    });
+  }
+  finally {
+    if (blockedWindowId) {
+      UserOperationBlocker.unblockIn(blockedWindowId, { throbber: true });
+    }
+  }
+
+  log('performTabsDragDrop: finish');
+
+  if (movedTabs.length == 0)
+    return movedTabs;
+
+  if (params.windowId != params.destinationWindowId) {
+    // Firefox always focuses to the dropped (moved) tab if it is dragged from another window.
+    // TST respects Firefox's behavior.
+    await browser.tabs.update(movedTabs[0].id, { active: true })
+      .catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
+  }
+  return movedTabs;
+}
+
+// Operations of performTabsDragDrop() done while the source window is blocked.
+async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGroupIdFromPositionDeterminedByBrowser, draggedGroupParams, createGroup, beforeIndices }) {
   if ((params.droppedOn?.type == TreeItem.TYPE_GROUP ||
        params.droppedAfter?.type == TreeItem.TYPE_GROUP ||
        params.droppedBefore?.type == TreeItem.TYPE_GROUP) &&
@@ -760,21 +792,6 @@ async function performTabsDragDrop(tabs, params) {
     await NativeTabGroups.matchTabsGrouped(movedTabs, draggedGroupParams || nativeTabGroupId);
   }
 
-  if (blockedWindowId) {
-    UserOperationBlocker.unblockIn(blockedWindowId, { throbber: true });
-  }
-
-  log('performTabsDragDrop: finish');
-
-  if (movedTabs.length == 0)
-    return movedTabs;
-
-  if (windowId != destinationWindowId) {
-    // Firefox always focuses to the dropped (moved) tab if it is dragged from another window.
-    // TST respects Firefox's behavior.
-    await browser.tabs.update(movedTabs[0].id, { active: true })
-      .catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
-  }
   return movedTabs;
 }
 

@@ -261,3 +261,35 @@ export const testInsertNewTabFromPinnedTabAt_nextToLastRelatedTab_autoGroup_inse
   [NEXT, NEXT, NEXT],
   { order: 'likeFirefox', group: true }, 'group should be placed at the top'
 );
+
+// The structure points parents with positions, so closed tabs must not shift them.
+export async function testApplyTreeStructureWithClosedTabs(t, { closed, expected }) {
+  await t.openTabs(`
+    A
+    B
+    C
+    D
+    E
+  `);
+  await t.command('applyTreeStructureWithClosedTabs', {
+    tabIds:    t.idsOf(['A', 'B', 'C', 'D', 'E']),
+    structure: [-1, 0, 0, 2, 3].map(parent => ({ parent, collapsed: false })),
+    closedIds: t.idsOf([closed]),
+  });
+  await t.settle();
+  await t.assertTree(expected);
+}
+testApplyTreeStructureWithClosedTabs.params = {
+  'a child': { closed:   'B', expected: `
+    A
+      C
+        D
+          E
+  ` },
+  'a parent': { closed:   'C', expected: `
+    A
+      B
+    D
+      E
+  ` },
+};

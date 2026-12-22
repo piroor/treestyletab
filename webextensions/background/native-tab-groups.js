@@ -25,6 +25,19 @@ function log(...args) {
 
 export const internallyMovingNativeTabGroups = new Map();
 
+// tab.groupId tracked by TST can be expired: Firefox doesn't notify
+// tabs.onUpdated for a tab which joined a group by being moved from another
+// window. And there is no notification for a tab not changed by
+// browser.tabs.group()/ungroup(), so we must not wait for it.
+// See also: https://github.com/piroor/treestyletab/issues/4011
+async function filterTabsByNativeGroupId(tabs, filter) {
+  const nativeTabs = await Promise.all(tabs.map(
+    tab => browser.tabs.get(tab.id)
+      .catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError))
+  ));
+  return tabs.filter((_tab, index) => nativeTabs[index] && filter(nativeTabs[index].groupId));
+}
+
 export async function addTabsToGroup(tabs, groupIdOrProperties) {
   const initialGroupId = typeof groupIdOrProperties == 'number' ? groupIdOrProperties : null;
   const groupId = await addTabsToGroupInternal(tabs, groupIdOrProperties);
@@ -34,7 +47,7 @@ export async function addTabsToGroup(tabs, groupIdOrProperties) {
 async function addTabsToGroupInternal(tabs, groupIdOrProperties) {
   let groupId = typeof groupIdOrProperties == 'number' ? groupIdOrProperties : null;
   //tabs = SplitView.populateTabs(tabs);
-  const tabsToGrouped = tabs.filter(tab => tab.groupId != groupId);
+  const tabsToGrouped = await filterTabsByNativeGroupId(tabs, nativeGroupId => nativeGroupId != groupId);
   if (tabsToGrouped.length == 0) {
     return groupId;
   }
@@ -63,22 +76,36 @@ async function addTabsToGroupInternal(tabs, groupIdOrProperties) {
     groupId,
     windowId,
   });
-  log('addTabsToGroupInternal: group tabs!');
-  await browser.tabs.group({
-    groupId,
-    tabIds: tabsToGrouped.map(tab => tab.id),
-    ...(groupId ? {} : {
-      createProperties: {
-        windowId, // We must specify the window ID explicitly, otherwise tabs moved across windows may be reverted and grouped in the old window!
-      },
-    })
-  });
-  const group = await promisedGrouped;
-  groupId = group.id;
+  try {
+    log('addTabsToGroupInternal: group tabs!');
+    groupId = await browser.tabs.group({
+      groupId,
+      tabIds: tabsToGrouped.map(tab => tab.id),
+      ...(groupId ? {} : {
+        createProperties: {
+          windowId, // We must specify the window ID explicitly, otherwise tabs moved across windows may be reverted and grouped in the old window!
+        },
+      })
+    });
+    // The timeout is a failsafe for missing notifications.
+    await Promise.race([
+      promisedGrouped,
+      wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove),
+    ]);
+  }
+  finally {
+    finish();
+  }
+  const group = TabGroup.get(groupId);
   log('addTabsToGroupInternal: => ', group);
 
-  for (const tab of tabsToGrouped) {
-    TabsStore.addNativelyGroupedTab(tab, group.windowId);
+  const livingTabs = tabsToGrouped.filter(tab => TabsStore.ensureLivingItem(tab));
+  if (livingTabs.length == 0) { // all tabs are closed while waiting, so the group also has gone
+    return groupId;
+  }
+
+  for (const tab of livingTabs) {
+    TabsStore.addNativelyGroupedTab(tab, windowId);
   }
 
   if (groupIdOrProperties &&
@@ -96,8 +123,6 @@ async function addTabsToGroupInternal(tabs, groupIdOrProperties) {
     }
     await browser.tabGroups.update(groupId, updateProperties);
   }
-
-  finish();
 
   await rejectGroupFromTree(group);
 
@@ -161,10 +186,11 @@ function waitUntilGrouped(tabs, { groupId, windowId } = {}) {
   }
 
   let onUpdated = null;
+  let onGroupCreated = null;
   const { promisedMoved, finish: finishMoved } = waitUntilMoved(tabs, win.id)
   const promisedGrouped = new Promise((resolve, _reject) => {
     if (!groupId) {
-      const onGroupCreated = group => {
+      onGroupCreated = group => {
         groupId = group.id;
         browser.tabGroups.onCreated.removeListener(onGroupCreated);
       };
@@ -177,7 +203,7 @@ function waitUntilGrouped(tabs, { groupId, windowId } = {}) {
         win.internallyMovingTabsForUpdatedNativeTabGroups.delete(tabId);
       }
       if (toBeGroupedIdsSet.size == 0) {
-        resolve(changeInfo.groupId);
+        resolve();
       }
     };
     browser.tabs.onUpdated.addListener(onUpdated, { properties: ['groupId'] });
@@ -188,7 +214,12 @@ function waitUntilGrouped(tabs, { groupId, windowId } = {}) {
       return;
     }
     browser.tabs.onUpdated.removeListener(onUpdated);
+    if (onGroupCreated) {
+      browser.tabGroups.onCreated.removeListener(onGroupCreated);
+    }
+    finishMoved();
     for (const tab of tabs) {
+      win.internallyMovingTabsForUpdatedNativeTabGroups.delete(tab.id);
       win.clearInternalMoving(tab.id);
     }
     finish.done = true;
@@ -201,28 +232,24 @@ function waitUntilGrouped(tabs, { groupId, windowId } = {}) {
         promisedMoved,
         wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove),
       ]),
-    ]).then(([groupId]) => {
-      finish();
-      finishMoved();
-      return TabGroup.get(groupId);
-    }),
+    ]),
     finish,
   };
 }
 
 export async function removeTabsFromGroup(tabs) {
-  const tabsToBeUngrouped = tabs.filter(tab => tab.groupId != -1);
+  const tabsToBeUngrouped = await filterTabsByNativeGroupId(tabs, nativeGroupId => nativeGroupId != -1);
   if (tabsToBeUngrouped.length == 0) {
     return;
   }
-  const win = TabsStore.windows.get(tabs[0].windowId);
-  for (const tab of tabs) {
+  const win = TabsStore.windows.get(tabsToBeUngrouped[0].windowId);
+  for (const tab of tabsToBeUngrouped) {
     win.internallyMovingTabsForUpdatedNativeTabGroups.add(tab.id);
     win.trackInternalMoving(tab.id, -1);
   }
   const toBeUngroupedIds = tabsToBeUngrouped.map(tab => tab.id);
   let onUpdated = null;
-  await new Promise((resolve, _reject) => {
+  const promisedUngrouped = new Promise((resolve, _reject) => {
     const toBeUngroupedIdsSet = new Set(toBeUngroupedIds);
     onUpdated = (tabId, changeInfo, _tab) => {
       if (changeInfo.groupId == -1) {
@@ -234,13 +261,25 @@ export async function removeTabsFromGroup(tabs) {
       }
     };
     browser.tabs.onUpdated.addListener(onUpdated, { properties: ['groupId'] });
-    browser.tabs.ungroup(toBeUngroupedIds);
   });
+  try {
+    await browser.tabs.ungroup(toBeUngroupedIds);
+    // The timeout is a failsafe for missing notifications.
+    await Promise.race([
+      promisedUngrouped,
+      wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove),
+    ]);
+  }
+  finally {
+    browser.tabs.onUpdated.removeListener(onUpdated);
+    for (const tab of tabsToBeUngrouped) {
+      win.internallyMovingTabsForUpdatedNativeTabGroups.delete(tab.id);
+      win.clearInternalMoving(tab.id);
+    }
+  }
   for (const tab of tabsToBeUngrouped) {
-    win.clearInternalMoving(tab.id);
     TabsStore.removeNativelyGroupedTab(tab, win.id);
   }
-  browser.tabs.onUpdated.removeListener(onUpdated);
 }
 
 export async function matchTabsGrouped(tabs, groupIdOrCreateParams) {

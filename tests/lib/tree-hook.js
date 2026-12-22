@@ -179,6 +179,24 @@ export const commands = {
   async settle(options) {
     return settle(options);
   },
+  // applies a tree structure to tabs, some of which are closed after the caller
+  // got them, like tabs closed while TST is waiting for something
+  async applyTreeStructureWithClosedTabs({ tabIds, structure, closedIds }) {
+    const tabs = tabIds.map(id => Tab.get(id));
+    await browser.tabs.remove(closedIds);
+    while (closedIds.some(id => Tab.get(id))) {
+      await wait(25);
+    }
+    await Tree.applyTreeStructureToTabs(tabs, structure);
+  },
+  // tabs TST is still treating as being moved by itself
+  async internalMovingTabs() {
+    const TabsStore = await import('/common/tabs-store.js');
+    return Array.from(TabsStore.windows.values()).flatMap(win => [
+      ...win.internallyMovingTabsForUpdatedNativeTabGroups,
+      ...win.internalMovingTabs.keys(),
+    ]);
+  },
   // inspects an element in a sidebar page, and dispatches events to it
   async sidebarDom({ windowId, selector, shadow, events }) {
     // the actual sidebar of the window, or a sidebar page opened in another window
@@ -229,7 +247,11 @@ export const commands = {
         new URLSearchParams(view.location.search).get('windowId') == windowId);
     return dragElement(view, { selector, shadow, init });
   },
-  async sidebarDragAndDrop({ windowId, ...params }) {
+  // "dragFrom" starts a drag session at first and drops its data: the data can be
+  // too large to be passed to the Node process and back via storage.sync.
+  async sidebarDragAndDrop({ windowId, dragFrom, ...params }) {
+    if (dragFrom)
+      params.data = await commands.sidebarDrag(dragFrom);
     const view = browser.extension.getViews().find(view =>
       view.location.pathname.startsWith('/sidebar/') &&
       new URLSearchParams(view.location.search).get('windowId') == windowId);

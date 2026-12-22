@@ -157,3 +157,87 @@ export async function testDropTreeOnAnotherWindow(t) {
   assert.strictEqual(find(tabs, 'B').parentId, t.id('A'));
   assert.strictEqual(find(tabs, 'C').windowId, sourceWindow);
 }
+
+// Firefox doesn't notify changes of groups of tabs moved across windows, so the
+// sidebar of the source window could be kept blocked and the tree could be lost.
+// See also https://github.com/piroor/treestyletab/issues/4011
+export async function testDropTreeOnAnotherWindowWithTabGroup(t, { from, discarded }) {
+  const destination = t.windowId;
+  const group = async names => t.api('tabs.group', { tabIds: t.idsOf(names), createProperties: { windowId: t.windowId } });
+  const destinationGroupId = from == 'ungrouped' ? await group(['A', 'B', 'C']) : -1;
+
+  const source = await t.openWindow({});
+  t.windowId = source;
+  await openSidebar(t);
+  const names = ['D', 'E', 'F', 'G'];
+  await t.openTabs(`
+    D
+      E
+        F
+        G
+    H
+  `, { urls: Object.fromEntries(names.map(name => [name, `${t.origin}/?${name}`])), verify: false });
+  if (from == 'grouped')
+    await group(names);
+  await t.sleep(1000); // wait until they are loaded
+  if (discarded)
+    await t.discard('F', 'G');
+  const dragFrom = { windowId: source, selector: substance(t, 'D') };
+
+  t.windowId = destination;
+  await drop(t, { dragFrom, to: substance(t, 'C'), at: 0.1 });
+
+  const getResult = async () => ({
+    tabs: (await t.tabs())
+      .filter(tab => names.some(name => tab.id == t.id(name)))
+      .map(tab => `${t.nameOf(tab.id)}${tab.parentId ? `^${t.nameOf(tab.parentId)}` : ''} in ${tab.groupId}`),
+    moving:  await t.command('internalMovingTabs'),
+    blocked: (await t.command('sidebarDom', { windowId: source, selector: 'html' })).classes.filter(name => name.includes('blocking')),
+  });
+  const expected = {
+    tabs:    ['D', 'E^D', 'F^E', 'G^E'].map(tab => `${tab} in ${destinationGroupId}`),
+    moving:  [],
+    blocked: [],
+  };
+  assert.deepStrictEqual(
+    await t.waitFor(getResult, result => JSON.stringify(result) == JSON.stringify(expected), 5000),
+    expected
+  );
+}
+testDropTreeOnAnotherWindowWithTabGroup.params = {
+  'into a group':              { from: 'ungrouped', discarded: false },
+  'into a group, discarded':   { from: 'ungrouped', discarded: true },
+  'out of a group':            { from: 'grouped', discarded: false },
+  'out of a group, discarded': { from: 'grouped', discarded: true },
+};
+
+// A tab closed while TST is grouping tabs must not keep the sidebar blocked.
+export async function testDropTreeIntoTabGroupWithTabClosedWhileGrouping(t) {
+  // TST waits for this long, because tabs are not moved by grouping in this case
+  await t.configure({ nativeTabGroupModificationDetectionTimeoutAfterTabMove: 3000 });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B', 'C']), createProperties: { windowId: t.windowId } });
+  await t.openTabs(`
+    D index=99
+      E index=99
+      F index=99
+  `, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+
+  await drop(t, { from: substance(t, 'D'), to: substance(t, 'C'), at: 0.1 });
+  const tabOf = async name => (await t.tabs()).find(tab => tab.id == t.id(name));
+  await t.waitFor(() => tabOf('F'), tab => tab?.groupId == groupId, 5000);
+  await t.api('tabs.remove', t.id('F'));
+
+  const getResult = async () => ({
+    tree:    [await tabOf('D'), await tabOf('E')].map(tab => tab && `${t.nameOf(tab.parentId) || ''} in ${tab.groupId}`),
+    blocked: (await t.command('sidebarDom', { windowId: t.windowId, selector: 'html' })).classes.filter(name => name.includes('blocking')),
+  });
+  const expected = {
+    tree:    [` in ${groupId}`, `D in ${groupId}`],
+    blocked: [],
+  };
+  assert.deepStrictEqual(
+    await t.waitFor(getResult, result => JSON.stringify(result) == JSON.stringify(expected), 8000),
+    expected
+  );
+}
