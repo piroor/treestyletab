@@ -805,3 +805,30 @@ testDropTabOnBlankAreaNextToGroup.params = {
     expected: 'D A@G B@G C',
   },
 };
+
+// The tab below the drop target can be in a group, but the new group must be
+// kept.
+export async function testDropTabToCreateGroupAboveAnotherGroup(t, { copy, expected }) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['C']), createProperties: { windowId: t.windowId } });
+  await t.openTabs(`
+    D index=99
+  `, { verify: false });
+  const originals = new Map([...t.ids]);
+  await t.sleep(500);
+
+  await drop(t, {
+    from: substance(t, 'D'),
+    to:   substance(t, 'B'),
+    at:   0.5,
+    ...(copy ? { dropEffect: 'copy' } : {}),
+    init: { shiftKey: true, ctrlKey: copy },
+  });
+  await t.sleep(1500); // to detect a group broken after it is created
+
+  await assertWindows(t, [[t.windowId, expected]], { originals, groupNames: new Map([[groupId, 'G']]) });
+}
+testDropTabToCreateGroupAboveAnotherGroup.params = {
+  'moved':  { copy: false, expected: 'A B@N D@N C@G' },
+  'copied': { copy: true, expected: "A B@N D'@N C@G D" },
+};

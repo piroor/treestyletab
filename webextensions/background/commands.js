@@ -783,7 +783,8 @@ async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGro
   }
 
   const afterIndices = movedTabs.map(tab => tab.index).join(',');
-  if (beforeIndices != afterIndices /* Firefox's automatic group maintenance won't happen if tabs were not moved */ &&
+  if (!createGroup /* the new group must be kept */ &&
+      beforeIndices != afterIndices /* Firefox's automatic group maintenance won't happen if tabs were not moved */ &&
       nativeTabGroupId != nativeTabGroupIdFromPositionDeterminedByBrowser) {
     // Automatic group maintenance done by Firefox based on tabs' destination position
     // may change groups. We need to override the result with the given group id.

@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Fix that the dropped tab was removed from the tab group created by dropping it onto another tab, when the next tab was in another group.
    * Fix that tabs dropped on a blank area of the sidebar next to a tab group could be put into the group or a new group, or not moved from another window.
    * Fix that a tree moved from another window into the area of pinned tabs could keep parent-child relations among the pinned tabs.
    * Fix that copying tabs by dragging with the Ctrl key (the Command key on macOS) into or out of the area of pinned tabs pinned or unpinned the original tabs.
