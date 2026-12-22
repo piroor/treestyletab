@@ -665,7 +665,10 @@ async function performTabsDragDrop(tabs, params) {
     params.attachTo ? params.attachTo.groupId :
       nativeTabGroupIdFromPositionDeterminedByBrowser
   );
-  const draggedGroupParams = nativeTabGroupId == tabs[0].groupId ?
+  // Copied (or imported from another profile) tabs are newly created ones, so
+  // the dragged tabs must be kept as is.
+  const createsNewTabs = params.duplicate || params.import;
+  const draggedGroupParams = !createsNewTabs && nativeTabGroupId == tabs[0].groupId ?
     tabs[0]?.$TST?.nativeTabGroup?.$TST?.createParams :
     null;
 
@@ -686,6 +689,7 @@ async function performTabsDragDrop(tabs, params) {
       nativeTabGroupIdFromPositionDeterminedByBrowser,
       draggedGroupParams,
       createGroup,
+      createsNewTabs,
       beforeIndices,
     });
   }
@@ -710,8 +714,9 @@ async function performTabsDragDrop(tabs, params) {
 }
 
 // Operations of performTabsDragDrop() done while the source window is blocked.
-async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGroupIdFromPositionDeterminedByBrowser, draggedGroupParams, createGroup, beforeIndices }) {
-  if ((params.droppedOn?.type == TreeItem.TYPE_GROUP ||
+async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGroupIdFromPositionDeterminedByBrowser, draggedGroupParams, createGroup, createsNewTabs, beforeIndices }) {
+  if (!createsNewTabs &&
+      (params.droppedOn?.type == TreeItem.TYPE_GROUP ||
        params.droppedAfter?.type == TreeItem.TYPE_GROUP ||
        params.droppedBefore?.type == TreeItem.TYPE_GROUP) &&
       tabs.some(tab => tab.groupId != -1 && tab.groupId != nativeTabGroupId)) {
@@ -722,7 +727,8 @@ async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGro
   const { windowId, destinationWindowId } = params;
   const isAcrossWindows = windowId != destinationWindowId;
 
-  if (!isAcrossWindows) {
+  if (!isAcrossWindows &&
+      !createsNewTabs) {
     // On in-window tab move, we need to apply final group at first.
     // Otherwise tab move after group modifications may break groups.
     await NativeTabGroups.matchTabsGrouped(tabs, nativeTabGroupId);
@@ -733,20 +739,26 @@ async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGro
     ...(createGroup ? { attachTo: null } : {}),
     windowId,
     destinationWindowId,
+    // Same to moved tabs, copies in the window need to be grouped before they
+    // are placed at the destination. Grouping can move them.
+    onTabsCreated: createsNewTabs && !isAcrossWindows ?
+      newTabs => NativeTabGroups.matchTabsGrouped(newTabs, nativeTabGroupId) :
+      null,
     // TST automatically optimize rearrangement of tabs, but we need to disable it here to avoid unexpected group modifications by moved other tabs.
     doNotOptimize: TabsStore.windows.get(destinationWindowId).tabGroups.size > 0 || nativeTabGroupId != -1,
     broadcast:     true
   });
   log('performTabsDragDrop: movedTabs = ', movedTabs, { isAcrossWindows });
 
+  const tabsToBeGrouped = createsNewTabs ? movedTabs : tabs;
   if (isAcrossWindows) {
     // On tab move across windows, we need to apply final group after
     // tabs are moved to the destination window.
-    await NativeTabGroups.matchTabsGrouped(tabs, draggedGroupParams || nativeTabGroupId);
+    await NativeTabGroups.matchTabsGrouped(tabsToBeGrouped, draggedGroupParams || nativeTabGroupId);
   }
 
   if (createGroup) {
-    await NativeTabGroups.addTabsToGroup([params.droppedOn, ...tabs], {
+    await NativeTabGroups.addTabsToGroup([params.droppedOn, ...tabsToBeGrouped], {
       title:    '',
       color:    params.nextGroupColor,
       windowId: params.destinationWindowId,
@@ -1077,6 +1089,16 @@ async function moveTabsWithStructure(tabs, params = {}) {
       insertAfter:  params.insertAfter,
       broadcast:    params.broadcast,
     });
+    movedRoots = Tab.collectRootTabs(movedTabs);
+  }
+
+  await params.onTabsCreated?.(movedTabs);
+
+  if (params.import || params.duplicate) {
+    // Some of new tabs can be closed while waiting for something.
+    movedTabs = movedTabs.filter(TabsStore.ensureLivingItem);
+    if (!movedTabs.length)
+      return [];
     movedRoots = Tab.collectRootTabs(movedTabs);
   }
 

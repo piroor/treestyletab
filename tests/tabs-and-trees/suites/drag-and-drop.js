@@ -211,6 +211,47 @@ testDropTreeOnAnotherWindowWithTabGroup.params = {
   'out of a group, discarded': { from: 'grouped', discarded: true },
 };
 
+// Tabs of a window like "A B^A@G": "originals" gives names of tabs, "!" means
+// pinned, and "@" is followed by the name of the group. Copies are named like
+// D', and groups not listed in "groupNames" are named "N".
+async function describeTabs(t, windowId, { originals = t.ids, groupNames = new Map() } = {}) {
+  const tabs = await t.tabs(windowId);
+  const nameOf = id => {
+    const original = [...originals].find(([_name, tabId]) => tabId == id);
+    if (original)
+      return original[0];
+    const name = tabs.find(tab => tab.id == id)?.url.split('?')[1];
+    return originals.has(name) ? `${name}'` : null;
+  };
+  return tabs.filter(tab => !!nameOf(tab.id)).map(tab =>
+    `${nameOf(tab.id)}${tab.pinned ? '!' : ''}${tab.parentId ? `^${nameOf(tab.parentId)}` : ''}${tab.groupId == -1 ? '' : `@${groupNames.get(tab.groupId) || 'N'}`}`
+  ).join(' ');
+}
+
+// whether the order tracked by TST differs from the real one
+async function isOrderBroken(t, windowId) {
+  return JSON.stringify(await t.command('internalOrder', { windowId })) != JSON.stringify((await t.tabs(windowId)).map(tab => tab.id));
+}
+
+async function assertResult(t, getResult, expected) {
+  assert.deepStrictEqual(
+    await t.waitFor(getResult, result => JSON.stringify(result) == JSON.stringify(expected), 8000),
+    expected
+  );
+}
+
+// "expected" is a list of [window ID, tabs described by describeTabs()].
+async function assertWindows(t, expected, options) {
+  const getResult = async () => {
+    const result = [];
+    for (const [windowId] of expected) {
+      result.push([windowId, await describeTabs(t, windowId, options), await isOrderBroken(t, windowId)]);
+    }
+    return result;
+  };
+  await assertResult(t, getResult, expected.map(([windowId, tabs]) => [windowId, tabs, false]));
+}
+
 // A tab closed while TST is grouping tabs must not keep the sidebar blocked.
 export async function testDropTreeIntoTabGroupWithTabClosedWhileGrouping(t) {
   // TST waits for this long, because tabs are not moved by grouping in this case
@@ -241,3 +282,146 @@ export async function testDropTreeIntoTabGroupWithTabClosedWhileGrouping(t) {
     expected
   );
 }
+
+// Copying tabs into or out of tab groups must not touch the original tabs.
+export async function testCopyTreeWithTabGroup(t, { sameWindow, sourceGroup, destinationGroup, ownGroup, to, at, init, expected, expectedSource }) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  const destination = t.windowId;
+  const groups = new Map();
+  const group = async (name, members) => {
+    groups.set(await t.api('tabs.group', { tabIds: t.idsOf(members), createProperties: { windowId: t.windowId } }), name);
+  };
+  if (destinationGroup)
+    await group('G', ['A', 'B', 'C']);
+
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!sameWindow)
+    await openSidebar(t);
+  await t.openTabs(`
+    D index=99
+      E index=99
+  `, { verify: false });
+  if (sourceGroup)
+    await group('S', ['D', 'E']);
+  if (ownGroup)
+    await t.api('tabs.group', { tabIds: t.idsOf(['D', 'E']), groupId: [...groups.keys()][0] });
+  await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+
+  t.windowId = destination;
+  const target = to == 'G' ?
+    `#group-${[...groups].find(([_id, name]) => name == to)[0]} tab-item-substance` :
+    substance(t, to);
+  const sidebarTabs = (await t.tabs()).length;
+  await drop(t, {
+    dragFrom:   { windowId: source, selector: substance(t, 'D') },
+    to:         target,
+    at,
+    dropEffect: 'copy',
+    init:       { ctrlKey: true, ...init },
+  });
+  await t.waitFor(() => t.tabs(), tabs => tabs.length >= sidebarTabs + 2, 5000);
+  await t.settle();
+
+  await assertWindows(t, [
+    [destination, expected],
+    ...(sameWindow ? [] : [[source, expectedSource]]),
+  ], { originals, groupNames: groups });
+}
+testCopyTreeWithTabGroup.params = {
+  'into a group of another window': {
+    destinationGroup: true,
+    to:               'C',
+    at:               0.1,
+    expected:         "A@G B@G D'@G E'^D'@G C@G",
+    expectedSource:   'D E^D',
+  },
+  'into a group of the same window': {
+    sameWindow:       true,
+    destinationGroup: true,
+    to:               'C',
+    at:               0.1,
+    expected:         "A@G B@G D'@G E'^D'@G C@G D E^D",
+  },
+  'within their own group': {
+    sameWindow:       true,
+    destinationGroup: true,
+    ownGroup:         true,
+    to:               'C',
+    at:               0.1,
+    expected:         "A@G B@G D'@G E'^D'@G C@G D@G E^D@G",
+  },
+  'to create a group in another window': {
+    to:             'C',
+    at:             0.5,
+    init:           { shiftKey: true },
+    expected:       "A B C@N D'@N E'^D'@N",
+    expectedSource: 'D E^D',
+  },
+  'to create a group in the same window': {
+    sameWindow: true,
+    to:         'C',
+    at:         0.5,
+    init:       { shiftKey: true },
+    expected:   "A B C@N D'@N E'^D'@N D E^D",
+  },
+  'from a group to a group header of another window': {
+    sourceGroup:      true,
+    destinationGroup: true,
+    to:               'G',
+    at:               0.5,
+    expected:         "A@G B@G C@G D'@G E'^D'@G",
+    expectedSource:   'D@S E^D@S',
+  },
+  'from a group to a group header of the same window': {
+    sameWindow:       true,
+    sourceGroup:      true,
+    destinationGroup: true,
+    to:               'G',
+    at:               0.5,
+    expected:         "A@G B@G C@G D'@G E'^D'@G D@S E^D@S",
+  },
+  'from a group to out of any group of another window': {
+    sourceGroup:    true,
+    to:             'B',
+    at:             0.1,
+    expected:       "A D' E'^D' B C",
+    expectedSource: 'D@S E^D@S',
+  },
+  'from a group to out of any group of the same window': {
+    sameWindow:  true,
+    sourceGroup: true,
+    to:          'B',
+    at:          0.1,
+    expected:    "A D' E'^D' B C D@S E^D@S",
+  },
+};
+
+// A copy closed while TST is grouping copies must not stop the drop.
+export async function testCopyTreeIntoTabGroupWithCopyClosed(t, { closeNth, at, expected }) {
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B', 'C']), createProperties: { windowId: t.windowId } });
+  await t.openTabs(`
+    D index=99
+      E index=99
+  `, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+
+  await t.command('closeTabOnAPICall', { method: 'tabs.group', closeNth, after: true });
+  await drop(t, {
+    from:       substance(t, 'D'),
+    to:         substance(t, 'C'),
+    at,
+    dropEffect: 'copy',
+    init:       { ctrlKey: true },
+  });
+
+  await assertWindows(t, [[t.windowId, expected]], { originals, groupNames: new Map([[groupId, 'G']]) });
+}
+testCopyTreeIntoTabGroupWithCopyClosed.params = {
+  'the root':          { closeNth: 0, at: 0.1, expected: "A@G B@G E'@G C@G D E^D" },
+  'a child':           { closeNth: 1, at: 0.1, expected: "A@G B@G D'@G C@G D E^D" },
+  'the root on a tab': { closeNth: 0, at: 0.5, expected: "A@G B@G C@G E'^C@G D E^D" },
+  'a child on a tab':  { closeNth: 1, at: 0.5, expected: "A@G B@G C@G D'^C@G D E^D" },
+};

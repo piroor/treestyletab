@@ -81,6 +81,25 @@ async function openRelay() {
   throw new Error('cannot open the relay page');
 }
 
+// Replaces an API method while "stub" doesn't call the given "restore".
+function stubAPI(method, stub) {
+  const [namespace, name] = method.split('.');
+  const original = browser[namespace][name];
+  const restore = () => { browser[namespace][name] = original; };
+  browser[namespace][name] = (...args) => stub(args, {
+    original: () => original.apply(browser[namespace], args),
+    restore,
+  });
+  return restore;
+}
+
+async function closeTab(tabId) {
+  await browser.tabs.remove(tabId);
+  while (Tab.get(tabId)) {
+    await wait(25);
+  }
+}
+
 // a tree transaction kept open until it is finished by a test
 let mHeldTransaction = null;
 
@@ -188,6 +207,26 @@ export const commands = {
       await wait(25);
     }
     await Tree.applyTreeStructureToTabs(tabs, structure);
+  },
+  // Closes a tab around the first matching call of an API method, like a tab
+  // closed by the user while TST is waiting for the method. "firstArg" and
+  // "changedKey" choose the call, and "closeNth" chooses a tab from "tabIds"
+  // given to the method instead of "closeId".
+  async closeTabOnAPICall({ method, closeId, closeNth, after, firstArg, changedKey }) {
+    stubAPI(method, async (args, { original, restore }) => {
+      if ((firstArg !== undefined && args[0] !== firstArg) ||
+          (changedKey && !(changedKey in (args[1] || {}))))
+        return original();
+      restore();
+      const tabId = closeId || args[0].tabIds[closeNth];
+      if (!after) {
+        await closeTab(tabId);
+        return original();
+      }
+      const result = await original();
+      await closeTab(tabId);
+      return result;
+    });
   },
   // the order of tabs tracked by TST, which must be same to the real one
   async internalOrder({ windowId }) {

@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Fix that copying tabs by dragging with the Ctrl key (the Command key on macOS) into or out of a tab group also moved the original tabs into or out of the group.
    * Fix that tabs could be misordered or moved into wrong tab groups, when a tab group containing trees was moved to another window. (regression at 4.4.10) ([#4012](https://github.com/piroor/treestyletab/issues/4012))
    * Fix that the sidebar of the source window stayed blocked, when a tree was dragged from another window and dropped into a tab group (the tree could also be lost), or a tree in a tab group was dropped out of any group in another window. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
  - 4.5.2 (2026.12.21)
