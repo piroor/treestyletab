@@ -1001,35 +1001,38 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
   }
 
   const { promisedMoved, finish } = NativeTabGroups.waitUntilMoved(group, destinationWindowId);
-
-  if (insertAfter) {
-    if (insertAfter.groupId == -1) {
-      insertAfter = insertAfter.$TST.rootTab.$TST.lastDescendant || insertAfter;
-    }
-    log('performNativeTabGroupItemDragDrop: move the group below the specified tab ', insertAfter.id);
-    await NativeTabGroups.moveGroupAfter(group, insertAfter);
-  }
-  else if (insertBefore) {
-    if (insertBefore.groupId == -1) {
-      insertBefore = insertBefore.$TST.rootTab;
-    }
-    log('performNativeTabGroupItemDragDrop: move the group above the specified tab ', insertBefore.id);
-    await NativeTabGroups.moveGroupBefore(group, insertBefore);
-  }
-  else {
-    finish();
-    throw new Error('performNativeTabGroupItemDragDrop: no hint to move specified group');
-  }
-
-  await Promise.race([
-    promisedMoved,
-    wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove).then(() => {
-      if (finish.done) {
-        return;
+  try {
+    if (insertAfter) {
+      if (insertAfter.groupId == -1) {
+        insertAfter = insertAfter.$TST.rootTab.$TST.lastDescendant || insertAfter;
       }
-      log('performNativeTabGroupItemDragDrop: tab group modifications detection timeout');
-    }),
-  ]);
+      log('performNativeTabGroupItemDragDrop: move the group below the specified tab ', insertAfter.id);
+      await NativeTabGroups.moveGroupAfter(group, insertAfter);
+    }
+    else if (insertBefore) {
+      if (insertBefore.groupId == -1) {
+        insertBefore = insertBefore.$TST.rootTab;
+      }
+      log('performNativeTabGroupItemDragDrop: move the group above the specified tab ', insertBefore.id);
+      await NativeTabGroups.moveGroupBefore(group, insertBefore);
+    }
+    else {
+      throw new Error('performNativeTabGroupItemDragDrop: no hint to move specified group');
+    }
+
+    await Promise.race([
+      promisedMoved,
+      wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove).then(() => {
+        if (finish.done) {
+          return;
+        }
+        log('performNativeTabGroupItemDragDrop: tab group modifications detection timeout');
+      }),
+    ]);
+  }
+  finally {
+    finish();
+  }
 }
 
 // useful utility for general purpose

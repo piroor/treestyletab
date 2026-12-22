@@ -832,3 +832,25 @@ testDropTabToCreateGroupAboveAnotherGroup.params = {
   'moved':  { copy: false, expected: 'A B@N D@N C@G' },
   'copied': { copy: true, expected: "A B@N D'@N C@G D" },
 };
+
+// Moving a group on its own header must not make TST ignore later moves of the
+// group by others.
+export async function testDropTabGroupOnItsHeader(t) {
+  await t.openTabs(`
+    D index=99
+    E index=99
+      F index=99
+  `, { verify: false });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['B', 'C']), createProperties: { windowId: t.windowId } });
+  await t.sleep(500);
+  const header = `#group-${groupId} tab-item-substance`;
+  await drop(t, { from: header, to: header, at: 0.9 });
+  await t.sleep(1000);
+
+  // moved into the middle of a tree, like on the horizontal tab bar
+  await t.api('tabGroups.move', groupId, { index: (await t.tab('F')).index - 2 });
+
+  const getResult = async () => describeTabs(t, t.windowId, { groupNames: new Map([[groupId, 'G']]) });
+  // TST moves it out of the tree.
+  await assertResult(t, getResult, 'A D B@G C@G E F^E');
+}

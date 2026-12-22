@@ -308,83 +308,87 @@ export async function moveGroupBefore(group, insertBefore) {
   internallyMovingNativeTabGroups.set(group.id, beforeCount + 1);
 
   const { promisedMoved, finish } = waitUntilMoved(group, insertBefore.windowId);
+  try {
+    if (insertBefore.type == TreeItem.TYPE_GROUP) {
+      insertBefore = insertBefore.$TST.firstMember;
+    }
 
-  if (insertBefore.type == TreeItem.TYPE_GROUP) {
-    insertBefore = insertBefore.$TST.firstMember;
+    const members = group.$TST.members;
+    const firstMember = group.$TST.firstMember;
+    const delta = insertBefore.windowId == group.windowId && insertBefore.index > firstMember.index ? members.length : 0;
+    const index = insertBefore.index - delta;
+    log('moveGroupBefore: move to ', index, { delta, insertBeforeIndex: insertBefore.index });
+    await browser.tabGroups.move(group.id, {
+      index,
+      windowId: insertBefore.windowId,
+    });
+
+    await Promise.race([
+      promisedMoved,
+      wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove).then(() => {
+        if (finish.done) {
+          return;
+        }
+      }),
+    ]);
   }
+  finally {
+    finish();
 
-  const members = group.$TST.members;
-  const firstMember = group.$TST.firstMember;
-  const delta = insertBefore.windowId == group.windowId && insertBefore.index > firstMember.index ? members.length : 0;
-  const index = insertBefore.index - delta;
-  log('moveGroupBefore: move to ', index, { delta, insertBeforeIndex: insertBefore.index });
-  await browser.tabGroups.move(group.id, {
-    index,
-    windowId: insertBefore.windowId,
-  });
-
-  await Promise.race([
-    promisedMoved,
-    wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove).then(() => {
-      if (finish.done) {
-        return;
-      }
-    }),
-  ]);
-  finish();
-
-  const afterCount = internallyMovingNativeTabGroups.get(group.id) || 0;
-  if (afterCount <= 1) {
-    internallyMovingNativeTabGroups.delete(group.id);
-  }
-  else {
-    internallyMovingNativeTabGroups.set(group.id, afterCount - 1);
+    const afterCount = internallyMovingNativeTabGroups.get(group.id) || 0;
+    if (afterCount <= 1) {
+      internallyMovingNativeTabGroups.delete(group.id);
+    }
+    else {
+      internallyMovingNativeTabGroups.set(group.id, afterCount - 1);
+    }
   }
   log('moveGroupBefore: finish');
 }
 
 export async function moveGroupAfter(group, insertAfter) {
   log('moveGroupAfter: ', group, insertAfter);
+  if (insertAfter.type == TreeItem.TYPE_GROUP && !insertAfter.collapsed)
+    return moveGroupBefore(group, insertAfter.$TST.firstMember);
+
   const beforeCount = internallyMovingNativeTabGroups.get(group.id) || 0;
   internallyMovingNativeTabGroups.set(group.id, beforeCount + 1);
 
   const { promisedMoved, finish } = waitUntilMoved(group, insertAfter.windowId);
-
-  if (insertAfter.type == TreeItem.TYPE_GROUP) {
-    if (insertAfter.collapsed) {
+  try {
+    if (insertAfter.type == TreeItem.TYPE_GROUP) {
       insertAfter = insertAfter.$TST.lastMember;
     }
-    else {
-      return moveGroupBefore(group, insertAfter.$TST.firstMember);
+
+    const members = group.$TST.members;
+    const firstMember = group.$TST.firstMember;
+    const delta = insertAfter.windowId == group.windowId && insertAfter.index > firstMember.index ? members.length : 0;
+    const index = insertAfter.index + 1 - delta;
+    log('moveGroupAfter: move to ', index, { delta, insertAfterIndex: insertAfter.index });
+    await browser.tabGroups.move(group.id, {
+      index,
+      windowId: insertAfter.windowId,
+    });
+
+    await Promise.race([
+      promisedMoved,
+      wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove).then(() => {
+        if (finish.done) {
+          return;
+        }
+      }),
+    ]);
+  }
+  finally {
+    finish();
+
+    const afterCount = internallyMovingNativeTabGroups.get(group.id) || 0;
+    if (afterCount <= 1) {
+      internallyMovingNativeTabGroups.delete(group.id);
     }
-  }
-
-  const members = group.$TST.members;
-  const firstMember = group.$TST.firstMember;
-  const delta = insertAfter.windowId == group.windowId && insertAfter.index > firstMember.index ? members.length : 0;
-  const index = insertAfter.index + 1 - delta;
-  log('moveGroupAfter: move to ', index, { delta, insertAfterIndex: insertAfter.index });
-  await browser.tabGroups.move(group.id, {
-    index,
-    windowId: insertAfter.windowId,
-  });
-
-  await Promise.race([
-    promisedMoved,
-    wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove).then(() => {
-      if (finish.done) {
-        return;
-      }
-    }),
-  ]);
-  finish();
-
-  const afterCount = internallyMovingNativeTabGroups.get(group.id) || 0;
-  if (afterCount <= 1) {
-    internallyMovingNativeTabGroups.delete(group.id);
-  }
-  else {
-    internallyMovingNativeTabGroups.set(group.id, afterCount - 1);
+    else {
+      internallyMovingNativeTabGroups.set(group.id, afterCount - 1);
+    }
   }
   log('moveGroupAfter: finish');
 }
