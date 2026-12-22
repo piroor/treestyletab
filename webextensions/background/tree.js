@@ -1902,7 +1902,9 @@ export async function applyTreeStructureToTabs(tabs, treeStructure, options = {}
         tabsInTree.push(tab);
         const parent = parentIndexInTree < tabsInTree.length
           ? tabsInTree[parentIndexInTree] : null;
-        if (living && TabsStore.ensureLivingItem(parent) && tab != parent)
+        // TreeTransaction doesn't check whether pinned tabs are attached.
+        if (living && TabsStore.ensureLivingItem(parent) && tab != parent &&
+            !tab.pinned && !parent.pinned)
           TreeTransaction.attach(tab, parent);
       }
 

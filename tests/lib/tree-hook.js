@@ -332,9 +332,13 @@ export const commands = {
   },
   // "dragFrom" starts a drag session at first and drops its data: the data can be
   // too large to be passed to the Node process and back via storage.sync.
-  async sidebarDragAndDrop({ windowId, dragFrom, ...params }) {
+  async sidebarDragAndDrop({ windowId, dragFrom, fromOtherProfile, ...params }) {
     if (dragFrom)
       params.data = await commands.sidebarDrag(dragFrom);
+    // like a drag session started in a sidebar of another profile
+    if (fromOtherProfile)
+      params.data = Object.fromEntries(Object.entries(params.data)
+        .map(([type, value]) => [type, value.replace(/"instanceId":("[^"]*"|[^,}]+)/g, '"instanceId":"other"')]));
     const view = browser.extension.getViews().find(view =>
       view.location.pathname.startsWith('/sidebar/') &&
       new URLSearchParams(view.location.search).get('windowId') == windowId);

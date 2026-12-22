@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Fix that a tree moved from another window into the area of pinned tabs could keep parent-child relations among the pinned tabs.
    * Fix that copying tabs by dragging with the Ctrl key (the Command key on macOS) into or out of the area of pinned tabs pinned or unpinned the original tabs.
    * Fix that nothing happened when a tab group was dropped on a blank area of the sidebar.
    * Fix that copying tabs by dragging with the Ctrl key (the Command key on macOS) into or out of a tab group also moved the original tabs into or out of the group.

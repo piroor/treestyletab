@@ -643,3 +643,59 @@ export async function testDropClosedTabToCreateGroup(t) {
   await t.sleep(1000); // to detect a group created wrongly
   await assertWindows(t, [[t.windowId, 'A B']]);
 }
+
+// Pinned tabs cannot be in a tree.
+export async function testDropTreeToPinnedArea(t, { sameWindow, fromOtherProfile, copy, expected, expectedSource }) {
+  const destination = t.windowId;
+  await t.openTabs(`
+    P pinned
+  `, { verify: false });
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!sameWindow)
+    await openSidebar(t);
+  await t.openTabs(`
+    D index=99
+      E index=99
+  `, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+  await t.sleep(500);
+
+  t.windowId = destination;
+  const count = (await t.tabs()).length;
+  await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, 'D') },
+    to:       substance(t, 'P'),
+    at:       0.5,
+    fromOtherProfile,
+    ...(copy || fromOtherProfile ? { dropEffect: 'copy', init: { ctrlKey: true } } : {}),
+  });
+  await t.waitFor(() => t.tabs(), tabs => tabs.length >= count + (sameWindow && !copy ? 0 : 2), 5000);
+  await t.settle();
+
+  await assertWindows(t, [
+    [destination, expected],
+    ...(expectedSource ? [[source, expectedSource]] : []),
+  ], { originals });
+}
+testDropTreeToPinnedArea.params = {
+  'in the same window': {
+    sameWindow: true,
+    expected:   'P! D! E! A B C',
+  },
+  'from another window': {
+    expected: 'P! D! E! A B C',
+  },
+  'copied from another window': {
+    copy:           true,
+    expected:       "P! D'! E'! A B C",
+    expectedSource: 'D E^D',
+  },
+  'imported from another profile': {
+    fromOtherProfile: true,
+    // TST doesn't know whether tabs of another profile are pinned.
+    expected:         "P! D' E'^D' A B C",
+    expectedSource:   'D E^D',
+  },
+};
