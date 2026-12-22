@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Fix that tabs could be misordered or moved into wrong tab groups, when a tab group containing trees was moved to another window. (regression at 4.4.10) ([#4012](https://github.com/piroor/treestyletab/issues/4012))
    * Fix that the sidebar of the source window stayed blocked, when a tree was dragged from another window and dropped into a tab group (the tree could also be lost), or a tree in a tab group was dropped out of any group in another window. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
  - 4.5.2 (2026.12.21)
    * Follow the latest Firefox for the appearance of tabs and related elements with the Nova style.

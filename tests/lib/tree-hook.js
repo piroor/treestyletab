@@ -189,6 +189,11 @@ export const commands = {
     }
     await Tree.applyTreeStructureToTabs(tabs, structure);
   },
+  // the order of tabs tracked by TST, which must be same to the real one
+  async internalOrder({ windowId }) {
+    const TabsStore = await import('/common/tabs-store.js');
+    return Array.from(TabsStore.windows.get(windowId).order);
+  },
   // tabs TST is still treating as being moved by itself
   async internalMovingTabs() {
     const TabsStore = await import('/common/tabs-store.js');

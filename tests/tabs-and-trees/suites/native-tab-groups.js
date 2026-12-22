@@ -168,3 +168,80 @@ export async function testReopenDeletedGroup(t) {
   const tabs = await t.tabs();
   assert.equal(tabs.length, count, 'all tabs must be reopened at once');
 }
+
+// Tabs moved across windows at once are not tracked in their real order, so TST
+// must not place them by their indices after all of them are moved.
+// See also https://github.com/piroor/treestyletab/issues/4012
+export async function testMoveGroupWithTreesToAnotherWindowAndBack(t, { existingWindow, insertBefore, expected }) {
+  await t.configure({ autoCollapseExpandSubtreeOnAttach: false, autoCollapseExpandSubtreeOnSelect: false });
+  const mainWindow = t.windowId;
+  await t.openTabs(`
+    P
+    A
+      a2
+      a3
+    B
+    C
+      c2
+      c3
+    k1
+    k2
+  `);
+  const groups = {
+    G1: ['P'],
+    G2: ['A', 'a2', 'a3', 'B', 'C', 'c2', 'c3'],
+    G3: ['k1', 'k2'],
+  };
+  const parents = { a2: 'A', a3: 'A', c2: 'C', c3: 'C' };
+  const groupIds = {};
+  for (const [name, members] of Object.entries(groups)) {
+    groupIds[name] = await createGroup(t, ...members);
+  }
+
+  const describe = (name, parent, group) => `${name}${parent ? `^${parent}` : ''}@${group}`;
+  // waits until tabs are placed as expected and TST tracks the same order
+  const assertGroups = async (windowId, groupNames, message) => {
+    const getResult = async () => {
+      const tabs = await t.tabs(windowId);
+      return {
+        named: tabs.filter(tab => !!t.nameOf(tab.id)).map(tab => describe(
+          t.nameOf(tab.id),
+          tab.parentId && t.nameOf(tab.parentId),
+          Object.keys(groupIds).find(name => groupIds[name] == tab.groupId)
+        )),
+        orderMismatch: JSON.stringify(await t.command('internalOrder', { windowId })) != JSON.stringify(tabs.map(tab => tab.id)),
+      };
+    };
+    const expected = {
+      named:         groupNames.flatMap(group => groups[group].map(name => describe(name, parents[name], group))),
+      orderMismatch: false,
+    };
+    assert.deepStrictEqual(
+      await t.waitFor(getResult, result => JSON.stringify(result) == JSON.stringify(expected), 8000),
+      expected,
+      message
+    );
+    await t.settle();
+  };
+  const move = async (windowId, index) => {
+    await t.api('tabGroups.move', groupIds.G2, { windowId, index });
+    groupIds.G2 = (await t.command('tabs', {})).find(tab => tab.id == t.id('A')).groupId;
+  };
+
+  const otherWindow = await t.openWindow({});
+  if (existingWindow) {
+    await t.api('tabs.create', { windowId: otherWindow, url: 'about:blank?X' });
+    await t.settle();
+  }
+  await move(otherWindow, -1);
+  await assertGroups(otherWindow, ['G2'], 'moved to another window');
+
+  await move(mainWindow, insertBefore ? (await t.api('tabs.get', t.id(insertBefore))).index : -1);
+  await assertGroups(mainWindow, expected, 'moved back');
+}
+testMoveGroupWithTreesToAnotherWindowAndBack.params = {
+  'new window, before a group':      { insertBefore: 'P', expected: ['G2', 'G1', 'G3'] },
+  'new window, between groups':      { insertBefore: 'k1', expected: ['G1', 'G2', 'G3'] },
+  'existing window, before a group': { existingWindow: true, insertBefore: 'P', expected: ['G2', 'G1', 'G3'] },
+  'existing window, between groups': { existingWindow: true, insertBefore: 'k1', expected: ['G1', 'G2', 'G3'] },
+};

@@ -1248,6 +1248,37 @@ async function onAttachedInternal(tabId, attachInfo, onTracked) {
       log(`tabs.onAttached: waiting for the opener ${tab.openerTabId} of the tab ${tabId} to be processed`);
       await Promise.race([promisedOpenerProcessed, wait(3000)]);
     }
+    // Tabs moved at once are not tracked in their real order, so the index given
+    // by Firefox (the one after all of them are moved) doesn't point the correct
+    // position among tabs tracked for now. Thus we place the tab after the
+    // nearest tracked tab preceding it actually. A tab already tracked in the
+    // window is not repositioned.
+    // See also: https://github.com/piroor/treestyletab/issues/4012
+    if (!win.tabs.has(tabId)) {
+      const nativeTabs = await browser.tabs.query({ windowId: attachInfo.newWindowId });
+      // Don't "await" anything from here to the tracking in onNewTabTracked(),
+      // otherwise other tabs can be tracked in the meantime.
+      if (Tab.get(tabId) != tab || // closed while waiting
+          tab.windowId != attachInfo.newWindowId) { // moved to another window while waiting
+        onCompleted();
+        return;
+      }
+      // A tab not exposed to the API yet is not found here.
+      // See also: https://github.com/piroor/treestyletab/issues/3311
+      const nativeIndex = nativeTabs.findIndex(nativeTab => nativeTab.id == tabId);
+      if (nativeIndex > -1 &&
+          !win.tabs.has(tabId)) { // not tracked while waiting
+        let index = 0;
+        for (let i = nativeIndex - 1; i >= 0; i--) {
+          const precedingTab = win.tabs.get(nativeTabs[i].id);
+          if (precedingTab) {
+            index = precedingTab.index + 1;
+            break;
+          }
+        }
+        tab.index = index;
+      }
+    }
     await onNewTabTracked(tab, { trigger: 'tabs.onAttached' });
     onTracked();
     const byInternalOperation = win.toBeAttachedTabs.has(tab.id);
