@@ -854,3 +854,35 @@ export async function testDropTabGroupOnItsHeader(t) {
   // TST moves it out of the tree.
   await assertResult(t, getResult, 'A D B@G C@G E F^E');
 }
+
+// A tab to be referred can be closed while TST is grouping dropped tabs.
+export async function testDropTreeIntoTabGroupWithReferenceTabClosed(t, { fromAnotherWindow, at, expected }) {
+  const destination = t.windowId;
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B', 'C']), createProperties: { windowId: t.windowId } });
+  const source = fromAnotherWindow ? await t.openWindow({}) : destination;
+  t.windowId = source;
+  if (fromAnotherWindow)
+    await openSidebar(t);
+  await t.openTabs(`
+    D index=99
+      E index=99
+  `, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+  await t.sleep(500);
+
+  // closes B while TST is moving or grouping tabs
+  await t.command('closeTabOnAPICall', { method: fromAnotherWindow ? 'tabs.move' : 'tabs.group', closeId: t.id('B'), after: true });
+  t.windowId = destination;
+  await drop(t, { dragFrom: { windowId: source, selector: substance(t, 'D') }, to: substance(t, 'B'), at });
+  await t.sleep(1000);
+
+  await assertWindows(t, [[destination, expected]], { groupNames: new Map([[groupId, 'G']]) });
+  // Like Firefox, a tab dropped from another window is activated after all.
+  if (fromAnotherWindow)
+    assert((await t.tab('D')).active, 'the dropped tab must be activated');
+}
+testDropTreeIntoTabGroupWithReferenceTabClosed.params = {
+  'the new parent':                    { at: 0.5, expected: 'A@G D@G E^D@G C@G' },
+  'the new parent, from other window': { fromAnotherWindow: true, at: 0.5, expected: 'A@G D@G E^D@G C@G' },
+  'the next tab':                      { at: 0.1, expected: 'A@G D@G E^D@G C@G' },
+};

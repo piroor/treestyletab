@@ -1147,9 +1147,14 @@ async function moveTabsWithStructure(tabs, params = {}) {
     movedRoots = Tab.collectRootTabs(movedTabs);
   }
 
+  // Tabs referred to place tabs can be closed while waiting.
+  const attachTo = TabsStore.ensureLivingItem(params.attachTo);
+  params.insertBefore = TabsStore.ensureLivingItem(params.insertBefore);
+  params.insertAfter = TabsStore.ensureLivingItem(params.insertAfter);
+
   log('try attach/detach');
   let shouldExpand = false;
-  if (!params.attachTo) {
+  if (!attachTo) {
     log('=> detach');
     detachTabsWithStructure(movedRoots, {
       broadcast: params.broadcast
@@ -1158,13 +1163,13 @@ async function moveTabsWithStructure(tabs, params = {}) {
   }
   else {
     log('=> attach');
-    await attachTabsWithStructure(movedRoots, params.attachTo, {
+    await attachTabsWithStructure(movedRoots, attachTo, {
       insertBefore: params.insertBefore,
       insertAfter:  params.insertAfter,
       draggedTabs:  movedTabs,
       broadcast:    params.broadcast
     });
-    shouldExpand = !params.attachTo.$TST.subtreeCollapsed;
+    shouldExpand = !attachTo.$TST?.subtreeCollapsed;
   }
 
   log('=> moving tabs ', () => movedTabs.map(dumpTab));
@@ -1277,7 +1282,7 @@ async function attachTabsWithStructure(tabs, parent, options = {}) {
         Tree.detachTab(tab, memberOptions);
       }
       // The tree can remain being collapsed by other addons like TST Lock Tree Collapsed.
-      const collapsed = parent?.$TST.subtreeCollapsed;
+      const collapsed = parent?.$TST?.subtreeCollapsed;
       await Tree.collapseExpandTabAndSubtree(tab, {
         ...memberOptions,
         collapsed,
