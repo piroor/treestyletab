@@ -81,6 +81,7 @@ async function openRelay() {
   throw new Error('cannot open the relay page');
 }
 
+let mTrackedCount = 0;
 let mRecordedCalls = [];
 let mStopRecording = null;
 
@@ -211,6 +212,18 @@ export const commands = {
     }
     await Tree.applyTreeStructureToTabs(tabs, structure);
   },
+  // makes TST forget a tab, and starts to count how many times it is tracked again
+  async untrackTab({ tabId }) {
+    Tab.untrack(tabId);
+    mTrackedCount = 0;
+    Tab.onCreating.addListener(tab => {
+      if (tab.id == tabId)
+        mTrackedCount++;
+    });
+  },
+  async trackedCount() {
+    return mTrackedCount;
+  },
   // Closes a tab around the first matching call of an API method, like a tab
   // closed by the user while TST is waiting for the method. "firstArg" and
   // "changedKey" choose the call, and "closeNth" chooses a tab from "tabIds"
@@ -228,6 +241,17 @@ export const commands = {
       }
       const result = await original();
       await closeTab(tabId);
+      return result;
+    });
+  },
+  // Tracks a tab forgotten by untrackTab again as a tab of its old window,
+  // while TST is processing the tab moved to another window.
+  async retrackTabOnAttached({ tabId }) {
+    const oldTab = await browser.tabs.get(tabId);
+    stubAPI('windows.get', async (args, { original, restore }) => {
+      restore();
+      const result = await original();
+      Tab.track(oldTab);
       return result;
     });
   },

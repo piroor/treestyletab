@@ -1172,7 +1172,8 @@ async function onAttachedInternal(tabId, attachInfo, onTracked) {
   try {
     log('tabs.onAttached, id: ', tabId, attachInfo);
     let tab = Tab.get(tabId);
-    await ensureSessionTabValueStored(tab);
+    if (tab)
+      await ensureSessionTabValueStored(tab);
     let attachedTab = await browser.tabs.get(tabId).catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
     if (!attachedTab) {
       // We sometimes fail to get window and tab via API if it is opened
@@ -1195,6 +1196,9 @@ async function onAttachedInternal(tabId, attachInfo, onTracked) {
       }
     }
 
+    // A tab not tracked yet is tracked here as a tab in the destination window,
+    // so it must not be tracked (and notified as a new tab) again later.
+    let newlyTracked = false;
     if (!tab) {
       log(`tabs.onAttached: Moved tab ${tabId} is not tracked yet.`);
       const newWindow = await browser.windows.get(attachInfo.newWindowId, { populate: true }).catch(_error => null);
@@ -1207,11 +1211,20 @@ async function onAttachedInternal(tabId, attachInfo, onTracked) {
       onWindowCreated(newWindow);
       await onNewTabTracked(attachedTab, { trigger: 'tabs.onAttached' });
       tab = Tab.get(tabId);
+      if (!tab) { // closed while tracking
+        onCompleted();
+        return;
+      }
+      // It can have been tracked as a tab of the old window by others in the
+      // meantime, then it is not tracked in the destination window yet.
+      newlyTracked = !!TabsStore.windows.get(attachInfo.newWindowId)?.tabs.has(tabId);
     }
 
     tab.windowId = attachInfo.newWindowId
-    tab.index    = attachedTab.index;
-    tab.reindexedBy = `tabs.onAttached (${tab.index})`;
+    if (!newlyTracked) { // the index is already applied to the window on tracking
+      tab.index    = attachedTab.index;
+      tab.reindexedBy = `tabs.onAttached (${tab.index})`;
+    }
 
     if (tab.groupId != -1) {
       // tabGroups.onMoved may be notified after all tabs are moved across windows,
@@ -1279,7 +1292,8 @@ async function onAttachedInternal(tabId, attachInfo, onTracked) {
         tab.index = index;
       }
     }
-    await onNewTabTracked(tab, { trigger: 'tabs.onAttached' });
+    if (!newlyTracked)
+      await onNewTabTracked(tab, { trigger: 'tabs.onAttached' });
     onTracked();
     const byInternalOperation = win.toBeAttachedTabs.has(tab.id);
     if (byInternalOperation)

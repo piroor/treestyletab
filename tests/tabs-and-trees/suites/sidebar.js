@@ -272,3 +272,49 @@ export async function testTabsImportedFromBackgroundAfterReload(t) {
     'unique ids must be same to ones before reloading'
   );
 }
+
+// A tab TST doesn't know can be moved from another window. It cannot happen with
+// usual operations in tests, so TST is made to forget the tab.
+export async function testAttachUntrackedTabFromAnotherWindow(t, { retracked }) {
+  const destination = t.windowId;
+  await t.openTabs(`
+    A
+    B
+  `);
+  t.windowId = await t.openWindow({});
+  await t.openTabs('X');
+  t.windowId = destination;
+  await t.command('untrackTab', { tabId: t.id('X') });
+  // tracked as a tab of the old window by another process in the meantime
+  if (retracked)
+    await t.command('retrackTabOnAttached', { tabId: t.id('X') });
+  await t.api('tabs.move', t.id('X'), { windowId: destination, index: (await t.tab('B')).index });
+
+  const getResult = async () => {
+    const order = (await t.tabs()).map(tab => tab.id);
+    const element = `[id="tab-${t.id('X')}"]`;
+    const find = selector => t.command('sidebarDom', { windowId: destination, selector });
+    return {
+      tracked:       await t.command('trackedCount'),
+      orderMismatch: JSON.stringify(await t.command('internalOrder', { windowId: destination })) != JSON.stringify(order),
+      shown:         !!await find(element),
+      duplicated:    !!await find(`:root:has(${element} ~ ${element})`),
+    };
+  };
+  // It is processed twice as a new tab if it is tracked in the old window at first.
+  const expected = { tracked: retracked ? 2 : 1, orderMismatch: false, shown: true, duplicated: false };
+  await t.settle();
+  assert.deepStrictEqual(
+    await t.waitFor(getResult, result => JSON.stringify(result) == JSON.stringify(expected)),
+    expected
+  );
+  await t.assertTree(`
+    A
+    X
+    B
+  `);
+}
+testAttachUntrackedTabFromAnotherWindow.params = {
+  'not tracked':                    { retracked: false },
+  'tracked in the old window late': { retracked: true },
+};
