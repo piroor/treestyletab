@@ -886,3 +886,36 @@ testDropTreeIntoTabGroupWithReferenceTabClosed.params = {
   'the new parent, from other window': { fromAnotherWindow: true, at: 0.5, expected: 'A@G D@G E^D@G C@G' },
   'the next tab':                      { at: 0.1, expected: 'A@G D@G E^D@G C@G' },
 };
+
+// Some of dragged tabs can be closed before they are dropped.
+export async function testDropTreeWithTabClosedWhileDragging(t, { closed, to, at, expected }) {
+  await t.openTabs(`
+    P pinned
+  `, { verify: false });
+  await t.openTabs(`
+    D index=99
+      E index=99
+      F index=99
+  `, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+  await t.sleep(500);
+  const data = await t.command('sidebarDrag', { windowId: t.windowId, selector: substance(t, 'D') });
+  // otherwise the whole collapsed tree is closed together
+  await t.collapse('D', 'expand-tree');
+  for (const name of closed.split(' ')) {
+    await t.api('tabs.remove', t.id(name));
+  }
+  await t.settle();
+
+  await drop(t, { to: substance(t, to), at, data });
+
+  await assertWindows(t, [[t.windowId, expected]], { originals });
+}
+testDropTreeWithTabClosedWhileDragging.params = {
+  'the first one':                     { closed: 'D', to: 'A', at: 0.1, expected: 'P! E F^E A B C' },
+  'a middle one':                      { closed: 'E', to: 'A', at: 0.1, expected: 'P! D F^D A B C' },
+  'the first one, to the pinned area': { closed: 'D', to: 'P', at: 0.5, expected: 'P! E! F! A B C' },
+  'a middle one, to the pinned area':  { closed: 'E', to: 'P', at: 0.5, expected: 'P! D! F! A B C' },
+  'all of them':                       { closed: 'D E F', to: 'A', at: 0.1, expected: 'P! A B C' },
+};

@@ -607,9 +607,16 @@ async function performTreeItemsDragDropWithMessage(message) {
     message.insertAfter?.type == TreeItem.TYPE_TAB && message.insertAfter.id,
   ]));
   log('perform tabs dragdrop requested: ', message);
+  // Dragged tabs can be closed before they are dropped. (Imported ones are
+  // tabs of another profile.)
+  const items = message.import ?
+    message.items :
+    mapAndFilter(message.items, item => TabsStore.ensureLivingItem(TreeItem.get(item)) || undefined);
+  if (!items.length)
+    return;
   return performTreeItemsDragDrop({
     ...message,
-    items:         message.import ? message.items : message.items.map(TreeItem.get),
+    items,
     droppedOn:     TreeItem.get(message.droppedOn),
     droppedBefore: TreeItem.get(message.droppedBefore),
     droppedAfter:  TreeItem.get(message.droppedAfter),
