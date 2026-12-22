@@ -252,7 +252,8 @@ async function assertWindows(t, expected, options) {
   await assertResult(t, getResult, expected.map(([windowId, tabs]) => [windowId, tabs, false]));
 }
 
-// A tab closed while TST is grouping tabs must not keep the sidebar blocked.
+// A tab closed while TST is grouping tabs must not stop the drop, nor keep the
+// sidebar blocked.
 export async function testDropTreeIntoTabGroupWithTabClosedWhileGrouping(t) {
   // TST waits for this long, because tabs are not moved by grouping in this case
   await t.configure({ nativeTabGroupModificationDetectionTimeoutAfterTabMove: 3000 });
@@ -271,10 +272,12 @@ export async function testDropTreeIntoTabGroupWithTabClosedWhileGrouping(t) {
 
   const getResult = async () => ({
     tree:    [await tabOf('D'), await tabOf('E')].map(tab => tab && `${t.nameOf(tab.parentId) || ''} in ${tab.groupId}`),
+    order:   (await t.tabs()).map(tab => t.nameOf(tab.id)).filter(name => !!name).join(' '),
     blocked: (await t.command('sidebarDom', { windowId: t.windowId, selector: 'html' })).classes.filter(name => name.includes('blocking')),
   });
   const expected = {
     tree:    [` in ${groupId}`, `D in ${groupId}`],
+    order:   'A B D E C',
     blocked: [],
   };
   assert.deepStrictEqual(
@@ -631,3 +634,12 @@ testCopyTreeIntoTabGroupWithCopyClosed.params = {
   'the root on a tab': { closeNth: 0, at: 0.5, expected: "A@G B@G C@G E'^C@G D E^D" },
   'a child on a tab':  { closeNth: 1, at: 0.5, expected: "A@G B@G C@G D'^C@G D E^D" },
 };
+
+// No group must be created if the dragged tab is closed before it is moved.
+export async function testDropClosedTabToCreateGroup(t) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  await t.command('closeTabOnAPICall', { method: 'tabs.get', firstArg: t.id('C'), closeId: t.id('C') });
+  await drop(t, { from: substance(t, 'C'), to: substance(t, 'B'), at: 0.5, init: { shiftKey: true } });
+  await t.sleep(1000); // to detect a group created wrongly
+  await assertWindows(t, [[t.windowId, 'A B']]);
+}

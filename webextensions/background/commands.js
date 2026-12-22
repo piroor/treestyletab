@@ -750,6 +750,9 @@ async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGro
     broadcast:     true
   });
   log('performTabsDragDrop: movedTabs = ', movedTabs, { isAcrossWindows });
+  // All of them can be closed while waiting, then no group must be created.
+  if (movedTabs.length == 0)
+    return movedTabs;
 
   const tabsToBeGrouped = createsNewTabs ? movedTabs : tabs;
   if (isAcrossWindows) {
@@ -1043,7 +1046,9 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
 async function moveTabsWithStructure(tabs, params = {}) {
   log('moveTabsWithStructure ', () => tabs.map(dumpTab));
 
-  let movedTabs = tabs.filter(tab => !!tab);
+  // Tabs can be closed while the caller is waiting for something. (Imported
+  // ones are not tracked, because they are tabs of another profile.)
+  let movedTabs = tabs.filter(params.import ? tab => !!tab : TabsStore.ensureLivingItem);
   if (!movedTabs.length)
     return [];
 
