@@ -838,73 +838,46 @@ async function ensureTabsPlacedBetweenPinnedAndUnpinnedTabs(tabIds, windowId) {
 
 async function ensureTabsPinnedOrUnpinned(tabs, { shouldPin, shouldUnpin }) {
   if (shouldPin) {
-    await ensureTabsPinned(tabs);
+    await ensureTabsPinnedState(tabs, true);
   }
   if (shouldUnpin) {
-    await ensureTabsUnpinned(tabs);
+    await ensureTabsPinnedState(tabs, false);
   }
 }
 
-async function ensureTabsPinned(tabs) {
-  const toBePinnedTabIds = new Set(mapAndFilter(tabs, tab => !tab.pinned ? tab.id : undefined));
-  if (toBePinnedTabIds.size == 0) {
+async function ensureTabsPinnedState(tabs, pinned) {
+  const toBeModifiedTabIds = new Set(mapAndFilter(tabs, tab => tab.pinned != pinned ? tab.id : undefined));
+  if (toBeModifiedTabIds.size == 0) {
     return;
   }
 
-  // This is required to suppress handling of TabMove events produced by tabs pinning
-  await ensureTabsPlacedBetweenPinnedAndUnpinnedTabs(toBePinnedTabIds, tabs[0].windowId);
+  // This is required to suppress handling of TabMove events produced by tabs pinning/unpinning
+  await ensureTabsPlacedBetweenPinnedAndUnpinnedTabs(toBeModifiedTabIds, tabs[0].windowId);
 
-  let onPinned;
+  let onModified;
   const promisedComplete = new Promise((resolve, _reject) => {
-    onPinned = (tabId, updateInfo, _tab) => {
-      if (toBePinnedTabIds.has(tabId) && updateInfo.pinned) {
-        toBePinnedTabIds.delete(tabId);
+    onModified = (tabId, updateInfo, _tab) => {
+      if (toBeModifiedTabIds.has(tabId) && updateInfo.pinned === pinned) {
+        toBeModifiedTabIds.delete(tabId);
       }
-      if (toBePinnedTabIds.size == 0) {
+      if (toBeModifiedTabIds.size == 0) {
         resolve();
       }
     };
-    browser.tabs.onUpdated.addListener(onPinned, {
+    browser.tabs.onUpdated.addListener(onModified, {
       properties: ['pinned'],
       windowId:   tabs[0].windowId,
     });
   });
-  await Promise.all([...toBePinnedTabIds].map(tabId =>
-    browser.tabs.update(tabId, { pinned: true })
+  await Promise.all([...toBeModifiedTabIds].map(tabId =>
+    browser.tabs.update(tabId, { pinned })
       .catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError))));
-  await promisedComplete;
-  browser.tabs.onUpdated.removeListener(onPinned);
-}
-
-async function ensureTabsUnpinned(tabs) {
-  const toBeUnpinnedTabIds = new Set(mapAndFilter(tabs, tab => tab.pinned ? tab.id : undefined));
-  if (toBeUnpinnedTabIds.size == 0) {
-    return;
-  }
-
-  // This is required to suppress handling of TabMove events produced by tabs unpinning
-  await ensureTabsPlacedBetweenPinnedAndUnpinnedTabs(toBeUnpinnedTabIds, tabs[0].windowId);
-
-  let onUnpinned;
-  const promisedComplete = new Promise((resolve, _reject) => {
-    onUnpinned = (tabId, updateInfo, _tab) => {
-      if (toBeUnpinnedTabIds.has(tabId) && !updateInfo.pinned) {
-        toBeUnpinnedTabIds.delete(tabId);
-      }
-      if (toBeUnpinnedTabIds.size == 0) {
-        resolve();
-      }
-    };
-    browser.tabs.onUpdated.addListener(onUnpinned, {
-      properties: ['pinned'],
-      windowId:   tabs[0].windowId,
-    });
-  });
-  await Promise.all([...toBeUnpinnedTabIds].map(tabId =>
-    browser.tabs.update(tabId, { pinned: false })
-      .catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError))));
-  await promisedComplete;
-  browser.tabs.onUpdated.removeListener(onUnpinned);
+  // Changes of tabs closed in the meantime are never notified.
+  await Promise.race([
+    promisedComplete,
+    wait(configs.nativeTabGroupModificationDetectionTimeoutAfterTabMove),
+  ]);
+  browser.tabs.onUpdated.removeListener(onModified);
 }
 
 // A position to drop items can be given as the header of a group or the counter

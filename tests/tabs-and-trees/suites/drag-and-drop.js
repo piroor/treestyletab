@@ -699,3 +699,43 @@ testDropTreeToPinnedArea.params = {
     expectedSource:   'D E^D',
   },
 };
+
+// A tab closed while TST is pinning or unpinning tabs must not stop the drop.
+export async function testDropTabsWithOneClosedWhilePinning(t, { pinned, expected }) {
+  const destination = t.windowId;
+  await t.openTabs(`
+    P pinned
+  `, { verify: false });
+  // Tabs to be pinned are dragged from another window, because they are moved
+  // to near the destination by pinning itself.
+  const source = pinned ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!pinned)
+    await openSidebar(t);
+  await t.openTabs(pinned ? `
+    D pinned
+    E pinned
+  ` : `
+    D index=99
+      E index=99
+  `, { verify: false });
+  if (!pinned)
+    await t.collapse('D'); // to drag the whole tree
+  else
+    await t.api('tabs.highlight', { windowId: source, tabs: [(await t.tab('D')).index, (await t.tab('E')).index] });
+  await t.sleep(500);
+
+  await t.command('closeTabOnAPICall', { method: 'tabs.update', firstArg: t.id('E'), closeId: t.id('E'), changedKey: 'pinned' });
+  t.windowId = destination;
+  await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, 'D') },
+    to:       substance(t, pinned ? 'B' : 'P'),
+    at:       pinned ? 0.1 : 0.5,
+  });
+
+  await assertWindows(t, [[destination, expected]]);
+}
+testDropTabsWithOneClosedWhilePinning.params = {
+  'pinning':   { pinned: false, expected: 'P! D! A B C' },
+  'unpinning': { pinned: true, expected: 'P! A D B C' },
+};
