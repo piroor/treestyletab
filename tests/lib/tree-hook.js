@@ -83,6 +83,7 @@ async function openRelay() {
 
 let mTrackedCount = 0;
 let mRecordedCalls = [];
+let mHidden = false;
 let mStopRecording = null;
 
 // Replaces an API method while "stub" doesn't call the given "restore".
@@ -254,6 +255,26 @@ export const commands = {
       Tab.track(oldTab);
       return result;
     });
+  },
+  // makes a tab unavailable at the first time of processing of its movement
+  // across windows, like a popup window not exposed to the API yet
+  async hideTabOnAttached({ tabId }) {
+    mHidden = false;
+    stubAPI('tabs.get', async (args, { original, restore }) => {
+      if (args[0] !== tabId ||
+          !new Error().stack.includes('onAttachedInternal'))
+        return original();
+      mHidden = true;
+      restore();
+      stubAPI('windows.get', async (_args, { restore }) => {
+        restore();
+        throw new Error('hidden window for a test');
+      });
+      throw new Error(`Invalid tab ID: ${tabId}`);
+    });
+  },
+  async isTabHidden() {
+    return mHidden;
   },
   // moves tabs while the reference tab is closed already
   async moveTabsWithClosedReference({ tabIds, windowId, insertBeforeId, insertAfterId }) {

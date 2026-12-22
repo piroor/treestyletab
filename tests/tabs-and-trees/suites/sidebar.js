@@ -318,3 +318,21 @@ testAttachUntrackedTabFromAnotherWindow.params = {
   'not tracked':                    { retracked: false },
   'tracked in the old window late': { retracked: true },
 };
+
+// TST retries later to process a tab moved across windows if it is not exposed
+// to the API yet, and it must not block following operations.
+export async function testRetryToAttachTabFromAnotherWindow(t) {
+  await t.configure({ acceleratedTabOperations: false });
+  const destination = t.windowId;
+  t.windowId = await t.openWindow({});
+  await t.openTabs('X');
+  t.windowId = destination;
+  await t.command('hideTabOnAttached', { tabId: t.id('X') });
+  await t.api('tabs.move', t.id('X'), { windowId: destination, index: -1 });
+  await t.sleep(1000);
+  assert(await t.command('isTabHidden', {}), 'the tab must be hidden once');
+  await t.api('tabs.create', { windowId: destination, url: 'about:blank?later' });
+
+  const getResult = async () => JSON.stringify(await t.command('internalOrder', { windowId: destination })) == JSON.stringify((await t.tabs()).map(tab => tab.id));
+  assert(await t.waitFor(getResult, result => result), 'all tabs must be tracked');
+}

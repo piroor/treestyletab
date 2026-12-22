@@ -1188,6 +1188,7 @@ async function onAttachedInternal(tabId, attachInfo, onTracked) {
         if (attachInfo.$TST_retryCount < 10) {
           attachInfo.$TST_retryCount++;
           setTimeout(() => onAttached(tabId, attachInfo), 0); // because window.requestAnimationFrame is decelerated for an invisible document.
+          onCompleted();
           return;
         }
         console.log(`tabs.onAttached: the tab ${tabId} or the window ${attachInfo.newWindowId} is already closed. `);
