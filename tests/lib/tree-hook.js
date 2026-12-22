@@ -81,6 +81,9 @@ async function openRelay() {
   throw new Error('cannot open the relay page');
 }
 
+let mRecordedCalls = [];
+let mStopRecording = null;
+
 // Replaces an API method while "stub" doesn't call the given "restore".
 function stubAPI(method, stub) {
   const [namespace, name] = method.split('.');
@@ -227,6 +230,18 @@ export const commands = {
       await closeTab(tabId);
       return result;
     });
+  },
+  // records arguments of calls of an API method
+  async recordAPICalls({ method }) {
+    mStopRecording?.();
+    mRecordedCalls = [];
+    mStopRecording = stubAPI(method, (args, { original }) => {
+      mRecordedCalls.push(args);
+      return original();
+    });
+  },
+  async recordedAPICalls() {
+    return mRecordedCalls;
   },
   // the order of tabs tracked by TST, which must be same to the real one
   async internalOrder({ windowId }) {

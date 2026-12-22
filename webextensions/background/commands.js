@@ -894,8 +894,21 @@ async function ensureTabsUnpinned(tabs) {
   browser.tabs.onUpdated.removeListener(onUnpinned);
 }
 
-async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefore, droppedAfter, groupId, attachTo, windowId, destinationWindowId }) {
-  log('performNativeTabGroupItemDragDrop ', () => ({ group, groupId, droppedOn, droppedBefore, droppedAfter, attachTo, windowId, destinationWindowId }));
+// A position to drop items can be given as the header of a group or the counter
+// of its collapsed members instead of a tab.
+function getGroupOfPositionItem(item) {
+  switch (item?.type) {
+    case TreeItem.TYPE_GROUP:
+    case TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER:
+      return TabGroup.get(item.id);
+
+    default:
+      return null;
+  }
+}
+
+async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefore, droppedAfter, insertBefore: positionBefore, insertAfter: positionAfter, groupId, attachTo, windowId, destinationWindowId }) {
+  log('performNativeTabGroupItemDragDrop ', () => ({ group, groupId, droppedOn, droppedBefore, droppedAfter, positionBefore, positionAfter, attachTo, windowId, destinationWindowId }));
 
   if (droppedOn?.type == TreeItem.TYPE_GROUP) {
     log('performNativeTabGroupItemDragDrop: dropping onto another group, merge to it: ', droppedOn);
@@ -914,6 +927,28 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
   let insertAfter  = droppedAfter;
   let insertBefore = droppedBefore;
   const firstMember = group.$TST.firstMember;
+
+  // A drop on a blank area of the sidebar gives only positions to insert items.
+  if (!droppedOn && !droppedBefore && !droppedAfter) {
+    let reference = positionAfter || positionBefore;
+    let placeAfter = !!positionAfter;
+    // A group cannot be placed before pinned tabs.
+    if (!placeAfter && reference?.pinned) {
+      reference = Tab.getFirstUnpinnedTab(destinationWindowId);
+      placeAfter = !reference;
+      reference = reference || Tab.getLastPinnedTab(destinationWindowId);
+    }
+    const neighborGroup = getGroupOfPositionItem(reference) || TabGroup.get(reference?.groupId);
+    if (neighborGroup?.id == group.id) {
+      log('performNativeTabGroupItemDragDrop: already placed at the position');
+      return;
+    }
+    // don't insert the group into another group
+    if (placeAfter)
+      insertAfter = neighborGroup?.$TST.lastMember || reference;
+    else
+      insertBefore = neighborGroup?.$TST.firstMember || reference;
+  }
 
   if (groupId == -1) {
     groupId = group.id;

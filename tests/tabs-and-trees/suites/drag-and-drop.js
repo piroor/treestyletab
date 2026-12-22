@@ -398,6 +398,138 @@ testCopyTreeWithTabGroup.params = {
   },
 };
 
+// The sidebar gives only positions, not items, on dropping on its blank area.
+export async function testDropTabGroupOnBlankArea(t, { sameWindow, tabs, groups, collapsedTree, collapsedGroup, activeTab, at = 0.9, expected, moveIndexes }) {
+  const destination = t.windowId;
+  const groupNames = new Map();
+  const group = async (name, members) => {
+    const id = await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } });
+    groupNames.set(id, name);
+    return id;
+  };
+  if (tabs)
+    await t.openTabs(tabs, { verify: false });
+  for (const [name, members] of Object.entries(groups || {})) {
+    await group(name, members);
+  }
+  if (collapsedTree)
+    await t.collapse(collapsedTree);
+
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!sameWindow) {
+    await openSidebar(t);
+    await t.openTabs(`
+      X
+      Y
+    `);
+  }
+  const movedGroup = await group('S', sameWindow || 'X Y');
+  // A collapsed group with the active tab is followed by the counter of its
+  // other members.
+  if (activeTab)
+    await t.api('tabs.update', t.id(activeTab), { active: true });
+  if (collapsedGroup)
+    await t.api('tabGroups.update', [...groupNames].find(([_id, name]) => name == collapsedGroup)[0], { collapsed: true });
+  await t.sleep(500);
+  const dragFrom = { windowId: source, selector: `#group-${movedGroup} tab-item-substance` };
+  t.windowId = destination;
+  await t.command('recordAPICalls', { method: 'tabGroups.move' });
+  await drop(t, { dragFrom, to: '#tabbar', at });
+
+  const getResult = async () => {
+    const result = (await t.tabs()).filter(tab => !!t.nameOf(tab.id));
+    const groupId = name => result.find(tab => tab.id == t.id(name)).groupId;
+    // the ID of a group is changed when it is moved across windows
+    if (!sameWindow && result.some(tab => tab.id == t.id('X')))
+      groupNames.set(groupId('X'), 'S');
+    return {
+      tabs:        await describeTabs(t, destination, { groupNames }),
+      orderBroken: await isOrderBroken(t, destination),
+    };
+  };
+  await assertResult(t, getResult, { tabs: expected, orderBroken: false });
+  if (moveIndexes)
+    assert.deepStrictEqual((await t.command('recordedAPICalls', {})).map(([_id, { index }]) => index), moveIndexes);
+}
+testDropTabGroupOnBlankArea.params = {
+  'below a tab': {
+    sameWindow: 'A B',
+    expected:   'C A@S B@S',
+  },
+  'below a collapsed tree': {
+    sameWindow:    'A B',
+    tabs:          'D index=99\n  E index=99',
+    collapsedTree: 'D',
+    expected:      'C D E^D A@S B@S',
+  },
+  'below a group with a collapsed tree': {
+    sameWindow:    'A B',
+    tabs:          'D index=99\n  E index=99',
+    groups:        { T: 'C D E' },
+    collapsedTree: 'D',
+    expected:      'C@T D@T E^D@T A@S B@S',
+  },
+  'below a collapsed group': {
+    sameWindow:     'A B',
+    groups:         { T: 'C' },
+    collapsedGroup: 'T',
+    expected:       'C@T A@S B@S',
+  },
+  'below a collapsed group with the active tab': {
+    sameWindow:     'A B',
+    tabs:           'D index=99',
+    groups:         { T: 'C D' },
+    activeTab:      'C',
+    collapsedGroup: 'T',
+    expected:       'C@T D@T A@S B@S',
+    moveIndexes:    [3],
+  },
+  'below a collapsed group with the active tab of another window': {
+    tabs:           'D index=99',
+    groups:         { T: 'C D' },
+    activeTab:      'C',
+    collapsedGroup: 'T',
+    expected:       'A B C@T D@T X@S Y@S',
+    moveIndexes:    [5],
+  },
+  'below itself collapsed with the active tab': {
+    sameWindow:     'B C',
+    activeTab:      'B',
+    collapsedGroup: 'S',
+    expected:       'A B@S C@S',
+    moveIndexes:    [],
+  },
+  'below itself': {
+    sameWindow: 'B C',
+    expected:   'A B@S C@S',
+  },
+  'above the first tab': {
+    sameWindow: 'B C',
+    at:         -0.01,
+    expected:   'B@S C@S A',
+  },
+  'above a pinned tab': {
+    sameWindow: 'B C',
+    tabs:       'P pinned',
+    at:         -0.01,
+    expected:   'P! B@S C@S A',
+  },
+  'below a tab of another window': {
+    expected: 'A B C X@S Y@S',
+  },
+  'below a group with a collapsed tree of another window': {
+    tabs:          'D index=99\n  E index=99',
+    groups:        { T: 'C D E' },
+    collapsedTree: 'D',
+    expected:      'A B C@T D@T E^D@T X@S Y@S',
+  },
+  'above the first tab of another window': {
+    at:       -0.01,
+    expected: 'X@S Y@S A B C',
+  },
+};
+
 // A copy closed while TST is grouping copies must not stop the drop.
 export async function testCopyTreeIntoTabGroupWithCopyClosed(t, { closeNth, at, expected }) {
   const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B', 'C']), createProperties: { windowId: t.windowId } });
