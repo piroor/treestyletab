@@ -1505,19 +1505,17 @@ function forgetExpectedTabs(win, count) {
   win.toBeOpenedOrphanTabs = Math.max(0, win.toBeOpenedOrphanTabs - count);
 }
 
-function forgetFailedDuplications(win, { requestedIds, failedIds }) {
-  forgetExpectedTabs(win, failedIds.length);
-  win.duplicatingTabsCount = Math.max(0, win.duplicatingTabsCount - failedIds.length);
+function forgetFailedDuplication(win, { requestedIds, failedId }) {
+  forgetExpectedTabs(win, 1);
+  win.duplicatingTabsCount = Math.max(0, win.duplicatingTabsCount - 1);
   const queue = win.duplicatingSourceTabIds;
-  for (const id of failedIds) {
-    let index = queue.indexOf(id);
-    // A copy of another tab has taken it already, so one of those left for
-    // the succeeded copies will never be taken.
-    if (index < 0)
-      index = queue.findLastIndex(queuedId => requestedIds.includes(queuedId));
-    if (index > -1)
-      queue.splice(index, 1);
-  }
+  let index = queue.indexOf(failedId);
+  // A copy of another tab has taken it already, so one of those left for
+  // the succeeded copies will never be taken.
+  if (index < 0)
+    index = queue.findLastIndex(queuedId => requestedIds.includes(queuedId));
+  if (index > -1)
+    queue.splice(index, 1);
 }
 
 export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {}) {
@@ -1615,22 +1613,23 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
             // This promise will be resolved with very large delay.
             // (See also https://bugzilla.mozilla.org/show_bug.cgi?id=1394376 )
             const promisedDuplicatedTabs = Promise.all(movedTabIds.map(async (id, _index) => {
+              let duplicatedTab = null;
               try {
-                return await browser.tabs.duplicate(id).catch(ApiTabs.createErrorHandler());
+                duplicatedTab = await browser.tabs.duplicate(id).catch(ApiTabs.createErrorHandler());
               }
               catch(e) {
                 ApiTabs.handleMissingTabError(e);
-                return null;
               }
+              finally {
+                if (!duplicatedTab)
+                  forgetFailedDuplication(sourceWindow, { requestedIds: movedTabIds, failedId: id });
+              }
+              return duplicatedTab;
             })).then(tabs => {
               log(`ids from API responses are resolved in ${Date.now() - startTime}msec: `, () => tabs.map(dumpTab));
               return tabs;
             });
             const duplicatedTabs = await promisedDuplicatedTabs;
-            forgetFailedDuplications(sourceWindow, {
-              requestedIds: movedTabIds,
-              failedIds:    movedTabIds.filter((_id, index) => !duplicatedTabs[index]),
-            });
             if (mSlowDuplication)
               UserOperationBlocker.setProgress(50, windowId);
             // Tabs can fail to be duplicated, and copies can be closed already.

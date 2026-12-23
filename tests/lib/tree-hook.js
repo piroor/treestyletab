@@ -269,15 +269,16 @@ export const commands = {
   },
   // Makes calls of an API method for a tab fail, like ones for a tab which
   // Firefox cannot operate. An array can be given to "firstArg" to make calls
-  // for multiple tabs fail, and the first call fails without it.
-  async failAPICall({ method, firstArg }) {
+  // for multiple tabs fail, and the first call fails without it. "message" is
+  // for errors other than the one for lost tabs.
+  async failAPICall({ method, firstArg, message }) {
     const remaining = new Set([].concat(firstArg));
     stubAPI(method, async (args, { original, restore }) => {
       if (firstArg !== undefined && !remaining.delete(args[0]))
         return original();
       if (firstArg === undefined || remaining.size == 0)
         restore();
-      throw new Error(`Invalid tab ID: ${args[0]}`);
+      throw new Error(message || `Invalid tab ID: ${args[0]}`);
     });
   },
   // Reproduces moments in which the group and its members are inconsistent,

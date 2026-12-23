@@ -321,7 +321,7 @@ export async function testMoveTabsWithClosedReferenceTab(t) {
 // Tabs which were not duplicated or moved must be forgotten. Otherwise tabs
 // opened later are treated as ones opened by TST, and their opener is ignored.
 // "A" is in the destination window, and "D" and "E" are in the source.
-export async function testNewTabsAfterMoveTabs(t, { sameWindow, duplicate, fail = [], closeCopy, failMove, closeBeforeMove, moved }) {
+export async function testNewTabsAfterMoveTabs(t, { sameWindow, duplicate, fail = [], message, closeCopy, failMove, closeBeforeMove, moved }) {
   const destination = t.windowId;
   await t.openTabs('A', { verify: false });
   const source = sameWindow ? destination : await t.openWindow({});
@@ -335,7 +335,7 @@ export async function testNewTabsAfterMoveTabs(t, { sameWindow, duplicate, fail 
   await t.sleep(t.timings.tabBunchesDetectionDelayOnNewWindow);
 
   if (fail.length > 0)
-    await t.command('failAPICall', { method: 'tabs.duplicate', firstArg: t.idsOf(fail) });
+    await t.command('failAPICall', { method: 'tabs.duplicate', firstArg: t.idsOf(fail), message });
   if (closeCopy)
     await t.command('closeTabOnAPICall', { method: 'tabs.duplicate', firstArg: t.id(closeCopy), closeResult: true });
   if (failMove)
@@ -369,6 +369,7 @@ testNewTabsAfterMoveTabs.params = (() => {
     'the first one not duplicated': { duplicate, fail: ['D'], moved: 1 },
     'the last one not duplicated':  { duplicate, fail: ['E'], moved: 1 },
     'nothing duplicated':           { duplicate, fail: ['D', 'E'], moved: 0 },
+    'an unknown error':             { duplicate, fail: ['D'], message: 'unknown', moved: undefined },
     'a copy closed':                { duplicate, closeCopy: 'D', moved: 1 },
     ...(sameWindow ? {} : {
       'moved':                            { moved: 2 },
