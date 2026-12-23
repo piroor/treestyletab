@@ -171,8 +171,9 @@ export const commands = {
         method == 'tabs.group' ? result :
           method == 'windows.create' ? { id: result.id } :
             method == 'windows.get' ? { incognito: result.incognito } :
-              method == 'tabs.create' || method == 'tabs.get' ? { id: result.id, url: result.url, index: result.index } :
-                null;
+              method == 'tabGroups.get' ? { collapsed: result.collapsed } :
+                method == 'tabs.create' || method == 'tabs.get' ? { id: result.id, url: result.url, index: result.index } :
+                  null;
   },
   // calls APIs without delays of communications with the Node process
   async apis({ calls, parallel }) {

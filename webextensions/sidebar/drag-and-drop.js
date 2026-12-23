@@ -336,7 +336,12 @@ function getDropAction(event) {
 
     const draggedItem = info.dragData?.item;
     const isPrivateBrowsingTabDragged = draggedItem?.incognito;
-    const isPrivateBrowsingDropTarget = (info.dragOverItem || Tab.getFirstTab(TabsStore.getCurrentWindowId())).incognito;
+    const dropTarget = info.dragOverItem || Tab.getFirstTab(TabsStore.getCurrentWindowId());
+    // The counter of collapsed members doesn't have this information, so it
+    // needs to be taken from its group to accept a dropped tab group.
+    const isPrivateBrowsingDropTarget = (draggedItem?.type == TreeItem.TYPE_GROUP && dropTarget.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER ?
+      dropTarget.$TST.group :
+      dropTarget).incognito;
     if (draggedItem &&
         isPrivateBrowsingTabDragged != isPrivateBrowsingDropTarget) {
       log('canDrop:undroppable: mismatched incognito status');

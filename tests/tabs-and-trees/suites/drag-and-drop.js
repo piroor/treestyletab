@@ -922,7 +922,7 @@ testDropTreeWithTabClosedWhileDragging.params = {
 
 // Dropping a tab group next to another group must not move it away from the
 // position. Only positions in the middle of a group are avoided.
-export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG\nH\nI', split, groups, collapsedTree, collapsedGroup, drag = 'G', to, at, expected }) {
+export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG\nH\nI', split, groups, collapsedTree, activeTab, collapsedGroup, drag = 'G', to, at, expected }) {
   const destination = t.windowId;
   const groupNames = new Map();
   const groupIds = new Map();
@@ -939,6 +939,8 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
   }
   if (collapsedTree)
     await t.collapse(collapsedTree);
+  if (activeTab)
+    await t.api('tabs.update', t.id(activeTab), { active: true });
   if (collapsedGroup)
     await t.api('tabGroups.update', groupIds.get(collapsedGroup), { collapsed: true });
 
@@ -956,12 +958,21 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
   await t.sleep(500);
 
   const header = name => `#group-${groupIds.get(name)} tab-item-substance`;
-  await drop(t, {
+  // "#" means the header of a group, and "+" means the counter of collapsed members
+  const onCounter = to == '+';
+  const result = await drop(t, {
     dragFrom: { windowId: source, selector: header(drag) },
-    // "#" means the header of a group
-    to:       to.startsWith('#') ? header(to.slice(1)) : substance(t, to),
+    to:       onCounter ? 'tab-item[type="group-collapsed-members-counter"] tab-item-substance' :
+      to.startsWith('#') ? header(to.slice(1)) : substance(t, to),
     at,
   });
+  // TST calculates the position of the counter from its group, so the drop
+  // position is not asserted.
+  if (onCounter && drag != collapsedGroup)
+    assert.deepStrictEqual(
+      result.dropPositions.map(position => position.split(':')[0]),
+      ['group-collapsed-members-counter']
+    );
   // the result can be same to the initial state
   await t.sleep(1000);
 
@@ -986,12 +997,30 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
   const betweenPAndH = 'A B C D@P E@P H@G I@G F@H G@H';
   const aboveP = 'A B C H@G I@G D@P E@P F@H G@H';
   const belowP = 'A B C F@P G@P D@G E@G H@H I@H';
+  // A collapsed group shows its active tab and the counter of other members, and
+  // a group dropped there is placed just below it like on the tab bar of Firefox.
+  const collapsed = { collapsedGroup: 'P' };
+  const COUNTER_BELOW = { ...collapsed, tabs: 'D\nE\nF\nG\nH\nI\nJ', groups: { P: 'D E F', H: 'G H', G: 'I J' }, expected: 'A B C D@P E@P F@P I@G J@G G@H H@H' };
+  const COUNTER_ABOVE = { ...collapsed, tabs: 'D\nE\nF\nG\nH\nI\nJ', groups: { G: 'D E', P: 'F G H', H: 'I J' }, expected: 'A B C F@P G@P H@P D@G E@G I@H J@H' };
+  const COUNTER_OTHER_WINDOW = { ...collapsed, tabs: 'D\nE\nF\nG\nH', groups: { P: 'D E F', H: 'G H' }, expected: 'A B C D@P E@P F@P X@G Y@G G@H H@H' };
   testDropTabGroupNextToAnotherGroup.params = {
-    'above a header, from below':             { groups: PHG, to: '#H', at: 0.1, expected: betweenPAndH },
-    'above a header, from above':             { groups: GPH, to: '#H', at: 0.1, expected: belowP },
-    'above a header below a collapsed group': { groups: PHG, collapsedGroup: 'P', to: '#H', at: 0.1, expected: betweenPAndH },
-    'above its own header':                   { groups: PHG, drag: 'H', to: '#H', at: 0.1, expected: unmoved },
-    'above a header, from another window':    {
+    'above the counter, from below':                                { ...COUNTER_BELOW, activeTab: 'E', to: '+', at: 0.1 },
+    'below the counter, from below':                                { ...COUNTER_BELOW, activeTab: 'E', to: '+', at: 0.9 },
+    'above the counter, from above':                                { ...COUNTER_ABOVE, activeTab: 'G', to: '+', at: 0.1 },
+    'below the counter, from above':                                { ...COUNTER_ABOVE, activeTab: 'G', to: '+', at: 0.9 },
+    'above the counter, from another window':                       { ...COUNTER_OTHER_WINDOW, activeTab: 'E', to: '+', at: 0.1 },
+    'below the counter, from another window':                       { ...COUNTER_OTHER_WINDOW, activeTab: 'E', to: '+', at: 0.9 },
+    'below the first active tab of a collapsed group, from below':  { ...COUNTER_BELOW, activeTab: 'D', to: 'D', at: 0.9 },
+    'below the middle active tab of a collapsed group, from below': { ...COUNTER_BELOW, activeTab: 'E', to: 'E', at: 0.9 },
+    'below the first active tab of a collapsed group, from above':  { ...COUNTER_ABOVE, activeTab: 'F', to: 'F', at: 0.9 },
+    'below the middle active tab of a collapsed group, from above': { ...COUNTER_ABOVE, activeTab: 'G', to: 'G', at: 0.9 },
+    'above its own counter':                                        { ...collapsed, groups: PHG, activeTab: 'D', drag: 'P', to: '+', at: 0.1, expected: unmoved },
+    'below its own counter':                                        { ...collapsed, groups: PHG, activeTab: 'D', drag: 'P', to: '+', at: 0.9, expected: unmoved },
+    'above a header, from below':                                   { groups: PHG, to: '#H', at: 0.1, expected: betweenPAndH },
+    'above a header, from above':                                   { groups: GPH, to: '#H', at: 0.1, expected: belowP },
+    'above a header below a collapsed group':                       { groups: PHG, collapsedGroup: 'P', to: '#H', at: 0.1, expected: betweenPAndH },
+    'above its own header':                                         { groups: PHG, drag: 'H', to: '#H', at: 0.1, expected: unmoved },
+    'above a header, from another window':                          {
       tabs:     'D\nE\nF\nG',
       groups:   { P: 'D E', H: 'F G' },
       to:       '#H',
@@ -1022,3 +1051,53 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
     'above the last tab of a group, from above':  { groups: GPH, to: 'G', at: 0.1, expected: belowP },
   };
 }
+
+// The counter of collapsed members must not accept a tab group dragged across
+// private and normal windows.
+export async function testDropTabGroupOnCounterAcrossPrivateBrowsing(t, { fromPrivate }) {
+  await t.device.grantPermissions(['internal:privateBrowsingAllowed']);
+  const normalWindow = t.windowId;
+  const privateWindow = await t.openWindow({ incognito: true });
+  t.windowId = privateWindow;
+  await openSidebar(t);
+  await t.openTabs(`
+    D index=99
+    E index=99
+  `, { verify: false });
+  const source = fromPrivate ? privateWindow : normalWindow;
+  const destination = fromPrivate ? normalWindow : privateWindow;
+  const groupNames = new Map();
+  const group = async (name, windowId, members) => {
+    const id = await t.api('tabs.group', { tabIds: t.idsOf(members), createProperties: { windowId } });
+    groupNames.set(id, name);
+    return id;
+  };
+  const normalGroup = await group('N', normalWindow, ['A', 'B']);
+  const privateGroup = await group('P', privateWindow, ['D', 'E']);
+  const draggedGroup = fromPrivate ? privateGroup : normalGroup;
+  const collapsedGroup = fromPrivate ? normalGroup : privateGroup;
+  await t.api('tabs.update', t.id(fromPrivate ? 'A' : 'D'), { active: true });
+  await t.api('tabGroups.update', collapsedGroup, { collapsed: true });
+  await t.sleep(500);
+  const getResult = async () => [
+    await describeTabs(t, normalWindow, { groupNames }),
+    await describeTabs(t, privateWindow, { groupNames }),
+  ];
+  const before = await getResult();
+
+  t.windowId = destination;
+  const result = await drop(t, {
+    dragFrom: { windowId: source, selector: `#group-${draggedGroup} tab-item-substance` },
+    to:       'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
+  });
+  await t.sleep(1000);
+
+  // TST prevents the default action of the event also to refuse a drop
+  assert.strictEqual(result.dropEffect, 'none');
+  assert.deepStrictEqual(result.dropPositions, []);
+  assert.deepStrictEqual(await getResult(), before);
+}
+testDropTabGroupOnCounterAcrossPrivateBrowsing.params = {
+  'from a normal window':  { fromPrivate: false },
+  'from a private window': { fromPrivate: true },
+};

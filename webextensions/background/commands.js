@@ -934,7 +934,9 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
     return;
   }
 
-  if (droppedBefore?.type == TreeItem.TYPE_GROUP && droppedBefore.id == group.id) {
+  // above its own header, or on its own counter of collapsed members
+  if (getGroupOfPositionItem(droppedBefore)?.id == group.id ||
+      (droppedAfter?.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER && droppedAfter.id == group.id)) {
     log('performNativeTabGroupItemDragDrop: already placed at the position');
     return;
   }
@@ -971,7 +973,10 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
 
   // A drop just above a header or just below the end of a group is already out
   // of the group, so it must not be moved away from the position.
-  const groupEndingAtDroppedPosition = getGroupEndingAt(droppedAfter);
+  // Like Firefox, a drop on either half of the counter of collapsed members
+  // places the group below the group of the counter.
+  const counter = droppedBefore?.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER && droppedBefore;
+  const groupEndingAtDroppedPosition = getGroupEndingAt(counter || droppedAfter);
   if (groupEndingAtDroppedPosition) {
     insertAfter = groupEndingAtDroppedPosition.$TST.lastMember;
   }
@@ -1056,12 +1061,21 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
 // The group ending just below the item, including its tabs hidden in a
 // collapsed tree or a split view.
 function getGroupEndingAt(item) {
+  if (item?.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER)
+    return getGroupOfPositionItem(item);
+
   if (item?.type != TreeItem.TYPE_TAB || item.groupId == -1)
     return null;
 
+  // Only the active tab of a collapsed group is visible, and it is followed by
+  // the counter, so nothing of the group can be placed below it.
+  const group = TabGroup.get(item.groupId);
+  if (group.collapsed)
+    return group;
+
   const lastDescendant = item.$TST.subtreeCollapsed && item.$TST.lastDescendant || item;
   const lastTab = lastDescendant.$TST.subSplitViewTab || lastDescendant;
-  return lastTab.$TST.nextTab?.groupId == item.groupId ? null : TabGroup.get(item.groupId);
+  return lastTab.$TST.nextTab?.groupId == item.groupId ? null : group;
 }
 
 // useful utility for general purpose

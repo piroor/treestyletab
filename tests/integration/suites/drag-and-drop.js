@@ -280,6 +280,35 @@ async function assertTabGroups(t, groupIds, expected) {
 }
 
 const headerOf = groupId => `#group-${groupId} tab-item-substance`;
+const COUNTER = 'tab-item[type="group-collapsed-members-counter"] tab-item-substance';
+
+export async function testDropOnCounterOfCollapsedTabGroup(t, { groups, from, position, expected }) {
+  const groupIds = await openTabGroups(t, { groups, collapsed: 'P', activeTab: 'D' });
+  const isCollapsed = async () => (await t.api('tabGroups.get', groupIds.P)).collapsed;
+
+  await t.drag(await from(t, groupIds), await t.pointOf(COUNTER), {
+    async whileDragging() {
+      // long enough to expand items by hovering on them
+      await t.sleep(1500);
+      assert(await isCollapsed(), 'the group must not be expanded by hovering');
+      const indicator = await t.dropIndicator();
+      assert.strictEqual(indicator?.attributes.type, 'group-collapsed-members-counter');
+      assert.strictEqual(indicator.attributes[t.k.kDROP_POSITION], position);
+    },
+  });
+
+  await assertTabGroups(t, groupIds, expected);
+  assert(await isCollapsed(), 'the group must be kept collapsed');
+}
+testDropOnCounterOfCollapsedTabGroup.params = {
+  'a tab group': {
+    groups:   { G: 'A B', P: 'C D E' },
+    from:     (t, groupIds) => t.pointOf(headerOf(groupIds.G)),
+    // TST calculates the position of the counter from its group
+    position: 'after',
+    expected: 'C@P D@P E@P A@G B@G F',
+  },
+};
 
 export async function testDropTabGroupAboveAnotherTabGroup(t) {
   const groupIds = await openTabGroups(t, { groups: { P: 'A B', H: 'C D', G: 'E F' } });

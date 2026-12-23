@@ -91,6 +91,9 @@ export async function dragAndDrop(view, { from, to, at = 0.5, data = {}, dropEff
     dropEffect: dataTransfer.dropEffect,
   };
   await wait();
+  // where the drop position is indicated, like "tab:before"
+  result.dropPositions = Array.from(view.document.querySelectorAll('tab-item[data-drop-position]'),
+                                    element => `${element.getAttribute('type')}:${element.getAttribute('data-drop-position')}`);
   dispatch(destination, 'drop', point);
   await wait();
   if (source)
