@@ -225,7 +225,10 @@ async function findActiveTabsByUrl(url) {
   return tabs.filter(tab => stripFragment(tab.url) == stripFragment(url));
 }
 
-function getDropAction(event) {
+// "isPinnedTabDragged" is given for a tab dragged from the tab bar of Firefox,
+// whose pinned state is not told by the event itself. Leave it undefined if it
+// is unknown.
+function getDropAction(event, { isPinnedTabDragged } = {}) {
   const dragOverItem = EventUtils.getTreeItemFromEvent(event);
   const targetItem   = dragOverItem || EventUtils.getTreeItemFromTabbarEvent(event);
   const onReadyToPinArea = (
@@ -471,14 +474,19 @@ function getDropAction(event) {
    * Basically, tabs should have three areas for dropping of items:
    * [start][center][end], but, pinned tabs couldn't have its tree.
    * So, if a tab is dragged and the target tab is pinned, then, we
-   * have to ignore the [center] area.
+   * have to ignore the [center] area. The exception is a pinned tab with a
+   * bundled group tab: unpinned tabs can be dropped on its [center] to be
+   * children of the group tab, but pinned tabs cannot.
    */
   const onFaviconizedTab    = targetItem.pinned && configs.faviconizePinnedTabs;
+  const isDraggedTabKnown   = !!info.draggedItem || isPinnedTabDragged !== undefined;
+  const isDraggedTabPinned  = info.draggedItem ? info.draggedItem.pinned : isPinnedTabDragged;
   const dropAreasCount      = (
-    info.draggedItem &&
-    ((targetItem.pinned && !info.substanceTargetItem) ||
-     (info.draggedItem.type == TreeItem.TYPE_GROUP &&
-      targetItem.type != TreeItem.TYPE_GROUP))
+    (isDraggedTabKnown &&
+     targetItem.pinned &&
+     (!info.substanceTargetItem || isDraggedTabPinned)) ||
+    (info.draggedItem?.type == TreeItem.TYPE_GROUP &&
+     targetItem.type != TreeItem.TYPE_GROUP)
   ) ? 2 : 3 ;
   const targetItemRect       = Scroll.getItemRect(targetItem, { rendered: true });
   const targetItemCoordinate = onFaviconizedTab ? targetItemRect.left : targetItemRect.top ;
@@ -1604,6 +1612,10 @@ function onDrop(event) {
   }
 
   if (isNativeTabDrag(dt)) {
+    // The pinned state of the dragged tab is unknown until it is found, but
+    // these must be calculated while the event is being dispatched.
+    const dropActionInfoForPinnedTab   = getDropAction(event, { isPinnedTabDragged: true });
+    const dropActionInfoForUnpinnedTab = getDropAction(event, { isPinnedTabDragged: false });
     const url = dt.getData(RetrieveURL.kTYPE_MOZ_TEXT_INTERNAL);
     log(`finding native tabs with the dropped URL: ${url}`);
     findActiveTabsByUrl(url).then(async tabs => {
@@ -1625,6 +1637,11 @@ function onDrop(event) {
         log('workaround for bug 1548949: setting last dropped tabs: ', configs.workaroundForBug1548949DroppedItems);
       }
       const recentTab = tabs[0];
+      // Tabs with the same URL can't be distinguished, so don't guess the
+      // pinned state if they are not in the same one.
+      const actionInfo = !tabs.every(tab => tab.pinned == recentTab.pinned) ? dropActionInfo :
+        recentTab.pinned ? dropActionInfoForPinnedTab :
+          dropActionInfoForUnpinnedTab;
 
       const multiselectedTabs = await browser.tabs.query({
         windowId:    recentTab.windowId,
@@ -1641,9 +1658,9 @@ function onDrop(event) {
       const { draggedItems, structure, insertBefore, insertAfter } = sanitizeDraggedItems({
         draggedItems: multiselectedTabs,
         structure:    structureFromMultiselectedTabs,
-        insertBefore: dropActionInfo.insertBefore,
-        insertAfter:  dropActionInfo.insertAfter,
-        parent:       dropActionInfo.parent,
+        insertBefore: actionInfo.insertBefore,
+        insertAfter:  actionInfo.insertAfter,
+        parent:       actionInfo.parent,
         isCopy:       dt.dropEffect == 'copy',
       });
 
@@ -1654,22 +1671,22 @@ function onDrop(event) {
         type:                Constants.kCOMMAND_PERFORM_TABS_DRAG_DROP,
         windowId:            recentTab.windowId,
         items:               draggedItems.map(item => item?.$TST?.sanitized || item),
-        droppedOn:           dropActionInfo.sanitizedDropOnTargetItem,
-        droppedBefore:       dropActionInfo.sanitizedDropBeforeTargetItem,
-        droppedAfter:        dropActionInfo.sanitizedDropAfterTargetItem,
-        groupId:             dropActionInfo.groupId,
+        droppedOn:           actionInfo.sanitizedDropOnTargetItem,
+        droppedBefore:       actionInfo.sanitizedDropBeforeTargetItem,
+        droppedAfter:        actionInfo.sanitizedDropAfterTargetItem,
+        groupId:             actionInfo.groupId,
         structure,
-        action:              dropActionInfo.action,
+        action:              actionInfo.action,
         allowedActions,
-        attachToId:          dropActionInfo.parent?.id,
+        attachToId:          actionInfo.parent?.id,
         insertBefore:        insertBefore?.$TST?.sanitized || insertBefore,
         insertAfter:         insertAfter?.$TST?.sanitized || insertAfter,
         destinationWindowId: TabsStore.getCurrentWindowId(),
         duplicate:           dt.dropEffect == 'copy',
-        nextGroupColor:      dropActionInfo.dragData?.nextGroupColor,
-        canCreateGroup:      dropActionInfo.canCreateGroup(event),
-        shouldPin:           dropActionInfo.pinnedAtPosition === true,
-        shouldUnpin:         dropActionInfo.pinnedAtPosition === false,
+        nextGroupColor:      actionInfo.dragData?.nextGroupColor,
+        canCreateGroup:      actionInfo.canCreateGroup(event),
+        shouldPin:           actionInfo.pinnedAtPosition === true,
+        shouldUnpin:         actionInfo.pinnedAtPosition === false,
         import:              false,
       });
     });
