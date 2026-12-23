@@ -55,13 +55,19 @@ export function dragElement(view, { selector, shadow, init }) {
 // source is dropped on outside of the window.
 // Events are separated by waits like actual operations, because TST records the
 // state of dragging with a delay.
-export async function dragAndDrop(view, { from, to, at = 0.5, data = {}, dropEffect = 'move', outside = false, init = {} }) {
+export async function dragAndDrop(view, { from, to, at = 0.5, data = {}, internalData, dropEffect = 'move', outside = false, init = {} }) {
   const source = from && view.document.querySelector(from);
   const destination = view.document.querySelector(to);
   const dataTransfer = new view.DataTransfer();
   for (const [type, value] of Object.entries(data)) {
     dataTransfer.setData(type, value);
   }
+  // Data of internal types of Firefox cannot be set by pages.
+  if (internalData)
+    Object.defineProperties(dataTransfer, {
+      types:   { get: () => Object.keys(internalData) },
+      getData: { value: type => internalData[type] || '' },
+    });
   const rect = destination.getBoundingClientRect();
   const point = { clientX: rect.left + (rect.width / 2), clientY: rect.top + (rect.height * at) };
   const dispatch = (element, type, position = {}) => {

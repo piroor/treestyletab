@@ -206,6 +206,13 @@ function sanitizeDragData(dragData) {
   };
 }
 
+// Tabs dragged from the tab bar of Firefox don't have the drag data of TST, so
+// they are guessed by their URL.
+function isNativeTabDrag(dataTransfer) {
+  return dataTransfer.types.includes(RetrieveURL.kTYPE_MOZ_TEXT_INTERNAL) &&
+    configs.guessDraggedNativeTabs;
+}
+
 function getDropAction(event) {
   const dragOverItem = EventUtils.getTreeItemFromEvent(event);
   const targetItem   = dragOverItem || EventUtils.getTreeItemFromTabbarEvent(event);
@@ -338,8 +345,8 @@ function getDropAction(event) {
     const isPrivateBrowsingTabDragged = draggedItem?.incognito;
     const dropTarget = info.dragOverItem || Tab.getFirstTab(TabsStore.getCurrentWindowId());
     // The counter of collapsed members doesn't have this information, so it
-    // needs to be taken from its group to accept a dropped tab group.
-    const isPrivateBrowsingDropTarget = (draggedItem?.type == TreeItem.TYPE_GROUP && dropTarget.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER ?
+    // needs to be taken from its group.
+    const isPrivateBrowsingDropTarget = (dropTarget.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER ?
       dropTarget.$TST.group :
       dropTarget).incognito;
     if (draggedItem &&
@@ -483,7 +490,16 @@ function getDropAction(event) {
   });
   */
   const shouldInvertArea = onFaviconizedTab && isRTL();
-  if (eventCoordinate < targetItemCoordinate + beforeOrAfterDropAreaSize) {
+  // Tabs dropped anywhere on the counter of collapsed members are added to the
+  // group. It cannot be placed by the position, because it isn't a tab.
+  const droppingTabOnCounter = targetItem.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER &&
+    (info.dragData?.item ?
+      info.dragData.item.type == TreeItem.TYPE_TAB :
+      isNativeTabDrag(event.dataTransfer));
+  if (droppingTabOnCounter) {
+    info.dropPosition = kDROP_ON_SELF;
+  }
+  else if (eventCoordinate < targetItemCoordinate + beforeOrAfterDropAreaSize) {
     info.dropPosition = shouldInvertArea ? kDROP_AFTER : kDROP_BEFORE;
     info.insertBefore = info.firstTargetableItem;
   }
@@ -499,6 +515,14 @@ function getDropAction(event) {
   switch (info.dropPosition) {
     case kDROP_ON_SELF: {
       log('drop position = on ', info.targetItem.id);
+      if (droppingTabOnCounter) {
+        // appended to the group as its roots, regardless of the last tree
+        info.action       = Constants.kACTION_MOVE | Constants.kACTION_DETACH;
+        info.insertAfter  = targetItem.$TST.group.$TST.lastMember;
+        info.insertBefore = info.insertAfter.$TST.unsafeNextTab;
+        info.shouldUnpin  = !!info.draggedItem?.pinned;
+        break;
+      }
       const insertAt = configs.insertDroppedTabsAt == Constants.kINSERT_INHERIT ? configs.insertNewChildAt : configs.insertDroppedTabsAt;
       info.action       = Constants.kACTION_ATTACH;
       info.parent       = info.substanceTargetItem || targetItem;
@@ -772,7 +796,9 @@ async function handleDroppedNonTreeItems(event, dropActionInfo) {
   if (dragOverItem &&
       dropActionInfo.dropPosition == kDROP_ON_SELF &&
       !dragOverItem.pinned) {
-    const behavior = dragOverItem.$TST.type == TreeItem.TYPE_GROUP ?
+    // the counter of collapsed members is not a tab to load the link, like the
+    // header of a group
+    const behavior = [TreeItem.TYPE_GROUP, TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER].includes(dragOverItem.$TST.type) ?
       Constants.kDROPLINK_NEWTAB :
       await getDroppedLinksOnTabBehavior();
     if (behavior <= Constants.kDROPLINK_ASK)
@@ -1570,8 +1596,7 @@ function onDrop(event) {
     return;
   }
 
-  if (dt.types.includes(RetrieveURL.kTYPE_MOZ_TEXT_INTERNAL) &&
-      configs.guessDraggedNativeTabs) {
+  if (isNativeTabDrag(dt)) {
     const url = dt.getData(RetrieveURL.kTYPE_MOZ_TEXT_INTERNAL);
     log(`finding native tabs with the dropped URL: ${url}`);
     browser.tabs.query({ url, active: true }).then(async tabs => {

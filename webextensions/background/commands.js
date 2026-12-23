@@ -729,9 +729,9 @@ async function performTabsDragDrop(tabs, params) {
 // Operations of performTabsDragDrop() done while the source window is blocked.
 async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGroupIdFromPositionDeterminedByBrowser, draggedGroupParams, createGroup, createsNewTabs, beforeIndices }) {
   if (!createsNewTabs &&
-      (params.droppedOn?.type == TreeItem.TYPE_GROUP ||
-       params.droppedAfter?.type == TreeItem.TYPE_GROUP ||
-       params.droppedBefore?.type == TreeItem.TYPE_GROUP) &&
+      (getGroupOfPositionItem(params.droppedOn) ||
+       getGroupOfPositionItem(params.droppedAfter) ||
+       getGroupOfPositionItem(params.droppedBefore)) &&
       tabs.some(tab => tab.groupId != -1 && tab.groupId != nativeTabGroupId)) {
     log('performTabsDragDrop: remove from group');
     await NativeTabGroups.removeTabsFromGroup(tabs);

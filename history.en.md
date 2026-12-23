@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
    * Fix that a tab group could be moved to a distant position or not moved at all, when it was dropped on the boundary with another tab group (like the top edge of a group header, the bottom edge of the last tab of a group, or the "+N" item of a collapsed group).
    * Fix that moving a tab group on the tab bar was ignored after the group was dropped on its own header in the sidebar.
    * Fix that the dropped tab was removed from the tab group created by dropping it onto another tab, when the next tab was in another group.

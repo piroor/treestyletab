@@ -8,6 +8,7 @@
 // and drag and drop operations are emulated with synthesized events, because drag
 // sessions cannot be started by emulated mouse operations.
 import assert from 'assert';
+import http from 'http';
 import { setup as openSidebar } from './sidebar.js';
 
 export const windowParams = { width: 800, height: 600 };
@@ -1052,9 +1053,9 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
   };
 }
 
-// The counter of collapsed members must not accept a tab group dragged across
-// private and normal windows.
-export async function testDropTabGroupOnCounterAcrossPrivateBrowsing(t, { fromPrivate }) {
+// The counter of collapsed members must not accept a tab nor a tab group dragged
+// across private and normal windows.
+export async function testDropOnCounterAcrossPrivateBrowsing(t, { fromPrivate, dragGroup }) {
   await t.device.grantPermissions(['internal:privateBrowsingAllowed']);
   const normalWindow = t.windowId;
   const privateWindow = await t.openWindow({ incognito: true });
@@ -1087,8 +1088,11 @@ export async function testDropTabGroupOnCounterAcrossPrivateBrowsing(t, { fromPr
 
   t.windowId = destination;
   const result = await drop(t, {
-    dragFrom: { windowId: source, selector: `#group-${draggedGroup} tab-item-substance` },
-    to:       'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
+    dragFrom: {
+      windowId: source,
+      selector: dragGroup ? `#group-${draggedGroup} tab-item-substance` : substance(t, fromPrivate ? 'D' : 'A'),
+    },
+    to: 'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
   });
   await t.sleep(1000);
 
@@ -1097,7 +1101,144 @@ export async function testDropTabGroupOnCounterAcrossPrivateBrowsing(t, { fromPr
   assert.deepStrictEqual(result.dropPositions, []);
   assert.deepStrictEqual(await getResult(), before);
 }
-testDropTabGroupOnCounterAcrossPrivateBrowsing.params = {
-  'from a normal window':  { fromPrivate: false },
-  'from a private window': { fromPrivate: true },
+testDropOnCounterAcrossPrivateBrowsing.params = {
+  'a group from a normal window':  { fromPrivate: false, dragGroup: true },
+  'a group from a private window': { fromPrivate: true, dragGroup: true },
+  'a tab from a normal window':    { fromPrivate: false, dragGroup: false },
+  'a tab from a private window':   { fromPrivate: true, dragGroup: false },
 };
+
+// Tabs dropped anywhere on the counter of collapsed members are added to the end
+// of the group, like dropping them on the header of an expanded group.
+export async function testDropTabOnCounter(t, { tabs = 'D\nE\nF\nG\nH\nI', collapsedTree, highlighted, drag = 'I', at = 0.5, copy, fromAnotherWindow, insertAtTop, expected }) {
+  const destination = t.windowId;
+  const groupNames = new Map();
+  if (insertAtTop)
+    await t.configure({ insertDroppedTabsAt: t.k.kINSERT_TOP });
+  // pinned tabs cannot have an index after unpinned ones
+  await t.openTabs(tabs.split('\n').map(line => line.includes('pinned') ? line : `${line} index=99`).join('\n'), { verify: false });
+  for (const [name, members] of Object.entries({ P: 'D E F', H: 'G H' })) {
+    groupNames.set(await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } }), name);
+  }
+  const groupId = [...groupNames.keys()][0];
+  if (collapsedTree)
+    await t.collapse(collapsedTree);
+  await t.api('tabs.update', t.id('E'), { active: true });
+  await t.api('tabGroups.update', groupId, { collapsed: true });
+  if (highlighted) {
+    // the active tab must be the first one
+    const current = await t.tabs();
+    await t.api('tabs.highlight', {
+      windowId: t.windowId,
+      tabs:     ['E', ...highlighted.split(' ')].map(name => current.find(tab => tab.id == t.id(name)).index),
+      populate: false,
+    });
+  }
+
+  let source = destination;
+  if (fromAnotherWindow) {
+    source = await t.openWindow({});
+    t.windowId = source;
+    await openSidebar(t);
+    await t.openTabs(`
+      X
+      Y
+    `);
+    t.windowId = destination;
+  }
+  await t.sleep(500);
+  const originals = new Map([...t.ids]);
+
+  const result = await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, drag) },
+    to:       'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
+    at,
+    ...(copy ? { dropEffect: 'copy', init: { ctrlKey: true } } : {}),
+  });
+  assert.strictEqual(result.dropEffect, copy ? 'copy' : 'move');
+  assert.deepStrictEqual(result.dropPositions, ['group-collapsed-members-counter:self']);
+  await t.sleep(1000);
+
+  await assertWindows(t, [[destination, expected]], { originals, groupNames });
+  assert((await t.api('tabGroups.get', groupId)).collapsed, 'the group must be kept collapsed');
+}
+{
+  const appended = 'A B C D@P E@P F@P I@P G@H H@H';
+  testDropTabOnCounter.params = {
+    'on the top':                          { at: 0.1, expected: appended },
+    'on the middle':                       { at: 0.5, expected: appended },
+    'on the bottom':                       { at: 0.9, expected: appended },
+    'from above':                          { drag: 'A', expected: 'B C D@P E@P F@P A@P G@H H@H I' },
+    'just after the group':                { drag: 'G', expected: 'A B C D@P E@P F@P G@P H@H I' },
+    'of another group':                    { drag: 'H', expected: 'A B C D@P E@P F@P H@P G@H I' },
+    'the active tab of the group':         { drag: 'E', expected: 'A B C D@P F@P E@P G@H H@H I' },
+    // the active tab of the group is selected together
+    'multiselected':                       { drag: 'A', highlighted: 'A C', expected: 'B D@P F@P A@P C@P E@P G@H H@H I' },
+    'a tree':                              { tabs: 'D\nE\nF\nG\nH\nI\n  J', collapsedTree: 'I', expected: 'A B C D@P E@P F@P I@P J^I@P G@H H@H' },
+    'after the group ending with a child': { tabs: 'D\nE\n  F\nG\nH\nI', expected: 'A B C D@P E@P F^E@P I@P G@H H@H' },
+    'a pinned tab':                        { tabs: 'I pinned\nD\nE\nF\nG\nH', expected: 'A B C D@P E@P F@P I@P G@H H@H' },
+    'to be copied':                        { copy: true, expected: 'A B C D@P E@P F@P I\'@P G@H H@H I' },
+    'from another window':                 { drag: 'X', fromAnotherWindow: true, expected: 'A B C D@P E@P F@P X@P G@H H@H I' },
+    'with tabs to be inserted at the top': { insertAtTop: true, expected: appended },
+  };
+}
+
+// Tabs dragged from the tab bar of Firefox don't have the drag data of TST, only
+// the URL of the tab.
+export async function testDropNativeTabOnCounter(t, { at, link = false, known = true, expected }) {
+  const destination = t.windowId;
+  // tabs can be found by URL only for web pages
+  const server = http.createServer((request, response) => response.end());
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${server.address().port}/?native`;
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+    G index=99
+  `, { verify: false });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['D', 'E', 'F']), createProperties: { windowId: t.windowId } });
+  await t.api('tabs.update', t.id('E'), { active: true });
+  await t.api('tabGroups.update', groupId, { collapsed: true });
+
+  // Firefox activates a tab on starting to drag it
+  t.windowId = await t.openWindow({});
+  await t.openTabs('X', { urls: { X: url }, verify: false });
+  await t.api('tabs.update', t.id('X'), { active: true });
+  t.windowId = destination;
+  await t.sleep(1000); // wait until it is loaded
+
+  // TST cannot find a tab by its URL with a port, but it does without the port
+  const droppedUrl = known ? 'http://127.0.0.1/?native' : url.replace('native', 'unknown');
+  await drop(t, {
+    to:         'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
+    at,
+    ...(link ? { data: { 'text/uri-list': droppedUrl } } : { internalData: { 'text/x-moz-text-internal': droppedUrl } }),
+    dropEffect: 'link',
+  });
+  await t.sleep(1000);
+
+  const getResult = async () => (await t.tabs())
+    .filter(tab => !!t.nameOf(tab.id) || tab.url.startsWith('http://127.0.0.1'))
+    .map(tab => `${t.nameOf(tab.id) || 'new'}${tab.groupId == -1 ? '' : tab.groupId == groupId ? '@P' : '@N'}`)
+    .join(' ');
+  try {
+    await assertResult(t, getResult, expected);
+  }
+  finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+{
+  const moved = 'A B C D@P E@P F@P X@P G';
+  const opened = 'A B C D@P E@P F@P new@P G';
+  testDropNativeTabOnCounter.params = {
+    'a tab, on the top':    { at: 0.1, expected: moved },
+    'a tab, on the middle': { at: 0.5, expected: moved },
+    'a tab, on the bottom': { at: 0.9, expected: moved },
+    // like a tab of another profile
+    'an unknown tab':       { at: 0.5, known: false, expected: opened },
+    'a link':               { at: 0.5, link: true, known: false, expected: opened },
+  };
+}

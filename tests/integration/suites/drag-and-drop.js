@@ -282,6 +282,8 @@ async function assertTabGroups(t, groupIds, expected) {
 const headerOf = groupId => `#group-${groupId} tab-item-substance`;
 const COUNTER = 'tab-item[type="group-collapsed-members-counter"] tab-item-substance';
 
+// A tab outside of the group cannot be dragged to the counter in the same window:
+// pressing it activates it like on Firefox, so the counter is hidden.
 export async function testDropOnCounterOfCollapsedTabGroup(t, { groups, from, position, expected }) {
   const groupIds = await openTabGroups(t, { groups, collapsed: 'P', activeTab: 'D' });
   const isCollapsed = async () => (await t.api('tabGroups.get', groupIds.P)).collapsed;
@@ -301,6 +303,12 @@ export async function testDropOnCounterOfCollapsedTabGroup(t, { groups, from, po
   assert(await isCollapsed(), 'the group must be kept collapsed');
 }
 testDropOnCounterOfCollapsedTabGroup.params = {
+  'the active tab of the group': {
+    groups:   { P: 'C D E' },
+    from:     t => t.tabPoint('D'),
+    position: 'self',
+    expected: 'A B C@P E@P D@P F',
+  },
   'a tab group': {
     groups:   { G: 'A B', P: 'C D E' },
     from:     (t, groupIds) => t.pointOf(headerOf(groupIds.G)),
@@ -309,6 +317,57 @@ testDropOnCounterOfCollapsedTabGroup.params = {
     expected: 'C@P D@P E@P A@G B@G F',
   },
 };
+
+export async function testDropTabFromAnotherWindowOnCounter(t) {
+  const groupIds = await openTabGroups(t, { groups: { P: 'C D E' }, collapsed: 'P', activeTab: 'D' });
+  const destination = t.windowId;
+  await t.placeWindow(destination, { width: 600 });
+
+  const source = await t.openWindow({});
+  await t.placeWindow(source, { left: 620, width: 600 });
+  await t.showSidebar(source);
+  t.windowId = source;
+  await t.openTabs('X\nY');
+  await t.sleep(500);
+  const from = await t.tabPoint('X');
+  t.windowId = destination;
+
+  await t.drag(from, await t.pointOf(COUNTER, { windowId: destination }), {
+    async whileDragging() {
+      const indicator = await t.dropIndicator(destination);
+      assert.strictEqual(indicator?.attributes[t.k.kDROP_POSITION], 'self');
+    },
+  });
+
+  await assertTabGroups(t, groupIds, 'A B C@P D@P E@P X@P F');
+  assert((await t.api('tabGroups.get', groupIds.P)).collapsed, 'the group must be kept collapsed');
+}
+
+export async function testDropTabFromTabBarOnCounter(t) {
+  const groupIds = await openTabGroups(t, { groups: { P: 'C D E' }, collapsed: 'P', activeTab: 'D' });
+  const destination = t.windowId;
+  await t.placeWindow(destination, { width: 600 });
+
+  const source = await t.openWindow({});
+  await t.placeWindow(source, { left: 620, width: 600 });
+  t.windowId = source;
+  await t.openTabs('X\nY');
+  await t.activate('X');
+  t.windowId = destination;
+  // TST finds the dragged tab by its URL, and it fails for URLs with a port
+  // like ones of test servers
+  await t.inWindow(source, `win.gBrowser.selectedBrowser.loadURI(Services.io.newURI('data:text/plain,native'), {
+    triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+  });`);
+  await t.sleep(1000);
+
+  const from = await t.inWindow(source, `const rect = win.gBrowser.selectedTab.getBoundingClientRect();
+    return [win.mozInnerScreenX + rect.x + (rect.width / 2), win.mozInnerScreenY + rect.y + (rect.height / 2)]
+      .map(value => Math.round(value * win.devicePixelRatio));`);
+  await t.drag(from, await t.pointOf(COUNTER, { windowId: destination }));
+
+  await assertTabGroups(t, groupIds, 'A B C@P D@P E@P X@P F');
+}
 
 export async function testDropTabGroupAboveAnotherTabGroup(t) {
   const groupIds = await openTabGroups(t, { groups: { P: 'A B', H: 'C D', G: 'E F' } });
