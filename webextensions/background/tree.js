@@ -1561,6 +1561,9 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
       }
 
       let movedTabIds = tabs.map(tab => tab.id);
+      // Tabs at the positions in "structure". Items of lost ones are kept,
+      // because parents in the structure are pointed with positions.
+      let structureTabs = tabs;
       await Promise.all([
         newWindow,
         (async () => {
@@ -1594,12 +1597,17 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
               log(`ids from API responses are resolved in ${Date.now() - startTime}msec: `, () => tabs.map(dumpTab));
               return tabs;
             });
-            movedTabs = await promisedDuplicatedTabs;
+            const duplicatedTabs = await promisedDuplicatedTabs;
             if (mSlowDuplication)
               UserOperationBlocker.setProgress(50, windowId);
-            movedTabs = movedTabs.map(tab => Tab.get(tab.id));
-            movedTabIds = movedTabs.map(tab => tab.id);
+            // Tabs can fail to be duplicated, and copies can be closed already.
+            structureTabs = duplicatedTabs.map(tab => tab && (Tab.get(tab.id) || tab) || {});
+            movedTabs = mapAndFilter(structureTabs, tab => TabsStore.ensureLivingItem(tab) || undefined);
             await onDuplicated?.(movedTabs);
+            // Copies can be closed while waiting, like while pinning them, and a
+            // closed tab in the list makes all of them not moved.
+            movedTabs = movedTabs.filter(TabsStore.ensureLivingItem);
+            movedTabIds = movedTabs.map(tab => tab.id);
           }
           else {
             const movedTabIdsSet = new Set(movedTabIds);
@@ -1616,6 +1624,8 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
         })()
       ]);
       log('moveTabs: all windows and tabs are ready, ', movedTabIds, destinationWindowId);
+      if (movedTabs.length == 0) // all copies can be lost
+        return [];
       let toIndex = (tabs.some(tab => tab.pinned) ? Tab.getPinnedTabs(destinationWindowId) : Tab.getAllTabs(destinationWindowId)).length;
       log('toIndex = ', toIndex);
       // The reference tabs can be closed while waiting.
@@ -1661,7 +1671,7 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
           else
             browser.tabs.remove(temporaryFocusHolderTab.id);
         }
-        movedTabs   = movedTabs.map(tab => Tab.get(tab.id));
+        movedTabs   = mapAndFilter(movedTabs, tab => Tab.get(tab.id) || undefined);
         movedTabIds = movedTabs.map(tab => tab.id);
         for (const tab of movedTabs) {
           tab.$TST.temporaryMetadata.delete('movingAcrossWindows');
@@ -1682,13 +1692,16 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
                                tab => Tab.get(tab.id) || undefined);
         if (mSlowDuplication)
           UserOperationBlocker.setProgress(Math.round(newTabs.length / tabs.length * 50) + 50, windowId);
-        if (newTabs.length < tabs.length) {
-          log('retrying: ', movedTabIds, newTabs.length, tabs.length);
+        if (newTabs.length < movedTabs.length) {
+          log('retrying: ', movedTabIds, newTabs.length, movedTabs.length);
+          // Closed tabs never come back.
+          movedTabs = movedTabs.filter(TabsStore.ensureLivingItem);
           await wait(100);
           continue;
         }
         await Promise.all(newTabs.map(tab => tab.$TST.opened));
-        await applyTreeStructureToTabs(newTabs, structure, {
+        const newTabsById = new Map(newTabs.map(tab => [tab.id, tab]));
+        await applyTreeStructureToTabs(structureTabs.map(tab => newTabsById.get(tab.id) || {}), structure, {
           broadcast:                      true,
           // Session values of tabs moved across windows can be lost.
           // See also: https://github.com/piroor/treestyletab/issues/3918
@@ -1698,11 +1711,12 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
           // The "duplicating" state is added with delay if the source tab is discarded.
           // We need to wait until it is correctly applied.
           // See also: https://github.com/piroor/treestyletab/issues/3899
-          while (newTabs.some(tab => !tab.$TST.states.has(Constants.kTAB_STATE_DUPLICATING)) &&
+          // Copies can be closed while waiting.
+          while (newTabs.some(tab => TabsStore.ensureLivingItem(tab) && !tab.$TST.states.has(Constants.kTAB_STATE_DUPLICATING)) &&
                  Date.now() - startTime < maxDelay) {
             await wait(100);
           }
-          for (const tab of newTabs) {
+          for (const tab of newTabs.filter(TabsStore.ensureLivingItem)) {
             tab.$TST.removeState(Constants.kTAB_STATE_DUPLICATING, { broadcast: true });
             TabsStore.removeDuplicatingTab(tab);
           }

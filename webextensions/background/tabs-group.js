@@ -403,7 +403,8 @@ Tab.onUpdated.addListener((tab, changeInfo) => {
       }
       else if (!Constants.kSHORTHAND_ABOUT_URI.test(url)) {
         tab.$TST.getPermanentStates().then(async (states) => {
-          if (url.startsWith(Constants.kGROUP_TAB_URI))
+          if (!tab.$TST || // closed while waiting
+              url.startsWith(Constants.kGROUP_TAB_URI))
             return;
           // Detect group tab from different session - which can have different UUID for the URL.
           const PREFIX_REMOVER = /^moz-extension:\/\/[^\/]+/;
@@ -418,7 +419,7 @@ Tab.onUpdated.addListener((tab, changeInfo) => {
             browser.tabs.update(tab.id, {
               url: `${Constants.kGROUP_TAB_URI}?${parameters}`
             }).catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
-            tab.$TST.addState(Constants.kTAB_STATE_GROUP_TAB);
+            tab.$TST?.addState(Constants.kTAB_STATE_GROUP_TAB); // it can be closed while waiting
           }
           else {
             tab.$TST.removeState(Constants.kTAB_STATE_GROUP_TAB, { permanently: true });

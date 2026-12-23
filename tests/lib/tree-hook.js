@@ -244,14 +244,20 @@ export const commands = {
   // Closes a tab around the first matching call of an API method, like a tab
   // closed by the user while TST is waiting for the method. "firstArg" and
   // "changedKey" choose the call, and "closeNth" chooses a tab from "tabIds"
-  // given to the method instead of "closeId".
-  async closeTabOnAPICall({ method, closeId, closeNth, after, firstArg, changedKey }) {
+  // given to the method instead of "closeId". Without both of them, the tab given
+  // to the method is closed. "closeResult" closes the tab returned by the method.
+  async closeTabOnAPICall({ method, closeId, closeNth, after, firstArg, changedKey, closeResult }) {
     stubAPI(method, async (args, { original, restore }) => {
       if ((firstArg !== undefined && args[0] !== firstArg) ||
           (changedKey && !(changedKey in (args[1] || {}))))
         return original();
       restore();
-      const tabId = closeId || args[0].tabIds[closeNth];
+      if (closeResult) {
+        const result = await original();
+        await closeTab(result.id);
+        return result;
+      }
+      const tabId = closeId || (closeNth === undefined ? args[0] : args[0].tabIds[closeNth]);
       if (!after) {
         await closeTab(tabId);
         return original();
@@ -259,6 +265,16 @@ export const commands = {
       const result = await original();
       await closeTab(tabId);
       return result;
+    });
+  },
+  // Makes calls of an API method for a tab fail, like ones for a tab which
+  // Firefox cannot operate.
+  async failAPICall({ method, firstArg }) {
+    stubAPI(method, async (args, { original, restore }) => {
+      if (args[0] !== firstArg)
+        return original();
+      restore();
+      throw new Error(`Invalid tab ID: ${firstArg}`);
     });
   },
   // Reproduces moments in which the group and its members are inconsistent,

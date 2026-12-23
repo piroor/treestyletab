@@ -647,6 +647,153 @@ testCopyTabToPinOrUnpin.params = {
   },
 };
 
+// A copy closed while TST is pinning copies must not stop the drop.
+export async function testCopyPinnedTabsWithCopyClosed(t, { sameWindow, single, expected, expectedSource }) {
+  const destination = t.windowId;
+  await t.openTabs('P pinned', { verify: false });
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!sameWindow)
+    await openSidebar(t);
+  await t.openTabs(single ? 'R pinned' : `
+    R pinned
+    S pinned
+  `, { verify: false });
+  await t.api('tabs.update', t.id('R'), { active: true });
+  if (!single)
+    await t.api('tabs.update', t.id('S'), { highlighted: true, active: false });
+  const originals = new Map([...t.ids]);
+  t.windowId = destination;
+  await t.sleep(500);
+
+  const errorsBefore = (await t.command('dragDropErrors')).length;
+  await t.command('closeTabOnAPICall', { method: 'tabs.update', changedKey: 'pinned' });
+  await drop(t, {
+    dragFrom:   { windowId: source, selector: substance(t, 'R') },
+    to:         substance(t, 'P'),
+    atX:        0.1,
+    dropEffect: 'copy',
+    init:       { ctrlKey: true },
+  });
+  await t.sleep(1000);
+
+  await assertWindows(t, [
+    [destination, expected],
+    ...(sameWindow ? [] : [[source, expectedSource]]),
+  ], { originals });
+  assert.deepStrictEqual((await t.command('dragDropErrors')).slice(errorsBefore), []);
+}
+testCopyPinnedTabsWithCopyClosed.params = {
+  'in the same window':                { sameWindow: true, expected: "S'! P! R! S! A B C" },
+  'from another window':               { expected: "S'! P! A B C", expectedSource: 'R! S!' },
+  'the only copy in the same window':  { single: true, sameWindow: true, expected: 'P! R! A B C' },
+  'the only copy from another window': { single: true, expected: 'P! A B C', expectedSource: 'R!' },
+};
+
+// Copies lost while TST is copying tabs must not attach other copies to wrong
+// parents. Names of closed tabs are given to "close", and ones of tabs failed to
+// be duplicated are given to "fail".
+export async function testCopyTreeWithCopyLost(t, { tree, close = [], fail = [], sameWindow, expected, expectedSource }) {
+  const destination = t.windowId;
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!sameWindow)
+    await openSidebar(t);
+  await t.openTabs(tree, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+  t.windowId = destination;
+  await t.sleep(500);
+
+  const errorsBefore = (await t.command('dragDropErrors')).length;
+  for (const name of close) {
+    await t.command('closeTabOnAPICall', { method: 'tabs.duplicate', firstArg: t.id(name), closeResult: true });
+  }
+  for (const name of fail) {
+    await t.command('failAPICall', { method: 'tabs.duplicate', firstArg: t.id(name) });
+  }
+  await drop(t, {
+    dragFrom:   { windowId: source, selector: substance(t, 'D') },
+    to:         substance(t, 'C'),
+    at:         0.9,
+    dropEffect: 'copy',
+    init:       { ctrlKey: true },
+  });
+  await t.sleep(1000);
+
+  await assertWindows(t, [
+    [destination, expected],
+    ...(sameWindow ? [] : [[source, expectedSource]]),
+  ], { originals });
+  // copies of lost parents' children must not be left hidden
+  const originalIds = new Set(originals.values());
+  assert.deepStrictEqual((await t.tabs(destination))
+    .filter(tab => !originalIds.has(tab.id) && !tab.parentId && tab.states.split(' ').includes('collapsed'))
+    .map(tab => tab.url), []);
+  assert.deepStrictEqual((await t.command('dragDropErrors')).slice(errorsBefore), []);
+}
+testCopyTreeWithCopyLost.params = (() => {
+  const flat = `
+    D index=99
+      E index=99
+      F index=99
+  `;
+  const nested = `
+    D index=99
+      E index=99
+        F index=99
+        G index=99
+  `;
+  const flatSource = 'D E^D F^D';
+  const nestedSource = 'D E^D F^E G^E';
+  return Object.fromEntries(Object.entries({
+    'the root closed':             { tree: flat, close: ['D'], copies: "E' F'", originals: flatSource },
+    'a parent in the tree closed': { tree: nested, close: ['E'], copies: "D' F' G'", originals: nestedSource },
+    'a child closed':              { tree: nested, close: ['F'], copies: "D' E'^D' G'^E'", originals: nestedSource },
+    'the root not duplicated':     { tree: flat, fail: ['D'], copies: "E' F'", originals: flatSource },
+    'the only copy closed':        { tree: 'D index=99', close: ['D'], copies: '', originals: 'D' },
+  }).flatMap(([name, { copies, originals, ...params }]) => [false, true].map(sameWindow => [
+    `${name}${sameWindow ? ' in the same window' : ''}`,
+    {
+      ...params,
+      sameWindow,
+      expected:       ['A B C', copies, sameWindow ? originals : ''].filter(part => !!part).join(' '),
+      expectedSource: originals,
+    },
+  ])));
+})();
+
+// Same as copies, a tab closed while TST is moving a tree from another window
+// must not attach other tabs to wrong parents.
+export async function testDropTreeWithTabLostWhileMoving(t) {
+  const destination = t.windowId;
+  const source = await t.openWindow({});
+  t.windowId = source;
+  await openSidebar(t);
+  await t.openTabs(`
+    D index=99
+      E index=99
+        F index=99
+        G index=99
+  `, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+  t.windowId = destination;
+  await t.sleep(500);
+
+  const errorsBefore = (await t.command('dragDropErrors')).length;
+  await t.command('closeTabOnAPICall', { method: 'tabs.move', closeId: t.id('E'), after: true });
+  await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, 'D') },
+    to:       substance(t, 'C'),
+    at:       0.9,
+  });
+  await t.sleep(1000);
+
+  await assertWindows(t, [[destination, 'A B C D F G']], { originals });
+  assert.deepStrictEqual((await t.command('dragDropErrors')).slice(errorsBefore), []);
+}
+
 // A copy closed while TST is grouping copies must not stop the drop.
 export async function testCopyTreeIntoTabGroupWithCopyClosed(t, { closeNth, at, expected }) {
   const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B', 'C']), createProperties: { windowId: t.windowId } });
