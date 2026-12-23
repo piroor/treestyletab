@@ -1610,6 +1610,12 @@ function onDrop(event) {
     log(`finding native tabs with the dropped URL: ${url}`);
     findActiveTabsByUrl(url).then(async tabs => {
       if (!tabs.length) {
+        // The tab is in another profile, or in a private window while TST is
+        // not allowed to run there. They are indistinguishable for us.
+        // Firefox rejects tabs dragged between private and non-private windows,
+        // but we intentionally open the URL for both cases, to keep accepting
+        // tabs from other profiles. (Links and bookmarks don't come here, and
+        // they are accepted regardless of private windows, like on Firefox.)
         log('=> no such tabs, maybe dropped from other profile');
         handleDroppedNonTreeItems(event, dropActionInfo);
         return;
