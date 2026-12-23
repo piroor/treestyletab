@@ -10,7 +10,7 @@ import { configs } from '/common/common.js';
 import * as Constants from '/common/constants.js';
 import * as TabsUpdate from '/common/tabs-update.js';
 import * as TSTAPI from '/common/tst-api.js';
-import { Tab } from '/common/TreeItem.js';
+import { Tab, TabGroup } from '/common/TreeItem.js';
 import { inspectElement, dragElement, dragAndDrop } from './test-dom-operations.js';
 import * as Tree from './tree.js';
 import * as TreeTransaction from './tree-transaction.js';
@@ -104,6 +104,9 @@ async function closeTab(tabId) {
     await wait(25);
   }
 }
+
+let mDragDropErrors = [];
+window.addEventListener('unhandledrejection', event => mDragDropErrors.push(String(event.reason)));
 
 // a tree transaction kept open until it is finished by a test
 let mHeldTransaction = null;
@@ -245,6 +248,73 @@ export const commands = {
       await closeTab(tabId);
       return result;
     });
+  },
+  // Reproduces moments in which the group and its members are inconsistent,
+  // between a drop and its processing. "untracked": the group is already
+  // forgotten but tabs still have its ID. "emptied": all members are closed but
+  // the group is still tracked.
+  async breakGroupOnDragDrop({ groupId, state }) {
+    mDragDropErrors = [];
+    const waitUntilTracked = Tab.waitUntilTracked;
+    Tab.waitUntilTracked = async (...args) => {
+      if (!new Error().stack.includes('performTreeItemsDragDropWithMessage'))
+        return waitUntilTracked.apply(Tab, args);
+      Tab.waitUntilTracked = waitUntilTracked;
+      await waitUntilTracked.apply(Tab, args);
+      const tabIds = (await browser.tabs.query({ groupId })).map(tab => tab.id);
+      if (state == 'untracked') {
+        await browser.tabs.ungroup(tabIds);
+        while (TabGroup.get(groupId)) {
+          await wait(25);
+        }
+        for (const id of tabIds) {
+          Tab.get(id).$TST.raw.groupId = groupId;
+        }
+        return;
+      }
+      const untrack = TabGroup.untrack;
+      TabGroup.untrack = () => {};
+      await browser.tabs.remove(tabIds);
+      while (tabIds.some(id => Tab.get(id))) {
+        await wait(25);
+      }
+      setTimeout(() => {
+        TabGroup.untrack = untrack;
+        untrack.call(TabGroup, groupId);
+      }, 500);
+    };
+  },
+  // Ungroups or closes members of a group after a drop, before it is processed,
+  // or on the first call of the API "during" while it is processed. Errors
+  // raised after that are recorded for dragDropErrors().
+  async removeGroupOnDragDrop({ groupId, close, during }) {
+    mDragDropErrors = [];
+    const remove = async () => {
+      const tabIds = (await browser.tabs.query({ groupId })).map(tab => tab.id);
+      await (close ? browser.tabs.remove(tabIds) : browser.tabs.ungroup(tabIds));
+      while (TabGroup.get(groupId)) {
+        await wait(25);
+      }
+    };
+    if (during) {
+      stubAPI(during, async (args, { original, restore }) => {
+        restore();
+        await remove();
+        return original();
+      });
+      return;
+    }
+    const waitUntilTracked = Tab.waitUntilTracked;
+    Tab.waitUntilTracked = async (...args) => {
+      if (!new Error().stack.includes('performTreeItemsDragDropWithMessage'))
+        return waitUntilTracked.apply(Tab, args);
+      Tab.waitUntilTracked = waitUntilTracked;
+      await remove();
+      return waitUntilTracked.apply(Tab, args);
+    };
+  },
+  async dragDropErrors() {
+    return mDragDropErrors;
   },
   // Tracks a tab forgotten by untrackTab again as a tab of its old window,
   // while TST is processing the tab moved to another window.

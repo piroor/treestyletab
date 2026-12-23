@@ -520,6 +520,10 @@ function getDropAction(event) {
         // appended to the group as its roots, regardless of the last tree
         info.action       = Constants.kACTION_MOVE | Constants.kACTION_DETACH;
         info.insertAfter  = targetItem.$TST.group.$TST.lastMember;
+        if (!info.insertAfter) { // members of the group can be closed while dragging
+          info.dropPosition = kDROP_IMPOSSIBLE;
+          break;
+        }
         info.insertBefore = info.insertAfter.$TST.unsafeNextTab;
         info.shouldUnpin  = !!info.draggedItem?.pinned;
         break;

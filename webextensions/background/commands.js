@@ -617,6 +617,8 @@ async function performTreeItemsDragDropWithMessage(message) {
   return performTreeItemsDragDrop({
     ...message,
     items,
+    // The group at the position can be ungrouped or closed after the drop.
+    groupId:       message.groupId > 0 && !TabGroup.get(message.groupId) ? -1 : message.groupId,
     droppedOn:     TreeItem.get(message.droppedOn),
     droppedBefore: TreeItem.get(message.droppedBefore),
     droppedAfter:  TreeItem.get(message.droppedAfter),
@@ -792,7 +794,9 @@ async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGro
   const afterIndices = movedTabs.map(tab => tab.index).join(',');
   if (!createGroup /* the new group must be kept */ &&
       beforeIndices != afterIndices /* Firefox's automatic group maintenance won't happen if tabs were not moved */ &&
-      nativeTabGroupId != nativeTabGroupIdFromPositionDeterminedByBrowser) {
+      (nativeTabGroupId != nativeTabGroupIdFromPositionDeterminedByBrowser ||
+       // the group can be removed while tabs are being moved
+       (nativeTabGroupId != -1 && !TabGroup.get(nativeTabGroupId)))) {
     // Automatic group maintenance done by Firefox based on tabs' destination position
     // may change groups. We need to override the result with the given group id.
     log('performTabsDragDrop: final group id = ', nativeTabGroupId);
@@ -821,8 +825,13 @@ async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGro
       }),
     ]);
     browser.tabs.onUpdated.removeListener(onGroupModified);
-    log('performTabsDragDrop: match group with ', draggedGroupParams || nativeTabGroupId);
-    await NativeTabGroups.matchTabsGrouped(movedTabs, draggedGroupParams || nativeTabGroupId);
+    // The group of dragged tabs needs to be created again, if Firefox removed
+    // it by the movement. It cannot happen when tabs are moved in the group, so
+    // the group missing there has been removed by others.
+    const removedByOthers = nativeTabGroupId == nativeTabGroupIdFromPositionDeterminedByBrowser;
+    const finalGroup = !removedByOthers && draggedGroupParams || nativeTabGroupId;
+    log('performTabsDragDrop: match group with ', finalGroup);
+    await NativeTabGroups.matchTabsGrouped(movedTabs, finalGroup);
   }
 
   return movedTabs;
@@ -920,7 +929,9 @@ function getTabAtPosition(item, getMember) {
 async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefore, droppedAfter, insertBefore: positionBefore, insertAfter: positionAfter, groupId, attachTo, windowId, destinationWindowId }) {
   log('performNativeTabGroupItemDragDrop ', () => ({ group, groupId, droppedOn, droppedBefore, droppedAfter, positionBefore, positionAfter, attachTo, windowId, destinationWindowId }));
 
-  if (droppedOn?.type == TreeItem.TYPE_GROUP) {
+  // All members of the group can be closed before the group is removed.
+  if (droppedOn?.type == TreeItem.TYPE_GROUP &&
+      droppedOn.$TST.firstMember) {
     log('performNativeTabGroupItemDragDrop: dropping onto another group, merge to it: ', droppedOn);
     const members = group.$TST.members;
     const firstMember = droppedOn.$TST.firstMember;
@@ -987,8 +998,11 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
     const isDraggedGroupAbove = target => group.windowId == target.windowId && firstMember.index < target.index;
     if (groupId != group.id) {
       const dropTargetGroup = TabGroup.get(groupId);
-      const dropTargetFirstMember = dropTargetGroup.$TST.firstMember;
-      if (isDraggedGroupAbove(dropTargetFirstMember)) {
+      const dropTargetFirstMember = dropTargetGroup?.$TST.firstMember;
+      if (!dropTargetFirstMember) {
+        log('performNativeTabGroupItemDragDrop: no member in the target group');
+      }
+      else if (isDraggedGroupAbove(dropTargetFirstMember)) {
         log('performNativeTabGroupItemDragDrop: dropping into another group, move to below the target group');
         insertAfter = dropTargetGroup.$TST.lastMember;
         if (insertAfter) {
@@ -1027,6 +1041,12 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
     }
   }
 
+  // Items around the position can be closed or removed after the drop.
+  if (!insertAfter && !insertBefore) {
+    log('performNativeTabGroupItemDragDrop: no hint to move specified group');
+    return;
+  }
+
   const { promisedMoved, finish } = NativeTabGroups.waitUntilMoved(group, destinationWindowId);
   try {
     if (insertAfter) {
@@ -1036,15 +1056,12 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
       log('performNativeTabGroupItemDragDrop: move the group below the specified tab ', insertAfter.id);
       await NativeTabGroups.moveGroupAfter(group, insertAfter);
     }
-    else if (insertBefore) {
+    else {
       if (insertBefore.groupId == -1) {
         insertBefore = insertBefore.$TST.rootTab;
       }
       log('performNativeTabGroupItemDragDrop: move the group above the specified tab ', insertBefore.id);
       await NativeTabGroups.moveGroupBefore(group, insertBefore);
-    }
-    else {
-      throw new Error('performNativeTabGroupItemDragDrop: no hint to move specified group');
     }
 
     await Promise.race([
@@ -1074,6 +1091,8 @@ function getGroupEndingAt(item) {
   // Only the active tab of a collapsed group is visible, and it is followed by
   // the counter, so nothing of the group can be placed below it.
   const group = TabGroup.get(item.groupId);
+  if (!group) // it is removed, but the tab is not updated yet
+    return null;
   if (group.collapsed)
     return group;
 
@@ -1271,7 +1290,7 @@ async function moveTabsWithStructure(tabs, params = {}) {
     // Collapsed tabs may be moved to the root level,
     // then we need to expand them.
     await Promise.all(movedRoots.map(tab => {
-      if (!tab.$TST.collapsed)
+      if (!tab.$TST?.collapsed) // it can be closed while moving
         return;
       return Tree.collapseExpandTabAndSubtree(tab, {
         collapsed: false,

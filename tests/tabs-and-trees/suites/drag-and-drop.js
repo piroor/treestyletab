@@ -1371,3 +1371,135 @@ export async function testDragPinnedAndUnpinnedTabs(t, { grab, to, at = 0.5, act
     'grabbing a pinned tab, to the pinned area': { grab: 'P', to: 'Q', at: 0.9, expected: `Q! P! A B C D E ${rest}`, expectedSelection: 'P*' },
   };
 }
+
+// The group around the position can be ungrouped or closed just after a drop,
+// or while the drop is processed.
+export async function testDropWithGroupRemoved(t, { drag, to, close, during, expected }) {
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+    G index=99
+    H index=99
+    I index=99
+  `, { verify: false });
+  const groupNames = new Map();
+  for (const [name, members] of Object.entries({ P: 'D E F', R: 'G H' })) {
+    groupNames.set(await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } }), name);
+  }
+  const [groupId, draggedGroupId] = [...groupNames.keys()];
+  if (to == 'counter') {
+    await t.api('tabs.update', t.id('E'), { active: true });
+    await t.api('tabGroups.update', groupId, { collapsed: true });
+  }
+  await t.sleep(500);
+  const originals = new Map([...t.ids]);
+
+  await t.command('removeGroupOnDragDrop', { groupId, close, during });
+  await drop(t, {
+    from: drag == 'group' ? `#group-${draggedGroupId} tab-item-substance` : substance(t, drag),
+    to:   to == 'counter' ? 'tab-item[type="group-collapsed-members-counter"] tab-item-substance' :
+      to == 'header' ? `#group-${groupId} tab-item-substance` :
+        substance(t, to),
+    at: to == 'E' ? 0.1 : 0.5,
+  });
+  await t.sleep(1000);
+
+  const getResult = async () => [
+    await describeTabs(t, t.windowId, { originals, groupNames }),
+    await t.command('dragDropErrors'),
+    (await t.command('sidebarDom', { windowId: t.windowId, selector: 'html' })).classes.filter(name => name.includes('blocking')),
+  ];
+  await assertResult(t, getResult, [expected, [], []]);
+}
+{
+  const ungrouped = 'A B C D E F G@R H@R I';
+  const closed = 'A B C G@R H@R I';
+  const appended = { ungrouped: 'A B C D E F I G@R H@R', closed: 'A B C I G@R H@R' };
+  testDropWithGroupRemoved.params = {
+    // placed by the members of the group, or not moved without any hint
+    'a tab on the counter, ungrouped':               { drag: 'I', to: 'counter', expected: appended.ungrouped },
+    'a tab on the counter, closed':                  { drag: 'I', to: 'counter', close: true, expected: appended.closed },
+    'a tab on the header, ungrouped':                { drag: 'I', to: 'header', expected: appended.ungrouped },
+    'a tab on the header, closed':                   { drag: 'I', to: 'header', close: true, expected: appended.closed },
+    'a tab on a member, ungrouped':                  { drag: 'I', to: 'E', expected: 'A B C D I E F G@R H@R' },
+    'a tab on a member, closed':                     { drag: 'I', to: 'E', close: true, expected: closed },
+    'a group on the counter, ungrouped':             { drag: 'group', to: 'counter', expected: ungrouped },
+    'a group on the counter, closed':                { drag: 'group', to: 'counter', close: true, expected: closed },
+    'a group on the header, ungrouped':              { drag: 'group', to: 'header', expected: ungrouped },
+    'a group on the header, closed':                 { drag: 'group', to: 'header', close: true, expected: closed },
+    'a group on a member, ungrouped':                { drag: 'group', to: 'E', expected: 'A B C D G@R H@R E F I' },
+    'a group on a member, closed':                   { drag: 'group', to: 'E', close: true, expected: closed },
+    'a tab on the header, ungrouped while grouping': { drag: 'I', to: 'header', during: 'tabs.group', expected: appended.ungrouped },
+    'a tab on the header, closed while grouping':    { drag: 'I', to: 'header', close: true, during: 'tabs.group', expected: appended.closed },
+    'a tab on a member, ungrouped while moving':     { drag: 'I', to: 'E', during: 'tabs.move', expected: 'A B C D I E F G@R H@R' },
+    'a tab on a member, closed while moving':        { drag: 'I', to: 'E', close: true, during: 'tabs.move', expected: 'A B C G@R H@R' },
+    'a group on the header, closed while moving':    { drag: 'group', to: 'header', close: true, during: 'tabGroups.move', expected: 'A B C I G@R H@R' },
+  };
+}
+
+// A group of a drop position can be ungrouped while dragged tabs of the group are
+// moved in it. The group must not be created again only with them.
+export async function testDropTabInOwnGroupUngroupedWhileMoving(t, { to }) {
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+  `, { verify: false });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['D', 'E', 'F']), createProperties: { windowId: t.windowId } });
+  await t.sleep(500);
+  const originals = new Map([...t.ids]);
+
+  await t.command('removeGroupOnDragDrop', { groupId, during: 'tabs.move' });
+  await drop(t, { from: substance(t, 'D'), to: substance(t, to), at: 0.9 });
+  await t.sleep(1000);
+
+  const getResult = async () => [
+    await describeTabs(t, t.windowId, { originals }),
+    await t.command('dragDropErrors'),
+  ];
+  await assertResult(t, getResult, [to == 'E' ? 'A B C E D F' : 'A B C E F D', []]);
+}
+testDropTabInOwnGroupUngroupedWhileMoving.params = {
+  'below the next member': { to: 'E' },
+  'below the last member': { to: 'F' },
+};
+
+export async function testDropGroupOnInconsistentGroup(t, { state, to, at, expected }) {
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+    G index=99
+    H index=99
+    I index=99
+  `, { verify: false });
+  const groupNames = new Map();
+  for (const [name, members] of Object.entries({ P: 'D E F', R: 'G H' })) {
+    groupNames.set(await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } }), name);
+  }
+  const [groupId, draggedGroupId] = [...groupNames.keys()];
+  await t.sleep(500);
+  const originals = new Map([...t.ids]);
+
+  await t.command('breakGroupOnDragDrop', { groupId, state });
+  await drop(t, {
+    from: `#group-${draggedGroupId} tab-item-substance`,
+    to:   to == 'header' ? `#group-${groupId} tab-item-substance` : substance(t, to),
+    at,
+  });
+  await t.sleep(1500);
+
+  const getResult = async () => [
+    await describeTabs(t, t.windowId, { originals, groupNames }),
+    await t.command('dragDropErrors'),
+  ];
+  await assertResult(t, getResult, [expected, []]);
+}
+testDropGroupOnInconsistentGroup.params = {
+  'below a member of an untracked group': { state: 'untracked', to: 'E', at: 0.9, expected: 'A B C D E G@R H@R F I' },
+  'above a member of an untracked group': { state: 'untracked', to: 'E', at: 0.1, expected: 'A B C D G@R H@R E F I' },
+  'below a member of an emptied group':   { state: 'emptied', to: 'E', at: 0.9, expected: 'A B C G@R H@R I' },
+  'above a member of an emptied group':   { state: 'emptied', to: 'E', at: 0.1, expected: 'A B C G@R H@R I' },
+  'on the header of an emptied group':    { state: 'emptied', to: 'header', at: 0.5, expected: 'A B C G@R H@R I' },
+};

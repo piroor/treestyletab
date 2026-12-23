@@ -1030,6 +1030,8 @@ export class TabGroup extends TreeItem {
   }
 
   reindex(maybeFirstMember) {
+    if (!this.raw) // destroyed while tabs are being moved
+      return;
     const firstMember = TabGroup.getFirstMember(this.raw.id) || maybeFirstMember;
     if (firstMember) {
       this.raw.index = firstMember.index;
@@ -4127,7 +4129,8 @@ TreeItem.get = item => {
       return TabGroup.get(item.id);
 
     case TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER:
-      return TabGroup.get(item.id).$TST.collapsedMembersCounterItem;
+      // the group can be already removed
+      return TabGroup.get(item.id)?.$TST.collapsedMembersCounterItem;
 
     default:
       return TabGroup.get(item) || Tab.get(item);

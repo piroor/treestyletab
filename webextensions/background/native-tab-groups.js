@@ -78,15 +78,27 @@ async function addTabsToGroupInternal(tabs, groupIdOrProperties) {
   });
   try {
     log('addTabsToGroupInternal: group tabs!');
-    groupId = await browser.tabs.group({
-      groupId,
-      tabIds: tabsToGrouped.map(tab => tab.id),
-      ...(groupId ? {} : {
-        createProperties: {
-          windowId, // We must specify the window ID explicitly, otherwise tabs moved across windows may be reverted and grouped in the old window!
-        },
-      })
-    });
+    try {
+      groupId = await browser.tabs.group({
+        groupId,
+        tabIds: tabsToGrouped.map(tab => tab.id),
+        ...(groupId ? {} : {
+          createProperties: {
+            windowId, // We must specify the window ID explicitly, otherwise tabs moved across windows may be reverted and grouped in the old window!
+          },
+        })
+      });
+    }
+    catch(error) {
+      if (!groupId ||
+          !error.message.includes('No group with id'))
+        throw error;
+      log('addTabsToGroupInternal: the group has been removed ', groupId);
+      await Tree.applyTreeStructureToTabs(tabsToGrouped, structure, {
+        broadcast: true
+      });
+      return -1;
+    }
     // The timeout is a failsafe for missing notifications.
     await Promise.race([
       promisedGrouped,
@@ -283,7 +295,10 @@ export async function removeTabsFromGroup(tabs) {
 }
 
 export async function matchTabsGrouped(tabs, groupIdOrCreateParams) {
-  if (groupIdOrCreateParams == -1) {
+  if (groupIdOrCreateParams == -1 ||
+      // the group can be removed while tabs are being processed
+      (typeof groupIdOrCreateParams == 'number' &&
+       !TabGroup.get(groupIdOrCreateParams))) {
     await removeTabsFromGroup(tabs);
   }
   else {
