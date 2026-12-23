@@ -254,14 +254,15 @@ function getDropAction(event) {
         enumerable:   true
       });
     },
-    // Whether unpinned tabs need to be pinned and pinned tabs need to be
-    // unpinned to be placed at the position. They depend only on the position,
-    // to be used also for tabs without the drag data of TST.
-    pinsTabs:   onReadyToPinArea,
-    unpinsTabs: false,
+    // Whether tabs need to be pinned (true) or unpinned (false) to be placed at
+    // the position, or can be kept as is (null). Only one of pinning and
+    // unpinning can be requested. It depends only on the position, to be used
+    // also for tabs without the drag data of TST, and for new tabs (copies are
+    // not pinned even if the original is). So the background receives it as is,
+    // and it doesn't modify tabs already in the state.
+    pinnedAtPosition: onReadyToPinArea || null,
   };
-  info.defineGetter('shouldPin', () => onReadyToPinArea || (info.pinsTabs && !!info.draggedItem && !info.draggedItem.pinned));
-  info.defineGetter('shouldUnpin', () => info.unpinsTabs && !!info.draggedItem?.pinned);
+  info.defineGetter('shouldPin', () => onReadyToPinArea || (info.pinnedAtPosition === true && !!info.draggedItem && !info.draggedItem.pinned));
   info.defineGetter('dragData', () => {
     return getDragData(event.dataTransfer);
   });
@@ -444,8 +445,8 @@ function getDropAction(event) {
       info.targetItem   = info.insertBefore = info.firstTargetableItem;
       info.dropPosition = kDROP_BEFORE;
       info.action       = action;
-      info.pinsTabs     = info.pinsTabs || !!info.targetItem.pinned;
-      info.unpinsTabs   = !info.targetItem.pinned;
+      // the area to pin tabs is also above the first tab
+      info.pinnedAtPosition = onReadyToPinArea || !!info.targetItem.pinned;
       if (info.draggedItem &&
           (info.draggedItem.pinned || info.targetItem.pinned)) {
         log('head: above the first tab');
@@ -457,7 +458,7 @@ function getDropAction(event) {
       info.targetItem   = info.insertAfter = info.lastTargetableItem;
       info.dropPosition = kDROP_AFTER;
       info.action       = action;
-      info.unpinsTabs   = true;
+      info.pinnedAtPosition = false;
       if (info.draggedItem?.pinned) {
         log('unpin: below the last tab');
         info.dropPosition = kDROP_TAIL;
@@ -536,7 +537,7 @@ function getDropAction(event) {
           break;
         }
         info.insertBefore = info.insertAfter.$TST.unsafeNextTab;
-        info.unpinsTabs   = true;
+        info.pinnedAtPosition = false;
         break;
       }
       const insertAt = configs.insertDroppedTabsAt == Constants.kINSERT_INHERIT ? configs.insertNewChildAt : configs.insertDroppedTabsAt;
@@ -553,8 +554,7 @@ function getDropAction(event) {
         info.dropPosition = kDROP_IMPOSSIBLE;
       }
       else if (!info.substanceTargetItem) { // we cannot drop pinned tab on unpinned tab, or unpinned tab on pinned tab
-        info.pinsTabs   = !!targetItem.pinned;
-        info.unpinsTabs = !targetItem.pinned;
+        info.pinnedAtPosition = !!targetItem.pinned;
       }
       if (info.draggedItem &&
           info.insertBefore == info.draggedItem) // failsafe
@@ -613,8 +613,7 @@ function getDropAction(event) {
         info.dropPosition = kDROP_IMPOSSIBLE;
       }
       else {
-        info.pinsTabs   = !!targetItem.pinned;
-        info.unpinsTabs = !targetItem.pinned;
+        info.pinnedAtPosition = !!targetItem.pinned;
       }
       if (configs.debug)
         log(' calculated info: ', info);
@@ -661,8 +660,7 @@ function getDropAction(event) {
         info.dropPosition = kDROP_IMPOSSIBLE;
       }
       else {
-        info.pinsTabs   = !!targetItem.pinned;
-        info.unpinsTabs = !targetItem.pinned;
+        info.pinnedAtPosition = !!targetItem.pinned;
       }
       if (configs.debug)
         log(' calculated info: ', info);
@@ -1598,8 +1596,8 @@ function onDrop(event) {
       duplicate:           !fromOtherProfile && dt.dropEffect == 'copy',
       nextGroupColor:      dropActionInfo.dragData.nextGroupColor,
       canCreateGroup:      dropActionInfo.canCreateGroup(event),
-      shouldPin:           dropActionInfo.shouldPin,
-      shouldUnpin:         dropActionInfo.shouldUnpin,
+      shouldPin:           dropActionInfo.pinnedAtPosition === true,
+      shouldUnpin:         dropActionInfo.pinnedAtPosition === false,
       import:              fromOtherProfile,
     });
     return;
@@ -1670,9 +1668,8 @@ function onDrop(event) {
         duplicate:           dt.dropEffect == 'copy',
         nextGroupColor:      dropActionInfo.dragData?.nextGroupColor,
         canCreateGroup:      dropActionInfo.canCreateGroup(event),
-        // The drop action cannot tell them without the dragged tab.
-        shouldPin:           dropActionInfo.pinsTabs && !recentTab.pinned,
-        shouldUnpin:         dropActionInfo.unpinsTabs && recentTab.pinned,
+        shouldPin:           dropActionInfo.pinnedAtPosition === true,
+        shouldUnpin:         dropActionInfo.pinnedAtPosition === false,
         import:              false,
       });
     });

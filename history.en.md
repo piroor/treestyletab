@@ -2,7 +2,8 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
-   * Fix that a pinned tab was unpinned, when it was dropped above pinned tabs in a window without visible unpinned tabs, and a tab of another window was not moved.
+   * Fix that tabs newly created in the area of pinned tabs were not pinned: copies of pinned tabs made by dragging with the Ctrl key (the Command key on macOS), which were even left in the source window when dragged from another window, and tabs dragged from another profile.
+   * Fix that a pinned tab was unpinned, when it was dropped above pinned tabs in a window without visible unpinned tabs (a tab of another window was not even moved), or when a pinned tab of another window was dropped into the area to pin tabs.
    * Fix that a tab was modified without being moved, when it was dragged from the tab bar of Firefox to the sidebar of a window of the other kind (private or not): a tab dropped on a group header was removed from its group, and a pinned tab dropped on a tab in a group was unpinned.
    * Fix that both pinned and unpinned tabs could be moved together by dragging selected tabs. Now only tabs of the same kind as the grabbed one are dragged and others are unselected, like on Firefox.
    * Fix that a tab dragged from the tab bar of Firefox to the sidebar was opened as a new tab instead of being moved, when its URL has a port number. Also a tab of another port is no longer moved for a URL without a port number.

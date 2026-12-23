@@ -71,6 +71,28 @@ export async function testDragTabSelectedWithPinnedTab(t) {
   assert.strictEqual(await t.waitFor(getResult, result => result == expected, 5000), expected);
 }
 
+// The area to pin tabs appears while a tab is dragged near the top edge of the
+// sidebar, in a window without pinned tabs.
+export async function testDropTabOnPinDropArea(t) {
+  await t.openTabs(TABS);
+  // the top edge of the tab bar, above the tabs
+  const edge = await t.pointOf('#tabbar', { at: 0.01, reachable: false });
+  await t.drag(await t.tabPoint('C'), edge, {
+    async whileDragging() {
+      await t.sleep(1500);
+      // the area is shown only while dragging
+      await t.glide(edge, await t.pointOf('#pinned-tabs-container'));
+    },
+  });
+
+  const getResult = async () => (await t.tabs())
+    .filter(tab => !!t.nameOf(tab.id))
+    .map(tab => `${t.nameOf(tab.id)}${tab.pinned ? '!' : ''}`)
+    .join(' ');
+  const expected = 'C! A B';
+  assert.strictEqual(await t.waitFor(getResult, result => result == expected, 5000), expected);
+}
+
 export async function testDropTabWithControlKey(t) {
   await t.openTabs(TABS);
   const count = (await t.tabs()).length;

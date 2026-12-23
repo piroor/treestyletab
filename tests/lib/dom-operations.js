@@ -52,12 +52,12 @@ export function dragElement(view, { selector, shadow, init }) {
 // Drags an element and drops it on another one, with synthesized events. "at" is
 // the vertical position in the destination, as a ratio of its height. Without
 // "from", data given as "data" is dragged from outside. With "outside", the
-// source is dropped on outside of the window.
+// source is dropped on outside of the window. "hover" is a place to keep dragging
+// over before the drop, like to show a drop area which appears with a delay.
 // Events are separated by waits like actual operations, because TST records the
 // state of dragging with a delay.
-export async function dragAndDrop(view, { from, to, at = 0.5, atX = 0.5, data = {}, internalData, dropEffect = 'move', outside = false, init = {} }) {
+export async function dragAndDrop(view, { from, to, at = 0.5, atX = 0.5, data = {}, internalData, dropEffect = 'move', outside = false, hover, init = {} }) {
   const source = from && view.document.querySelector(from);
-  const destination = view.document.querySelector(to);
   const dataTransfer = new view.DataTransfer();
   for (const [type, value] of Object.entries(data)) {
     dataTransfer.setData(type, value);
@@ -68,8 +68,10 @@ export async function dragAndDrop(view, { from, to, at = 0.5, atX = 0.5, data = 
       types:   { get: () => Object.keys(internalData) },
       getData: { value: type => internalData[type] || '' },
     });
-  const rect = destination.getBoundingClientRect();
-  const point = { clientX: rect.left + (rect.width * atX), clientY: rect.top + (rect.height * at) };
+  const pointOf = (element, x, y) => {
+    const rect = element.getBoundingClientRect();
+    return { clientX: rect.left + (rect.width * x), clientY: rect.top + (rect.height * y) };
+  };
   const dispatch = (element, type, position = {}) => {
     const event = new view.DragEvent(type, { bubbles: true, cancelable: true, composed: true, view, dataTransfer, ...position, ...init });
     element.dispatchEvent(event);
@@ -77,6 +79,13 @@ export async function dragAndDrop(view, { from, to, at = 0.5, atX = 0.5, data = 
   };
   if (source)
     dispatch(source, 'dragstart');
+  if (hover) {
+    const element = view.document.querySelector(hover.to);
+    dataTransfer.dropEffect = dropEffect;
+    dispatch(element, 'dragenter', pointOf(element, 0.5, hover.at));
+    dispatch(element, 'dragover', pointOf(element, 0.5, hover.at));
+    await new view.Promise(resolve => view.setTimeout(resolve, hover.duration));
+  }
   if (outside) {
     // nothing is entered, and dragging ends far from the window
     await new view.Promise(resolve => view.setTimeout(resolve, 200));
@@ -84,6 +93,9 @@ export async function dragAndDrop(view, { from, to, at = 0.5, atX = 0.5, data = 
     dispatch(source, 'dragend', { screenX: 5000, screenY: 5000 });
     return null;
   }
+  // found after hovering, because it can appear by that
+  const destination = view.document.querySelector(to);
+  const point = pointOf(destination, atX, at);
   dataTransfer.dropEffect = dropEffect;
   dispatch(destination, 'dragenter', point);
   const enterDropEffect = dataTransfer.dropEffect;

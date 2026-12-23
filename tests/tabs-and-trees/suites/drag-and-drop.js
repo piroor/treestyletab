@@ -534,42 +534,61 @@ testDropTabGroupOnBlankArea.params = {
   },
 };
 
-// Copying tabs between the pinned area and others must not pin nor unpin the
-// original tabs.
-export async function testCopyTabToPinOrUnpin(t, { sameWindow, drag, to, at, expected, expectedSource }) {
+// Copying tabs between the pinned area and others must pin or unpin only the
+// copies, not the original tabs.
+export async function testCopyTabToPinOrUnpin(t, { sameWindow, drag, selected, to, at, atX, onlyPinned, native, fromOtherProfile, expected, expectedSource }) {
   const destination = t.windowId;
   await t.openTabs(`
     P pinned
     Q pinned
   `, { verify: false });
+  // to drop above pinned tabs
+  if (onlyPinned) {
+    const others = (await t.tabs()).filter(tab => !tab.pinned).map(tab => tab.id);
+    await t.api('tabs.update', t.id('P'), { active: true });
+    await t.api('tabs.remove', others);
+  }
 
   const source = sameWindow ? destination : await t.openWindow({});
   t.windowId = source;
   if (!sameWindow)
     await openSidebar(t);
-  await t.openTabs(sameWindow ? `
-    D index=99
-      E index=99
-  ` : `
-    R pinned
-    D index=99
-      E index=99
-  `, { verify: false });
+  if (!sameWindow)
+    await t.openTabs(`
+      R pinned
+      S pinned
+    `, { verify: false });
+  if (!onlyPinned)
+    await t.openTabs(`
+      D index=99
+        E index=99
+    `, { verify: false });
   if (drag == 'D')
     await t.collapse('D'); // to drag the whole tree
+  // Tabs dragged from the tab bar of Firefox are found as active ones, and
+  // selected tabs are dragged with the active one.
+  if (native || selected)
+    await t.api('tabs.update', t.id(drag), { active: true });
+  if (selected)
+    await t.api('tabs.update', t.id(selected), { highlighted: true, active: false });
+  const url = (await t.tab(drag)).url;
   const originals = new Map([...t.ids]);
   await t.sleep(500);
 
   t.windowId = destination;
   const count = (await t.tabs()).length;
   await drop(t, {
-    dragFrom:   { windowId: source, selector: substance(t, drag) },
-    to:         substance(t, to),
+    ...(native ?
+      { internalData: { 'text/x-moz-text-internal': url } } :
+      { dragFrom: { windowId: source, selector: substance(t, drag) } }),
+    to:         to == 'blank' ? '#tabbar' : substance(t, to),
     at,
+    atX,
+    fromOtherProfile,
     dropEffect: 'copy',
     init:       { ctrlKey: true },
   });
-  await t.waitFor(() => t.tabs(), tabs => tabs.length > count, 5000);
+  await t.waitFor(() => t.tabs(), tabs => tabs.length >= count + (selected ? 2 : 1), 5000);
   await t.settle();
 
   await assertWindows(t, [
@@ -590,7 +609,7 @@ testCopyTabToPinOrUnpin.params = {
     to:             'P',
     at:             0.5,
     expected:       "P! D'! E'! Q! A B C",
-    expectedSource: 'R! D E^D',
+    expectedSource: 'R! S! D E^D',
   },
   'to unpin in the same window': {
     sameWindow: true,
@@ -604,7 +623,27 @@ testCopyTabToPinOrUnpin.params = {
     to:             'B',
     at:             0.1,
     expected:       "P! Q! A R' B C",
-    expectedSource: 'R! D E^D',
+    expectedSource: 'R! S! D E^D',
+  },
+  // Copies of pinned tabs are not pinned by themselves.
+  ...Object.fromEntries([false, true].flatMap(native => Object.entries({
+    'at the left of a pinned tab in the same window':   { sameWindow: true, drag: 'Q', to: 'P', atX: 0.1, expected: "Q'! P! Q! A B C D E^D" },
+    'at the middle of a pinned tab in the same window': { sameWindow: true, drag: 'Q', to: 'P', expected: "P! Q'! Q! A B C D E^D" },
+    'at the right of a pinned tab in the same window':  { sameWindow: true, drag: 'Q', to: 'P', atX: 0.9, expected: "P! Q'! Q! A B C D E^D" },
+    'above pinned tabs in the same window':             { sameWindow: true, onlyPinned: true, drag: 'Q', to: 'blank', at: -0.02, expected: "Q'! P! Q!" },
+    'two tabs in the same window':                      { sameWindow: true, drag: 'Q', selected: 'P', to: 'P', atX: 0.1, expected: "P'! Q'! P! Q! A B C D E^D" },
+    'at the left of a pinned tab from another window':  { drag: 'R', to: 'P', atX: 0.1, expected: "R'! P! Q! A B C", expectedSource: 'R! S! D E^D' },
+    'at the right of a pinned tab from another window': { drag: 'R', to: 'P', atX: 0.9, expected: "P! R'! Q! A B C", expectedSource: 'R! S! D E^D' },
+    'above pinned tabs from another window':            { onlyPinned: true, drag: 'R', to: 'blank', at: -0.02, expected: "R'! P! Q!", expectedSource: 'R! S!' },
+    'two tabs from another window':                     { drag: 'R', selected: 'S', to: 'P', atX: 0.1, expected: "R'! S'! P! Q! A B C", expectedSource: 'R! S! D E^D' },
+  }).map(([name, params]) => [`a pinned tab, ${name}${native ? ', from the tab bar' : ''}`, { ...params, native }]))),
+  'a pinned tab of another profile, on a pinned tab': {
+    fromOtherProfile: true,
+    drag:             'R',
+    to:               'P',
+    atX:              0.1,
+    expected:         "R'! P! Q! A B C",
+    expectedSource:   'R! S! D E^D',
   },
 };
 
@@ -750,8 +789,7 @@ testDropTreeToPinnedArea.params = {
   },
   'imported from another profile': {
     fromOtherProfile: true,
-    // TST doesn't know whether tabs of another profile are pinned.
-    expected:         "P! D' E'^D' A B C",
+    expected:         "P! D'! E'! A B C",
     expectedSource:   'D E^D',
   },
 };
@@ -1568,17 +1606,33 @@ testDropGroupOnInconsistentGroup.params = {
   'on the header of an emptied group':    { state: 'emptied', to: 'header', at: 0.5, expected: 'A B C G@R H@R I' },
 };
 
+// The area to pin tabs appears while a tab is dragged near the top edge of the
+// sidebar, above the tabs.
+const PIN_DROP_HOVER = { to: '#tabbar', at: 0.01, duration: 1500 };
+
 // Tabs dragged from the tab bar of Firefox are pinned or unpinned at the same
 // positions as tabs dragged in the sidebar.
-export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, pinned, to, at, atX, onlyPinned, bundled, expected }) {
+export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, copy, pinned, to, at, atX, onlyPinned, noPinned, grouped, collapsed, bundled, expected }) {
   const url = 'about:blank?X';
   const destination = bundled ? await t.openWindow({}) : t.windowId;
   t.windowId = destination;
-  await t.openTabs('P pinned', { verify: false });
+  if (!noPinned)
+    await t.openTabs('P pinned', { verify: false });
   if (onlyPinned) {
     const others = (await t.tabs()).filter(tab => !tab.pinned).map(tab => tab.id);
     await t.api('tabs.update', t.id('P'), { active: true });
     await t.api('tabs.remove', others);
+  }
+  const groupNames = new Map();
+  let groupId;
+  if (grouped) {
+    groupId = await t.api('tabs.group', { tabIds: t.idsOf(['B', 'C']), createProperties: { windowId: destination } });
+    groupNames.set(groupId, 'G');
+    if (collapsed) {
+      // the counter is shown for a collapsed group with the active tab
+      await t.api('tabs.update', t.id('B'), { active: true });
+      await t.api('tabGroups.update', groupId, { collapsed: true });
+    }
   }
   if (bundled) {
     await t.configure({ autoGroupNewTabsFromPinned: true });
@@ -1596,41 +1650,100 @@ export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, pinned,
   t.windowId = destination;
   await t.sleep(1000);
 
+  const selectors = {
+    blank:      '#tabbar',
+    pinnedArea: '#pinned-tabs-container',
+    pinDrop:    '#pinned-tabs-container',
+    header:     `#group-${groupId} tab-item-substance`,
+    counter:    'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
+  };
   await drop(t, {
     ...(native ?
       { internalData: { 'text/x-moz-text-internal': url }, dropEffect: 'link' } :
       { dragFrom: { windowId: source, selector: substance(t, 'X') } }),
-    to: { blank: '#tabbar', pinnedArea: '#pinned-tabs-container' }[to] || substance(t, to),
+    ...(to == 'pinDrop' ? { hover: PIN_DROP_HOVER } : {}),
+    ...(copy ? { dropEffect: 'copy', init: { ctrlKey: true } } : {}),
+    to: selectors[to] || substance(t, to),
     at,
     atX,
   });
   await t.sleep(1000);
 
   const originals = bundled ? new Map([...t.ids].filter(([name]) => !['A', 'B', 'C'].includes(name))) : t.ids;
-  await assertWindows(t, [[destination, expected]], { originals });
+  await assertWindows(t, [
+    [destination, copy ? expected.replace(/X/, "X'") : expected],
+    // only copies must be pinned or unpinned
+    [source, copy ? `X${pinned ? '!' : ''}` : ''],
+  ], { originals, groupNames });
 }
 // Drops on the blank area next to pinned tabs are treated as ones above the first
 // unpinned tab. Ones above pinned tabs happen only if there is no visible
-// unpinned tab.
+// unpinned tab. The result depends only on the position, not on the dragged tab.
 testDropTabToPinnedOrUnpinnedPosition.params = Object.fromEntries(Object.entries({
-  'a pinned tab, next to pinned tabs':              { pinned: true, to: 'pinnedArea', atX: 0.9, expected: 'P! X A B C' },
-  'a pinned tab, above pinned tabs':                { pinned: true, to: 'blank', at: -0.02, onlyPinned: true, expected: 'X! P!' },
-  'an unpinned tab, next to pinned tabs':           { pinned: false, to: 'pinnedArea', atX: 0.9, expected: 'P! X A B C' },
-  'an unpinned tab, above pinned tabs':             { pinned: false, to: 'blank', at: -0.02, onlyPinned: true, expected: 'X! P!' },
-  'a pinned tab, at the left of a pinned tab':      { pinned: true, to: 'P', atX: 0.1, expected: 'X! P! A B C' },
-  'a pinned tab, at the middle of a pinned tab':    { pinned: true, to: 'P', expected: 'P! X! A B C' },
-  'a pinned tab, at the right of a pinned tab':     { pinned: true, to: 'P', atX: 0.9, expected: 'P! X! A B C' },
-  'a pinned tab, above the first unpinned tab':     { pinned: true, to: 'A', at: 0.1, expected: 'P! X A B C' },
-  'a pinned tab, on a tab':                         { pinned: true, to: 'B', expected: 'P! A B X^B C' },
-  'a pinned tab, below the last tab':               { pinned: true, to: 'blank', at: 0.95, expected: 'P! A B C X' },
-  'a pinned tab, below pinned tabs':                { pinned: true, to: 'blank', at: 0.95, onlyPinned: true, expected: 'P! X' },
-  'an unpinned tab, at the left of a pinned tab':   { pinned: false, to: 'P', atX: 0.1, expected: 'X! P! A B C' },
-  'an unpinned tab, at the middle of a pinned tab': { pinned: false, to: 'P', expected: 'P! X! A B C' },
-  'an unpinned tab, at the right of a pinned tab':  { pinned: false, to: 'P', atX: 0.9, expected: 'P! X! A B C' },
-  'an unpinned tab, above the first unpinned tab':  { pinned: false, to: 'A', at: 0.1, expected: 'P! X A B C' },
-  'an unpinned tab, below pinned tabs':             { pinned: false, to: 'blank', at: 0.95, onlyPinned: true, expected: 'P! X' },
-  'an unpinned tab, on a bundled group tab':        { pinned: false, to: 'P', bundled: true, expected: 'P! GT Q^GT R^GT X^GT' },
-}).flatMap(([name, params]) => [false, true].map(native => [`${name}${native ? ', from the tab bar' : ''}`, { ...params, native }])));
+  'at the left of a pinned tab':         { to: 'P', atX: 0.1, expected: 'X! P! A B C' },
+  'at the middle of a pinned tab':       { to: 'P', expected: 'P! X! A B C' },
+  'at the right of a pinned tab':        { to: 'P', atX: 0.9, expected: 'P! X! A B C' },
+  'next to pinned tabs':                 { to: 'pinnedArea', atX: 0.9, expected: 'P! X A B C' },
+  'above pinned tabs':                   { to: 'blank', at: -0.02, onlyPinned: true, expected: 'X! P!' },
+  'above the first unpinned tab':        { to: 'A', at: 0.1, expected: 'P! X A B C' },
+  'on a tab':                            { to: 'B', expected: 'P! A B X^B C' },
+  'below the last tab':                  { to: 'blank', at: 0.95, expected: 'P! A B C X' },
+  'below pinned tabs':                   { to: 'blank', at: 0.95, onlyPinned: true, expected: 'P! X' },
+  'on a group header':                   { to: 'header', grouped: true, expected: 'P! A B@G C@G X@G' },
+  'on the counter of a collapsed group': { to: 'counter', grouped: true, collapsed: true, expected: 'P! A B@G C@G X@G' },
+  'on a bundled group tab':              { to: 'P', bundled: true, expected: 'P! GT Q^GT R^GT X^GT' },
+  'on the area to pin tabs':             { to: 'pinDrop', noPinned: true, expected: 'X! A B C' },
+}).flatMap(([position, params]) => [false, true].flatMap(pinned => [
+  {},
+  { copy: true },
+  { native: true },
+  // The area to pin tabs doesn't appear for tabs dragged from the tab bar.
+  // Pinned tabs are not moved onto a bundled group tab.
+].filter(({ native }) => !(native && params.to == 'pinDrop') && !(pinned && params.bundled)).map(operation => [
+  `${pinned ? 'a pinned' : 'an unpinned'} tab${operation.copy ? ' copied' : ''} ${position}${operation.native ? ', from the tab bar' : ''}`,
+  { ...params, ...operation, pinned },
+]))));
+
+// The area to pin tabs appears only in a window without pinned tabs.
+export async function testDropTabOnPinDropArea(t, { drag, sameWindow, copy, expected, expectedSource }) {
+  const destination = t.windowId;
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!sameWindow)
+    await openSidebar(t);
+  await t.openTabs(`
+    D index=99
+      E index=99
+  `, { verify: false });
+  if (drag == 'D')
+    await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+  t.windowId = destination;
+  await t.sleep(1000);
+  const count = (await t.tabs()).length;
+
+  await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, drag) },
+    hover:    PIN_DROP_HOVER,
+    to:       '#pinned-tabs-container',
+    ...(copy ? { dropEffect: 'copy', init: { ctrlKey: true } } : {}),
+  });
+  if (copy)
+    await t.waitFor(() => t.tabs(), tabs => tabs.length > count, 5000);
+  await t.sleep(1000);
+
+  await assertWindows(t, [
+    [destination, expected],
+    ...(sameWindow ? [] : [[source, expectedSource]]),
+  ], { originals });
+}
+testDropTabOnPinDropArea.params = {
+  'a tab in the same window':          { sameWindow: true, drag: 'C', expected: 'C! A B D E^D' },
+  'a tree in the same window':         { sameWindow: true, drag: 'D', expected: 'D! E! A B C' },
+  'a tree from another window':        { drag: 'D', expected: 'D! E! A B C', expectedSource: '' },
+  'a tab copied in the same window':   { sameWindow: true, copy: true, drag: 'C', expected: "C'! A B C D E^D" },
+  'a tree copied from another window': { copy: true, drag: 'D', expected: "D'! E'! A B C", expectedSource: 'D E^D' },
+};
 
 // A pinned tab dragged above pinned tabs in the same window must be kept pinned.
 export async function testDropPinnedTabAbovePinnedTabs(t) {
