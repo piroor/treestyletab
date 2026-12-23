@@ -41,6 +41,36 @@ export async function testDropTabAboveTab(t) {
   `);
 }
 
+export async function testDragTabSelectedWithPinnedTab(t) {
+  await t.openTabs(`
+    P pinned
+    Q pinned
+  `, { verify: false });
+  await t.openTabs(`
+    A index=99
+    B index=99
+    C index=99
+    D index=99
+  `, { verify: false });
+  const current = await t.tabs();
+  await t.api('tabs.highlight', {
+    windowId: t.windowId,
+    // the first one is activated
+    tabs:     ['C', 'D', 'Q'].map(name => current.find(tab => tab.id == t.id(name)).index),
+    populate: false,
+  });
+  await t.sleep(500);
+
+  await t.drag(await t.tabPoint('C'), await t.tabPoint('A', { at: 0.15 }));
+
+  const getResult = async () => (await t.tabs())
+    .filter(tab => !!t.nameOf(tab.id))
+    .map(tab => `${t.nameOf(tab.id)}${tab.pinned ? '!' : ''}${tab.highlighted ? '*' : ''}`)
+    .join(' ');
+  const expected = 'P! Q! C* D* A B';
+  assert.strictEqual(await t.waitFor(getResult, result => result == expected, 5000), expected);
+}
+
 export async function testDropTabWithControlKey(t) {
   await t.openTabs(TABS);
   const count = (await t.tabs()).length;

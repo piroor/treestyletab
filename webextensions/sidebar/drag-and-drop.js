@@ -177,7 +177,8 @@ function getDraggedItemsFromOneItem(item, { asTree } = {}) {
     return [item];
   }
   if (item.$TST.multiselected) {
-    return Tab.getSelectedTabs(item.windowId);
+    // Pinned tabs and others are not dragged together, like on Firefox.
+    return Tab.getSelectedTabs(item.windowId).filter(tab => tab.pinned == item.pinned);
   }
   const mainTab = item.$TST.mainSplitViewTab;
   const subTab  = item.$TST.subSplitViewTab;
@@ -1014,6 +1015,17 @@ function onDragStart(event, options = {}) {
   }
 
   EventUtils.cancelHandleMousedown();
+
+  // Firefox unselects tabs not dragged together with the grabbed one. The
+  // first tab becomes active if the active one is unselected.
+  if (item.$TST.multiselected &&
+      Tab.getSelectedTabs(item.windowId).some(tab => tab.pinned != item.pinned)) {
+    BackgroundConnection.sendMessage({
+      type:                          Constants.kCOMMAND_HIGHLIGHT_TABS,
+      tabIds:                        [item, ...dragData.tabs.filter(tab => tab.id != item.id)].map(tab => tab.id),
+      inheritToCollapsedDescendants: false,
+    });
+  }
 
   mDraggingOnSelfWindow = true;
   mDraggingOnDraggedItems = true;

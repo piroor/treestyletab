@@ -1280,3 +1280,94 @@ export async function testDropNativeTabOnCounter(t, { at, link = false, known = 
     'a link':               { at: 0.5, link: true, known: false, expected: opened },
   };
 }
+
+// Only tabs which are pinned or not like the grabbed one are dragged, and others
+// are unselected, like on the tab bar of Firefox.
+export async function testDragPinnedAndUnpinnedTabs(t, { grab, to, at = 0.5, active = 'D', highlighted = 'D E P', toAnotherWindow, expected, expectedSelection, expectedSource }) {
+  const source = t.windowId;
+  await t.openTabs(`
+    P pinned
+    Q pinned
+  `, { verify: false });
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+    G index=99
+    H index=99
+    I index=99
+  `, { verify: false });
+  const groupNames = new Map();
+  for (const [name, members] of Object.entries({ R: 'F', S: 'G H I' })) {
+    groupNames.set(await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: source } }), name);
+  }
+  const [headerGroup, collapsedGroup] = [...groupNames.keys()];
+  await t.api('tabs.update', t.id(active), { active: true });
+  if (to == 'counter')
+    await t.api('tabGroups.update', collapsedGroup, { collapsed: true });
+  const current = await t.tabs();
+  await t.api('tabs.highlight', {
+    windowId: source,
+    // the first one is activated
+    tabs:     [active, ...highlighted.split(' ').filter(name => name != active)].map(name => current.find(tab => tab.id == t.id(name)).index),
+    populate: false,
+  });
+
+  let destination = source;
+  if (toAnotherWindow) {
+    destination = await t.openWindow({});
+    t.windowId = destination;
+    await openSidebar(t);
+    await t.openTabs(`
+      X
+      Y
+    `);
+    t.windowId = source;
+  }
+  await t.sleep(500);
+  const originals = new Map([...t.ids]);
+
+  await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, grab) },
+    windowId: destination,
+    to:       to == 'counter' ? 'tab-item[type="group-collapsed-members-counter"] tab-item-substance' :
+      to == 'header' ? `#group-${headerGroup} tab-item-substance` :
+        substance(t, to),
+    at,
+  });
+  await t.sleep(1000);
+
+  const describe = windowId => describeTabs(t, windowId, { originals, groupNames });
+  const describeSelection = async () => {
+    const result = [];
+    for (const windowId of new Set([source, destination])) {
+      const tabs = (await t.tabs(windowId)).filter(tab => tab.highlighted);
+      result.push(tabs.map(tab => `${[...originals].find(([_name, id]) => id == tab.id)?.[0] || '(another)'}${tab.active ? '*' : ''}`).join(' '));
+    }
+    return result.join(' / ');
+  };
+  const getResult = async () => [
+    await describe(destination),
+    await describeSelection(),
+    ...(toAnotherWindow ? [await describe(source)] : []),
+  ];
+  await assertResult(t, getResult, [expected, expectedSelection, ...(toAnotherWindow ? [expectedSource] : [])]);
+}
+{
+  const rest = 'F@R G@S H@S I@S';
+  testDragPinnedAndUnpinnedTabs.params = {
+    'grabbing a tab, between tabs':              { grab: 'D', to: 'B', at: 0.1, expected: `P! Q! A D E B C ${rest}`, expectedSelection: 'D* E' },
+    'grabbing a tab, on a tab':                  { grab: 'D', to: 'B', expected: `P! Q! A B D^B E^B C ${rest}`, expectedSelection: 'D* E' },
+    'grabbing a tab, on a group header':         { grab: 'D', to: 'header', expected: 'P! Q! A B C F@R D@R E@R G@S H@S I@S', expectedSelection: 'D*' },
+    // the active tab of the collapsed group is selected together
+    'grabbing a tab, on the counter':            { grab: 'D', to: 'counter', active: 'H', highlighted: 'D H P', expected: 'P! Q! A B C E F@R G@S I@S D@S H@S', expectedSelection: 'H*' },
+    'grabbing a tab, to another window':         { grab: 'D', to: 'Y', at: 0.9, toAnotherWindow: true, expected: 'X Y D E', expectedSelection: 'F* / D*', expectedSource: `P! Q! A B C ${rest}` },
+    'grabbing a tab, to the pinned area':        { grab: 'D', to: 'Q', at: 0.9, expected: `P! Q! D! E! A B C ${rest}`, expectedSelection: 'D* E' },
+    // the grabbed tab becomes active, because the active one is unselected
+    'grabbing a pinned tab, between tabs':       { grab: 'P', to: 'B', at: 0.1, expected: `Q! A P B C D E ${rest}`, expectedSelection: 'P*' },
+    'grabbing a pinned tab, on a tab':           { grab: 'P', to: 'B', expected: `Q! A B P^B C D E ${rest}`, expectedSelection: 'P*' },
+    'grabbing a pinned tab, on a group header':  { grab: 'P', to: 'header', expected: 'Q! A B C D E F@R P@R G@S H@S I@S', expectedSelection: 'P*' },
+    'grabbing a pinned tab, to another window':  { grab: 'P', to: 'Y', at: 0.9, toAnotherWindow: true, expected: 'X Y P', expectedSelection: '(another)* / P*', expectedSource: `Q! A B C D E ${rest}` },
+    'grabbing a pinned tab, to the pinned area': { grab: 'P', to: 'Q', at: 0.9, expected: `Q! P! A B C D E ${rest}`, expectedSelection: 'P*' },
+  };
+}
