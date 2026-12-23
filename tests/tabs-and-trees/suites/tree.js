@@ -317,3 +317,86 @@ export async function testMoveTabsWithClosedReferenceTab(t) {
     ['A', 'X', 'B']
   );
 }
+
+// Tabs which were not duplicated or moved must be forgotten. Otherwise tabs
+// opened later are treated as ones opened by TST, and their opener is ignored.
+// "A" is in the destination window, and "D" and "E" are in the source.
+export async function testNewTabsAfterMoveTabs(t, { sameWindow, duplicate, fail = [], closeCopy, failMove, closeBeforeMove, moved }) {
+  const destination = t.windowId;
+  await t.openTabs('A', { verify: false });
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+  `, { verify: false });
+  t.windowId = destination;
+  await t.sleep(t.timings.tabBunchesDetectionDelayOnNewWindow);
+
+  if (fail.length > 0)
+    await t.command('failAPICall', { method: 'tabs.duplicate', firstArg: t.idsOf(fail) });
+  if (closeCopy)
+    await t.command('closeTabOnAPICall', { method: 'tabs.duplicate', firstArg: t.id(closeCopy), closeResult: true });
+  if (failMove)
+    await t.command('failAPICall', { method: 'tabs.move' });
+  if (closeBeforeMove)
+    await t.command('closeTabOnAPICall', { method: 'tabs.move', closeId: t.id(closeBeforeMove) });
+
+  const result = await t.command('moveTabs', { tabIds: t.idsOf(['D', 'E']), windowId: destination, duplicate });
+  if (!failMove && !closeBeforeMove)
+    assert.strictEqual(result.ids?.length, moved, result.error);
+  await t.settle();
+
+  const none = { positioned: 0, orphan: 0, duplicating: 0, duplicatingIds: 0, attached: 0, detached: 0 };
+  for (const [windowId, opener] of [[destination, 'A'], [source, sameWindow ? 'A' : 'F']]) {
+    assert.deepStrictEqual(await t.command('pendingTabs', { windowId }), none);
+    t.windowId = windowId;
+    const names = [`${opener}1`, `${opener}2`];
+    for (const name of names) {
+      await t.open(name, { openerTabId: t.id(opener), active: false, url: `about:blank?${name}` });
+      await t.settle();
+    }
+    await assertProperties(t, names, 'parentId', [t.id(opener), t.id(opener)], `children of ${opener}`);
+    if (sameWindow)
+      break;
+  }
+}
+testNewTabsAfterMoveTabs.params = (() => {
+  const duplicate = true;
+  return Object.fromEntries([false, true].flatMap(sameWindow => Object.entries({
+    'duplicated':                   { duplicate, moved: 2 },
+    'the first one not duplicated': { duplicate, fail: ['D'], moved: 1 },
+    'the last one not duplicated':  { duplicate, fail: ['E'], moved: 1 },
+    'nothing duplicated':           { duplicate, fail: ['D', 'E'], moved: 0 },
+    'a copy closed':                { duplicate, closeCopy: 'D', moved: 1 },
+    ...(sameWindow ? {} : {
+      'moved':                            { moved: 2 },
+      'the movement failed':              { failMove: true },
+      'the movement of copies failed':    { duplicate, failMove: true },
+      'a tab closed before the movement': { closeBeforeMove: 'D' },
+    }),
+  }).map(([name, params]) => [`${name}${sameWindow ? ' in the same window' : ''}`, { ...params, sameWindow }])));
+})();
+
+// Tabs moved after they are duplicated must not be treated as moved by TST.
+export async function testMoveOriginalTabAfterDuplicatedToAnotherWindow(t) {
+  const destination = t.windowId;
+  const source = await t.openWindow({});
+  t.windowId = source;
+  await t.openTabs(`
+    D index=99
+      E index=99
+      F index=99
+  `);
+  await t.command('moveTabs', { tabIds: t.idsOf(['D']), windowId: destination, duplicate: true });
+  await t.settle();
+  await t.api('tabs.move', t.id('D'), { windowId: destination, index: -1 });
+  await t.settle({ quiet: 1000 });
+  const tabs = await t.tabs();
+  // the first child is promoted, like when it is moved without duplication
+  assert.deepStrictEqual(
+    ['E', 'F'].map(name => t.nameOf(tabs.find(tab => tab.id == t.id(name)).parentId) || ''),
+    ['', 'E']
+  );
+}

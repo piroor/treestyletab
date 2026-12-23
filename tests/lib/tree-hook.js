@@ -268,13 +268,16 @@ export const commands = {
     });
   },
   // Makes calls of an API method for a tab fail, like ones for a tab which
-  // Firefox cannot operate.
+  // Firefox cannot operate. An array can be given to "firstArg" to make calls
+  // for multiple tabs fail, and the first call fails without it.
   async failAPICall({ method, firstArg }) {
+    const remaining = new Set([].concat(firstArg));
     stubAPI(method, async (args, { original, restore }) => {
-      if (args[0] !== firstArg)
+      if (firstArg !== undefined && !remaining.delete(args[0]))
         return original();
-      restore();
-      throw new Error(`Invalid tab ID: ${firstArg}`);
+      if (firstArg === undefined || remaining.size == 0)
+        restore();
+      throw new Error(`Invalid tab ID: ${args[0]}`);
     });
   },
   // Reproduces moments in which the group and its members are inconsistent,
@@ -385,6 +388,36 @@ export const commands = {
       broadcast:           true,
     });
     return moved.map(tab => tab.id);
+  },
+  // Moves or duplicates tabs to a window, or to a new window without "windowId".
+  async moveTabs({ tabIds, windowId, duplicate }) {
+    const tabs = tabIds.map(id => Tab.get(id));
+    try {
+      const moved = windowId ?
+        await Tree.moveTabs(tabs, {
+          destinationWindowId: windowId,
+          duplicate,
+          broadcast:           true,
+        }) :
+        await Tree.openNewWindowFromTabs(tabs, { duplicate, broadcast: true });
+      return { ids: moved.map(tab => tab.id) };
+    }
+    catch(error) {
+      return { error: error.message };
+    }
+  },
+  // states TST keeps about tabs expected to be opened or moved by itself
+  async pendingTabs({ windowId }) {
+    const TabsStore = await import('/common/tabs-store.js');
+    const win = TabsStore.windows.get(windowId);
+    return {
+      positioned:     win.toBeOpenedTabsWithPositions,
+      orphan:         win.toBeOpenedOrphanTabs,
+      duplicating:    win.duplicatingTabsCount,
+      duplicatingIds: win.duplicatingSourceTabIds.length,
+      attached:       win.toBeAttachedTabs.size,
+      detached:       win.toBeDetachedTabs.size,
+    };
   },
   // records arguments of calls of an API method
   async recordAPICalls({ method }) {

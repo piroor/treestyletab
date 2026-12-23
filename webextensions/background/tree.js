@@ -1496,6 +1496,30 @@ browser.runtime.getBrowserInfo().then(browserInfo => {
     mSlowDuplication = true;
 });
 
+// Tabs which are not opened or attached as expected must be forgotten, otherwise
+// tabs opened later are treated as ones opened by TST and their openers are
+// ignored.
+function forgetExpectedTabs(win, count) {
+  // tabs opened by others can be counted as expected ones while waiting
+  win.toBeOpenedTabsWithPositions = Math.max(0, win.toBeOpenedTabsWithPositions - count);
+  win.toBeOpenedOrphanTabs = Math.max(0, win.toBeOpenedOrphanTabs - count);
+}
+
+function forgetFailedDuplications(win, { requestedIds, failedIds }) {
+  forgetExpectedTabs(win, failedIds.length);
+  win.duplicatingTabsCount = Math.max(0, win.duplicatingTabsCount - failedIds.length);
+  const queue = win.duplicatingSourceTabIds;
+  for (const id of failedIds) {
+    let index = queue.indexOf(id);
+    // A copy of another tab has taken it already, so one of those left for
+    // the succeeded copies will never be taken.
+    if (index < 0)
+      index = queue.findLastIndex(queuedId => requestedIds.includes(queuedId));
+    if (index > -1)
+      queue.splice(index, 1);
+  }
+}
+
 export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {}) {
   tabs = tabs.filter(TabsStore.ensureLivingItem);
   if (tabs.length == 0)
@@ -1536,15 +1560,19 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
   if (isAcrossWindows || duplicate) {
     if (mSlowDuplication)
       UserOperationBlocker.blockIn(windowId, { throbber: true });
+    let win;
+    // tabs moved to the destination window, which are copies for duplication
+    let attachedIds = new Set();
     try {
-      let win;
       const prepareWindow = () => {
         win = Window.track(destinationWindowId);
         if (isAcrossWindows) {
           win.toBeOpenedTabsWithPositions += tabs.length;
           win.toBeOpenedOrphanTabs += tabs.length;
-          for (const tab of tabs) {
-            win.toBeAttachedTabs.add(tab.id);
+          if (!duplicate) { // copies are moved instead of the originals
+            for (const tab of tabs) {
+              win.toBeAttachedTabs.add(tab.id);
+            }
           }
         }
       };
@@ -1574,7 +1602,8 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
             sourceWindow.duplicatingTabsCount += tabs.length;
             sourceWindow.duplicatingSourceTabIds.push(...movedTabIds);
           }
-          if (isAcrossWindows) {
+          if (isAcrossWindows &&
+              !duplicate) {
             for (const tab of tabs) {
               sourceWindow.toBeDetachedTabs.add(tab.id);
             }
@@ -1598,6 +1627,10 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
               return tabs;
             });
             const duplicatedTabs = await promisedDuplicatedTabs;
+            forgetFailedDuplications(sourceWindow, {
+              requestedIds: movedTabIds,
+              failedIds:    movedTabIds.filter((_id, index) => !duplicatedTabs[index]),
+            });
             if (mSlowDuplication)
               UserOperationBlocker.setProgress(50, windowId);
             // Tabs can fail to be duplicated, and copies can be closed already.
@@ -1664,6 +1697,7 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
           windowId: destinationWindowId,
           index:    toIndex
         });
+        attachedIds = new Set(movedTabs.map(tab => tab.id));
         if (temporaryFocusHolderTab) {
           const leftTabsInSourceWindow = await browser.tabs.query({ windowId });
           if (leftTabsInSourceWindow.length == 1)
@@ -1736,6 +1770,18 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
       throw e;
     }
     finally {
+      // Some or all tabs can be lost or fail to be moved.
+      if (isAcrossWindows && win) {
+        forgetExpectedTabs(win, tabs.length - attachedIds.size);
+        if (!duplicate) {
+          for (const tab of tabs) {
+            if (attachedIds.has(tab.id))
+              continue;
+            win.toBeAttachedTabs.delete(tab.id);
+            TabsStore.windows.get(windowId)?.toBeDetachedTabs.delete(tab.id);
+          }
+        }
+      }
       if (mSlowDuplication)
         UserOperationBlocker.unblockIn(windowId, { throbber: true });
     }
