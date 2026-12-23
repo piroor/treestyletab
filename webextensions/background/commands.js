@@ -981,10 +981,14 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
     insertAfter = groupEndingAtDroppedPosition.$TST.lastMember;
   }
   else if (groupId && droppedBefore?.type != TreeItem.TYPE_GROUP) {
+    // A group is moved to the far side of the target to be avoided. Indices of
+    // different windows cannot be compared, so a group of another window is
+    // placed above the target like on the tab bar of Firefox.
+    const isDraggedGroupAbove = target => group.windowId == target.windowId && firstMember.index < target.index;
     if (groupId != group.id) {
       const dropTargetGroup = TabGroup.get(groupId);
       const dropTargetFirstMember = dropTargetGroup.$TST.firstMember;
-      if (firstMember.index < dropTargetFirstMember.index) {
+      if (isDraggedGroupAbove(dropTargetFirstMember)) {
         log('performNativeTabGroupItemDragDrop: dropping into another group, move to below the target group');
         insertAfter = dropTargetGroup.$TST.lastMember;
         if (insertAfter) {
@@ -1005,7 +1009,7 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
               droppedAfter.$TST.rootTab == droppedAfter.$TST.unsafeNextTab?.$TST.rootTab)) {
       const root = (droppedOn || droppedBefore || droppedAfter).$TST.rootTab;
       if (root) {
-        if (firstMember.index < root.index) {
+        if (isDraggedGroupAbove(root)) {
           log('performNativeTabGroupItemDragDrop: dropping into ungrouped tree, move to below the target tree');
           insertAfter = root.$TST.lastDescendant || root;
           if (insertAfter) {

@@ -921,9 +921,14 @@ testDropTreeWithTabClosedWhileDragging.params = {
   'all of them':                       { closed: 'D E F', to: 'A', at: 0.1, expected: 'P! A B C' },
 };
 
+// Tabs of another window, with the dragged ones at indices smaller or larger
+// than ones of the destination.
+const EARLIER_TABS = 'X\nY';
+const LATER_TABS = 'S\nT\nU\nV\nW\nZ\nX\nY';
+
 // Dropping a tab group next to another group must not move it away from the
 // position. Only positions in the middle of a group are avoided.
-export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG\nH\nI', split, groups, collapsedTree, activeTab, collapsedGroup, drag = 'G', to, at, expected }) {
+export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG\nH\nI', split, groups, collapsedTree, activeTab, collapsedGroup, drag = 'G', sourceTabs = LATER_TABS, to, at, expected }) {
   const destination = t.windowId;
   const groupNames = new Map();
   const groupIds = new Map();
@@ -950,9 +955,7 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
   if (source != destination) {
     t.windowId = source;
     await openSidebar(t);
-    // TST compares indices in different windows, so the dragged tabs must be
-    // placed after the destination to reproduce the problem.
-    await t.openTabs('S\nT\nU\nV\nX\nY', { verify: false });
+    await t.openTabs(sourceTabs, { verify: false });
     await group(drag, 'X Y');
     t.windowId = destination;
   }
@@ -981,7 +984,7 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
     const tabs = await t.tabs();
     // the ID of a group is changed when it is moved across windows
     const moved = source != destination && tabs.find(tab => tab.id == t.id('X'));
-    if (moved)
+    if (moved && !groupNames.has(moved.groupId))
       groupNames.set(moved.groupId, drag);
     return {
       tabs:        await describeTabs(t, destination, { groupNames }),
@@ -1051,6 +1054,41 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
     'below the first tab of a group, from above': { groups: GPH, to: 'F', at: 0.9, expected: belowP },
     'above the last tab of a group, from above':  { groups: GPH, to: 'G', at: 0.1, expected: belowP },
   };
+  const otherWindow = { tabs: 'D\nE\nF\nG', groups: { P: 'D E', H: 'F G' } };
+  const aboveDestination = 'A B C X@G Y@G D@P E@P F@H G@H';
+  const collapsedTarget = { tabs: 'D\nE\nF\nG\nH', groups: { P: 'D E F', H: 'G H' }, collapsedGroup: 'P', activeTab: 'E' };
+  const tree = { tabs: 'D\n  E\n  F\nG', groups: {} };
+  const aboveTree = 'A B C X@G Y@G D E^D F^D G';
+  const merged = { ...otherWindow, to: '#P', at: 0.5, expected: 'A B C D@P E@P X@P Y@P F@H G@H' };
+  for (const [label, sourceTabs] of [['with smaller indices', EARLIER_TABS], ['with larger indices', LATER_TABS]]) {
+    Object.assign(testDropTabGroupNextToAnotherGroup.params, {
+      [`below the first tab of a group, from another window ${label}`]:            { ...otherWindow, sourceTabs, to: 'D', at: 0.9, expected: aboveDestination },
+      [`above the last tab of a group, from another window ${label}`]:             { ...otherWindow, sourceTabs, to: 'E', at: 0.1, expected: aboveDestination },
+      [`above the first tab of a group, from another window ${label}`]:            { ...otherWindow, sourceTabs, to: 'D', at: 0.1, expected: aboveDestination },
+      [`above the active tab of a collapsed group, from another window ${label}`]: {
+        ...collapsedTarget, sourceTabs, to: 'E', at: 0.1, expected: 'A B C X@G Y@G D@P E@P F@P G@H H@H',
+      },
+      [`below a child of a tree, from another window ${label}`]: { ...tree, sourceTabs, to: 'E', at: 0.9, expected: aboveTree },
+      [`above a child of a tree, from another window ${label}`]: { ...tree, sourceTabs, to: 'F', at: 0.1, expected: aboveTree },
+      [`onto a header, from another window ${label}`]:           { ...merged, sourceTabs },
+    });
+  }
+  Object.assign(testDropTabGroupNextToAnotherGroup.params, {
+    'below a child of a tree, from below': {
+      tabs:     'D\n  E\n  F\nG\nH',
+      groups:   { G: 'G H' },
+      to:       'E',
+      at:       0.9,
+      expected: 'A B C G@G H@G D E^D F^D',
+    },
+    'above a child of a tree, from above': {
+      tabs:     'D\nE\nF\n  G\n  H',
+      groups:   { G: 'D E' },
+      to:       'H',
+      at:       0.1,
+      expected: 'A B C F G^F H^F D@G E@G',
+    },
+  });
 }
 
 // The counter of collapsed members must not accept a tab nor a tab group dragged
