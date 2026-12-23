@@ -1278,7 +1278,7 @@ export async function testDropTabOnCounter(t, { tabs = 'D\nE\nF\nG\nH\nI', colla
 
 // Tabs dragged from the tab bar of Firefox don't have the drag data of TST, only
 // the URL of the tab.
-export async function testDropNativeTabOnCounter(t, { at, link = false, known = true, tabUrl = url => url, droppedUrl = url => url, expected }) {
+export async function testDropNativeTabOnCounter(t, { at, link = false, known = true, tabUrl = url => url, droppedUrl = url => url, pinned = false, onHeader = false, expected }) {
   const destination = t.windowId;
   // to give a URL with a port
   const server = http.createServer((request, response) => response.end());
@@ -1297,14 +1297,15 @@ export async function testDropNativeTabOnCounter(t, { at, link = false, known = 
   // Firefox activates a tab on starting to drag it
   t.windowId = await t.openWindow({});
   await t.openTabs('X', { urls: { X: tabUrl(url) }, verify: false });
-  await t.api('tabs.update', t.id('X'), { active: true });
+  await t.api('tabs.update', t.id('X'), { active: true, pinned });
   t.windowId = destination;
   await t.sleep(1000); // wait until it is loaded
   const existingIds = new Set((await t.tabs()).map(tab => tab.id));
 
   const dropped = known ? droppedUrl(tabUrl(url)) : url.replace('native', 'unknown');
   await drop(t, {
-    to:         'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
+    to: onHeader ? `#group-${groupId} tab-item-substance` :
+      'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
     at,
     ...(link ? { data: { 'text/uri-list': dropped } } : { internalData: { 'text/x-moz-text-internal': dropped } }),
     dropEffect: 'link',
@@ -1327,18 +1328,20 @@ export async function testDropNativeTabOnCounter(t, { at, link = false, known = 
   const moved = 'A B C D@P E@P F@P X@P G';
   const opened = 'A B C D@P E@P F@P new@P G';
   testDropNativeTabOnCounter.params = {
-    'a tab, on the top':    { at: 0.1, expected: moved },
-    'a tab, on the middle': { at: 0.5, expected: moved },
-    'a tab, on the bottom': { at: 0.9, expected: moved },
+    'a tab, on the top':           { at: 0.1, expected: moved },
+    'a tab, on the middle':        { at: 0.5, expected: moved },
+    'a tab, on the bottom':        { at: 0.9, expected: moved },
     // like a tab of another profile
-    'an unknown tab':       { at: 0.5, known: false, expected: opened },
+    'an unknown tab':              { at: 0.5, known: false, expected: opened },
     // the same URL except the port is not of the tab
-    'another port':         { at: 0.5, droppedUrl: url => url.replace(/:\d+/, ':1'), expected: opened },
-    'without the port':     { at: 0.5, droppedUrl: url => url.replace(/:\d+/, ''), expected: opened },
-    'another fragment':     { at: 0.5, droppedUrl: url => `${url}#x`, expected: moved },
-    'a tab with fragment':  { at: 0.5, tabUrl: url => `${url}#x`, expected: moved },
-    'an about: page':       { at: 0.5, tabUrl: () => 'about:blank?native', expected: moved },
-    'a link':               { at: 0.5, link: true, known: false, expected: opened },
+    'another port':                { at: 0.5, droppedUrl: url => url.replace(/:\d+/, ':1'), expected: opened },
+    'without the port':            { at: 0.5, droppedUrl: url => url.replace(/:\d+/, ''), expected: opened },
+    'another fragment':            { at: 0.5, droppedUrl: url => `${url}#x`, expected: moved },
+    'a tab with fragment':         { at: 0.5, tabUrl: url => `${url}#x`, expected: moved },
+    'an about: page':              { at: 0.5, tabUrl: () => 'about:blank?native', expected: moved },
+    'a pinned tab':                { at: 0.5, pinned: true, expected: moved },
+    'a pinned tab, on the header': { at: 0.5, pinned: true, onHeader: true, expected: moved },
+    'a link':                      { at: 0.5, link: true, known: false, expected: opened },
   };
 }
 
@@ -1564,3 +1567,108 @@ testDropGroupOnInconsistentGroup.params = {
   'above a member of an emptied group':   { state: 'emptied', to: 'E', at: 0.1, expected: 'A B C G@R H@R I' },
   'on the header of an emptied group':    { state: 'emptied', to: 'header', at: 0.5, expected: 'A B C G@R H@R I' },
 };
+
+// Tabs dragged from the tab bar of Firefox are pinned or unpinned at the same
+// positions as tabs dragged in the sidebar.
+export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, pinned, to, at, atX, onlyPinned, bundled, expected }) {
+  const url = 'about:blank?X';
+  const destination = bundled ? await t.openWindow({}) : t.windowId;
+  t.windowId = destination;
+  await t.openTabs('P pinned', { verify: false });
+  if (onlyPinned) {
+    const others = (await t.tabs()).filter(tab => !tab.pinned).map(tab => tab.id);
+    await t.api('tabs.update', t.id('P'), { active: true });
+    await t.api('tabs.remove', others);
+  }
+  if (bundled) {
+    await t.configure({ autoGroupNewTabsFromPinned: true });
+    await t.openAll(['Q', 'R'].map(name => [name, { openerTabId: t.id('P'), url: `about:blank?${name}`, active: false }]), { parallel: true });
+    const groupTab = await t.waitFor(async () => (await t.tabs()).find(tab => tab.url.includes('group-tab')), tab => !!tab, 5000);
+    t.ids.set('GT', groupTab.id);
+    await openSidebar(t);
+  }
+
+  const source = await t.openWindow({});
+  t.windowId = source;
+  await openSidebar(t);
+  await t.openTabs('X', { urls: { X: url }, verify: false });
+  await t.api('tabs.update', t.id('X'), { active: true, pinned });
+  t.windowId = destination;
+  await t.sleep(1000);
+
+  await drop(t, {
+    ...(native ?
+      { internalData: { 'text/x-moz-text-internal': url }, dropEffect: 'link' } :
+      { dragFrom: { windowId: source, selector: substance(t, 'X') } }),
+    to: to == 'blank' ? '#tabbar' : substance(t, to),
+    at,
+    atX,
+  });
+  await t.sleep(1000);
+
+  const originals = bundled ? new Map([...t.ids].filter(([name]) => !['A', 'B', 'C'].includes(name))) : t.ids;
+  await assertWindows(t, [[destination, expected]], { originals });
+}
+testDropTabToPinnedOrUnpinnedPosition.params = Object.fromEntries(Object.entries({
+  'a pinned tab, at the left of a pinned tab':      { pinned: true, to: 'P', atX: 0.1, expected: 'X! P! A B C' },
+  'a pinned tab, at the middle of a pinned tab':    { pinned: true, to: 'P', expected: 'P! X! A B C' },
+  'a pinned tab, at the right of a pinned tab':     { pinned: true, to: 'P', atX: 0.9, expected: 'P! X! A B C' },
+  'a pinned tab, above the first unpinned tab':     { pinned: true, to: 'A', at: 0.1, expected: 'P! X A B C' },
+  'a pinned tab, on a tab':                         { pinned: true, to: 'B', expected: 'P! A B X^B C' },
+  'a pinned tab, below the last tab':               { pinned: true, to: 'blank', at: 0.95, expected: 'P! A B C X' },
+  'a pinned tab, below pinned tabs':                { pinned: true, to: 'blank', at: 0.95, onlyPinned: true, expected: 'P! X' },
+  'an unpinned tab, at the left of a pinned tab':   { pinned: false, to: 'P', atX: 0.1, expected: 'X! P! A B C' },
+  'an unpinned tab, at the middle of a pinned tab': { pinned: false, to: 'P', expected: 'P! X! A B C' },
+  'an unpinned tab, at the right of a pinned tab':  { pinned: false, to: 'P', atX: 0.9, expected: 'P! X! A B C' },
+  'an unpinned tab, above the first unpinned tab':  { pinned: false, to: 'A', at: 0.1, expected: 'P! X A B C' },
+  'an unpinned tab, below pinned tabs':             { pinned: false, to: 'blank', at: 0.95, onlyPinned: true, expected: 'P! X' },
+  'an unpinned tab, on a bundled group tab':        { pinned: false, to: 'P', bundled: true, expected: 'P! GT Q^GT R^GT X^GT' },
+}).flatMap(([name, params]) => [false, true].map(native => [`${name}${native ? ', from the tab bar' : ''}`, { ...params, native }])));
+
+// Nothing is changed when tabs are dragged from the tab bar of Firefox across
+// private browsing.
+export async function testDropNativeTabAcrossPrivateBrowsing(t, { fromPrivate, grouped, pinned, to }) {
+  await t.device.grantPermissions(['internal:privateBrowsingAllowed']);
+  const url = 'about:blank?X';
+  const source = await t.openWindow(fromPrivate ? { incognito: true } : {});
+  const destination = await t.openWindow(fromPrivate ? {} : { incognito: true });
+  const groupNames = new Map();
+
+  t.windowId = source;
+  await t.openTabs('X\nY', { urls: { X: url }, verify: false });
+  if (grouped)
+    groupNames.set(await t.api('tabs.group', { tabIds: t.idsOf(['X', 'Y']), createProperties: { windowId: source } }), 'S');
+  await t.api('tabs.update', t.id('X'), { active: true, ...(pinned ? { pinned } : {}) });
+
+  t.windowId = destination;
+  await openSidebar(t);
+  await t.openTabs(`
+    P pinned
+  `, { verify: false });
+  await t.openTabs(`
+    D index=99
+    E index=99
+  `, { verify: false });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['D', 'E']), createProperties: { windowId: destination } });
+  groupNames.set(groupId, 'G');
+  await t.sleep(1000);
+
+  const describe = async () => [
+    await describeTabs(t, source, { groupNames }),
+    await describeTabs(t, destination, { groupNames }),
+  ];
+  const before = await describe();
+  await drop(t, {
+    to:           to == 'header' ? `#group-${groupId} tab-item-substance` : substance(t, to),
+    internalData: { 'text/x-moz-text-internal': url },
+    dropEffect:   'link',
+  });
+  await t.sleep(1500);
+
+  assert.deepStrictEqual(await describe(), before);
+}
+testDropNativeTabAcrossPrivateBrowsing.params = Object.fromEntries([true, false].flatMap(fromPrivate => Object.entries({
+  'a pinned tab on a tab':           { pinned: true, to: 'E' },
+  'an unpinned tab on a pinned tab': { to: 'P' },
+  'a grouped tab on a group header': { grouped: true, to: 'header' },
+}).map(([name, params]) => [`${fromPrivate ? 'from' : 'to'} a private window, ${name}`, { ...params, fromPrivate }])));

@@ -649,6 +649,10 @@ async function performTabsDragDrop(tabs, params) {
     shouldUnpin:         params.shouldUnpin,
   }));
 
+  // Abort before the dragged tabs are modified for the move.
+  if (isAcrossPrivateBrowsing(tabs, params.destinationWindowId))
+    return [];
+
   // Copied (or imported from another profile) tabs are newly created ones, so
   // the dragged tabs must be kept as is.
   const createsNewTabs = params.duplicate || params.import;
@@ -726,6 +730,12 @@ async function performTabsDragDrop(tabs, params) {
       .catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
   }
   return movedTabs;
+}
+
+// Basically tabs should not be moved between regular window and private browsing
+// window, so there are some codes to prevent such operations.
+function isAcrossPrivateBrowsing(tabs, destinationWindowId) {
+  return tabs[0].incognito != Tab.getFirstTab(destinationWindowId).incognito;
 }
 
 // Operations of performTabsDragDrop() done while the source window is blocked.
@@ -1136,9 +1146,8 @@ async function moveTabsWithStructure(tabs, params = {}) {
       params.insertAfter?.windowId ||
         windowId;
 
-  // Basically tabs should not be moved between regular window and private browsing window,
-  // so there are some codes to prevent such operations. This is for failsafe.
-  if (movedTabs[0].incognito != Tab.getFirstTab(destinationWindowId).incognito)
+  // This is for failsafe.
+  if (isAcrossPrivateBrowsing(movedTabs, destinationWindowId))
     return [];
 
   if (!params.import &&

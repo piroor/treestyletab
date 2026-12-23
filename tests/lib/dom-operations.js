@@ -55,7 +55,7 @@ export function dragElement(view, { selector, shadow, init }) {
 // source is dropped on outside of the window.
 // Events are separated by waits like actual operations, because TST records the
 // state of dragging with a delay.
-export async function dragAndDrop(view, { from, to, at = 0.5, data = {}, internalData, dropEffect = 'move', outside = false, init = {} }) {
+export async function dragAndDrop(view, { from, to, at = 0.5, atX = 0.5, data = {}, internalData, dropEffect = 'move', outside = false, init = {} }) {
   const source = from && view.document.querySelector(from);
   const destination = view.document.querySelector(to);
   const dataTransfer = new view.DataTransfer();
@@ -69,7 +69,7 @@ export async function dragAndDrop(view, { from, to, at = 0.5, data = {}, interna
       getData: { value: type => internalData[type] || '' },
     });
   const rect = destination.getBoundingClientRect();
-  const point = { clientX: rect.left + (rect.width / 2), clientY: rect.top + (rect.height * at) };
+  const point = { clientX: rect.left + (rect.width * atX), clientY: rect.top + (rect.height * at) };
   const dispatch = (element, type, position = {}) => {
     const event = new view.DragEvent(type, { bubbles: true, cancelable: true, composed: true, view, dataTransfer, ...position, ...init });
     element.dispatchEvent(event);
