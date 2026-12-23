@@ -445,7 +445,7 @@ function getDropAction(event) {
       info.dropPosition = kDROP_BEFORE;
       info.action       = action;
       info.pinsTabs     = info.pinsTabs || !!info.targetItem.pinned;
-      info.unpinsTabs   = true;
+      info.unpinsTabs   = !info.targetItem.pinned;
       if (info.draggedItem &&
           (info.draggedItem.pinned || info.targetItem.pinned)) {
         log('head: above the first tab');

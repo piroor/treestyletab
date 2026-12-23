@@ -1600,7 +1600,7 @@ export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, pinned,
     ...(native ?
       { internalData: { 'text/x-moz-text-internal': url }, dropEffect: 'link' } :
       { dragFrom: { windowId: source, selector: substance(t, 'X') } }),
-    to: to == 'blank' ? '#tabbar' : substance(t, to),
+    to: { blank: '#tabbar', pinnedArea: '#pinned-tabs-container' }[to] || substance(t, to),
     at,
     atX,
   });
@@ -1609,7 +1609,14 @@ export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, pinned,
   const originals = bundled ? new Map([...t.ids].filter(([name]) => !['A', 'B', 'C'].includes(name))) : t.ids;
   await assertWindows(t, [[destination, expected]], { originals });
 }
+// Drops on the blank area next to pinned tabs are treated as ones above the first
+// unpinned tab. Ones above pinned tabs happen only if there is no visible
+// unpinned tab.
 testDropTabToPinnedOrUnpinnedPosition.params = Object.fromEntries(Object.entries({
+  'a pinned tab, next to pinned tabs':              { pinned: true, to: 'pinnedArea', atX: 0.9, expected: 'P! X A B C' },
+  'a pinned tab, above pinned tabs':                { pinned: true, to: 'blank', at: -0.02, onlyPinned: true, expected: 'X! P!' },
+  'an unpinned tab, next to pinned tabs':           { pinned: false, to: 'pinnedArea', atX: 0.9, expected: 'P! X A B C' },
+  'an unpinned tab, above pinned tabs':             { pinned: false, to: 'blank', at: -0.02, onlyPinned: true, expected: 'X! P!' },
   'a pinned tab, at the left of a pinned tab':      { pinned: true, to: 'P', atX: 0.1, expected: 'X! P! A B C' },
   'a pinned tab, at the middle of a pinned tab':    { pinned: true, to: 'P', expected: 'P! X! A B C' },
   'a pinned tab, at the right of a pinned tab':     { pinned: true, to: 'P', atX: 0.9, expected: 'P! X! A B C' },
@@ -1624,6 +1631,23 @@ testDropTabToPinnedOrUnpinnedPosition.params = Object.fromEntries(Object.entries
   'an unpinned tab, below pinned tabs':             { pinned: false, to: 'blank', at: 0.95, onlyPinned: true, expected: 'P! X' },
   'an unpinned tab, on a bundled group tab':        { pinned: false, to: 'P', bundled: true, expected: 'P! GT Q^GT R^GT X^GT' },
 }).flatMap(([name, params]) => [false, true].map(native => [`${name}${native ? ', from the tab bar' : ''}`, { ...params, native }])));
+
+// A pinned tab dragged above pinned tabs in the same window must be kept pinned.
+export async function testDropPinnedTabAbovePinnedTabs(t) {
+  await t.openTabs(`
+    P pinned
+    O pinned
+    N pinned
+  `, { verify: false });
+  const others = (await t.tabs()).filter(tab => !tab.pinned).map(tab => tab.id);
+  await t.api('tabs.update', t.id('P'), { active: true });
+  await t.api('tabs.remove', others);
+  await t.sleep(500);
+
+  await drop(t, { from: substance(t, 'N'), to: '#tabbar', at: -0.02 });
+
+  await assertWindows(t, [[t.windowId, 'N! P! O!']]);
+}
 
 // Nothing is changed when tabs are dragged from the tab bar of Firefox across
 // private browsing.
