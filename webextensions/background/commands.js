@@ -780,11 +780,15 @@ async function moveAndRegroupTabs(tabs, params, { nativeTabGroupId, nativeTabGro
   }
 
   if (createGroup) {
-    await NativeTabGroups.addTabsToGroup([params.droppedOn, ...tabsToBeGrouped], {
-      title:    '',
-      color:    params.nextGroupColor,
-      windowId: params.destinationWindowId,
-    });
+    // Don't create a group only with the dragged tabs, if the tab to create it
+    // with is closed before (here) or while (requiredTab) grouping.
+    if (params.droppedOn)
+      await NativeTabGroups.addTabsToGroup([params.droppedOn, ...tabsToBeGrouped], {
+        title:       '',
+        color:       params.nextGroupColor,
+        windowId:    params.destinationWindowId,
+        requiredTab: params.droppedOn,
+      }).catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
   }
   else if (nativeTabGroupId != -1 &&
            !isAcrossWindows) {

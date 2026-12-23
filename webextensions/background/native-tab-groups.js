@@ -48,7 +48,10 @@ async function addTabsToGroupInternal(tabs, groupIdOrProperties) {
   let groupId = typeof groupIdOrProperties == 'number' ? groupIdOrProperties : null;
   //tabs = SplitView.populateTabs(tabs);
   const tabsToGrouped = await filterTabsByNativeGroupId(tabs, nativeGroupId => nativeGroupId != groupId);
-  if (tabsToGrouped.length == 0) {
+  if (tabsToGrouped.length == 0 ||
+      // it can be closed just before grouping
+      (groupIdOrProperties?.requiredTab &&
+       !tabsToGrouped.includes(groupIdOrProperties.requiredTab))) {
     return groupId;
   }
 
@@ -90,13 +93,14 @@ async function addTabsToGroupInternal(tabs, groupIdOrProperties) {
       });
     }
     catch(error) {
+      // restore the tree detached to group tabs
+      await Tree.applyTreeStructureToTabs(tabsToGrouped, structure, {
+        broadcast: true
+      });
       if (!groupId ||
           !error.message.includes('No group with id'))
         throw error;
       log('addTabsToGroupInternal: the group has been removed ', groupId);
-      await Tree.applyTreeStructureToTabs(tabsToGrouped, structure, {
-        broadcast: true
-      });
       return -1;
     }
     // The timeout is a failsafe for missing notifications.

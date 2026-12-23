@@ -105,6 +105,18 @@ async function closeTab(tabId) {
   }
 }
 
+// Runs a task once, after a drop and before it is processed. "waitForTabs" given
+// to the task waits for the tabs related to the drop to be tracked.
+function interruptDragDrop(task) {
+  const waitUntilTracked = Tab.waitUntilTracked;
+  Tab.waitUntilTracked = async (...args) => {
+    if (!new Error().stack.includes('performTreeItemsDragDropWithMessage'))
+      return waitUntilTracked.apply(Tab, args);
+    Tab.waitUntilTracked = waitUntilTracked;
+    return task(() => waitUntilTracked.apply(Tab, args));
+  };
+}
+
 let mDragDropErrors = [];
 window.addEventListener('unhandledrejection', event => mDragDropErrors.push(String(event.reason)));
 
@@ -255,12 +267,8 @@ export const commands = {
   // the group is still tracked.
   async breakGroupOnDragDrop({ groupId, state }) {
     mDragDropErrors = [];
-    const waitUntilTracked = Tab.waitUntilTracked;
-    Tab.waitUntilTracked = async (...args) => {
-      if (!new Error().stack.includes('performTreeItemsDragDropWithMessage'))
-        return waitUntilTracked.apply(Tab, args);
-      Tab.waitUntilTracked = waitUntilTracked;
-      await waitUntilTracked.apply(Tab, args);
+    interruptDragDrop(async waitForTabs => {
+      await waitForTabs();
       const tabIds = (await browser.tabs.query({ groupId })).map(tab => tab.id);
       if (state == 'untracked') {
         await browser.tabs.ungroup(tabIds);
@@ -282,7 +290,7 @@ export const commands = {
         TabGroup.untrack = untrack;
         untrack.call(TabGroup, groupId);
       }, 500);
-    };
+    });
   },
   // Ungroups or closes members of a group after a drop, before it is processed,
   // or on the first call of the API "during" while it is processed. Errors
@@ -304,14 +312,17 @@ export const commands = {
       });
       return;
     }
-    const waitUntilTracked = Tab.waitUntilTracked;
-    Tab.waitUntilTracked = async (...args) => {
-      if (!new Error().stack.includes('performTreeItemsDragDropWithMessage'))
-        return waitUntilTracked.apply(Tab, args);
-      Tab.waitUntilTracked = waitUntilTracked;
+    interruptDragDrop(async waitForTabs => {
       await remove();
-      return waitUntilTracked.apply(Tab, args);
-    };
+      return waitForTabs();
+    });
+  },
+  // Closes a tab after a drop, before it is processed.
+  async closeTabBeforeDrop({ tabId }) {
+    interruptDragDrop(async waitForTabs => {
+      await waitForTabs();
+      await closeTab(tabId);
+    });
   },
   async dragDropErrors() {
     return mDragDropErrors;

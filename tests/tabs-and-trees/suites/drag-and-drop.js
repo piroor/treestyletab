@@ -645,6 +645,61 @@ export async function testDropClosedTabToCreateGroup(t) {
   await assertWindows(t, [[t.windowId, 'A B']]);
 }
 
+// The tab to create a group with can be closed before or while the drop is
+// processed. No group must be created only with the dragged tab.
+export async function testDropTabToCreateGroupWithTargetClosed(t, { method, fromAnotherWindow, expected }) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  const destination = t.windowId;
+  let source = destination;
+  if (fromAnotherWindow) {
+    source = await t.openWindow({});
+    t.windowId = source;
+    await openSidebar(t);
+    await t.openTabs(`
+      D
+    `);
+    t.windowId = destination;
+  }
+  await t.sleep(500);
+
+  const errorsBefore = (await t.command('dragDropErrors')).length;
+  if (method)
+    await t.command('closeTabOnAPICall', { method, closeId: t.id('B') });
+  else
+    await t.command('closeTabBeforeDrop', { tabId: t.id('B') });
+  await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, fromAnotherWindow ? 'D' : 'C') },
+    to:       substance(t, 'B'),
+    at:       0.5,
+    init:     { shiftKey: true },
+  });
+  await t.sleep(1000); // to detect a group created wrongly
+
+  await assertWindows(t, [[destination, expected]]);
+  if (fromAnotherWindow)
+    assert((await t.tab('D')).active, 'the dropped tab must be activated');
+  assert.deepStrictEqual((await t.command('dragDropErrors')).slice(errorsBefore), []);
+}
+testDropTabToCreateGroupWithTargetClosed.params = {
+  'before processing':                     { expected: 'A C' },
+  'before processing from another window': { fromAnotherWindow: true, expected: 'A D C' },
+  'while moving':                          { method: 'tabs.move', fromAnotherWindow: true, expected: 'A D C' },
+  'while grouping':                        { method: 'tabs.group', expected: 'A C' },
+};
+
+// No group must be created if the tab to create it with is closed just before
+// grouping.
+export async function testDropTabToCreateGroupWithTargetClosedBeforeGrouping(t) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  const errorsBefore = (await t.command('dragDropErrors')).length;
+  await t.command('closeTabOnAPICall', { method: 'tabs.get', firstArg: t.id('B'), closeId: t.id('B') });
+  await drop(t, { from: substance(t, 'C'), to: substance(t, 'B'), at: 0.5, init: { shiftKey: true } });
+  await t.sleep(1000); // to detect a group created wrongly
+
+  await assertWindows(t, [[t.windowId, 'A C']]);
+  assert.deepStrictEqual((await t.command('dragDropErrors')).slice(errorsBefore), []);
+}
+
 // Pinned tabs cannot be in a tree.
 export async function testDropTreeToPinnedArea(t, { sameWindow, fromOtherProfile, copy, expected, expectedSource }) {
   const destination = t.windowId;
