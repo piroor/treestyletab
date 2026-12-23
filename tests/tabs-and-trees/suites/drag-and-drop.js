@@ -919,3 +919,106 @@ testDropTreeWithTabClosedWhileDragging.params = {
   'a middle one, to the pinned area':  { closed: 'E', to: 'P', at: 0.5, expected: 'P! D! F! A B C' },
   'all of them':                       { closed: 'D E F', to: 'A', at: 0.1, expected: 'P! A B C' },
 };
+
+// Dropping a tab group next to another group must not move it away from the
+// position. Only positions in the middle of a group are avoided.
+export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG\nH\nI', split, groups, collapsedTree, collapsedGroup, drag = 'G', to, at, expected }) {
+  const destination = t.windowId;
+  const groupNames = new Map();
+  const groupIds = new Map();
+  const group = async (name, members) => {
+    const id = await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } });
+    groupNames.set(id, name);
+    groupIds.set(name, id);
+  };
+  await t.openTabs(tabs.split('\n').map(line => `${line} index=99`).join('\n'), { verify: false });
+  if (split)
+    await t.split(...split.split(' '));
+  for (const [name, members] of Object.entries(groups)) {
+    await group(name, members);
+  }
+  if (collapsedTree)
+    await t.collapse(collapsedTree);
+  if (collapsedGroup)
+    await t.api('tabGroups.update', groupIds.get(collapsedGroup), { collapsed: true });
+
+  // the dragged group is in another window, if it is not in this window
+  const source = groupIds.has(drag) ? destination : await t.openWindow({});
+  if (source != destination) {
+    t.windowId = source;
+    await openSidebar(t);
+    // TST compares indices in different windows, so the dragged tabs must be
+    // placed after the destination to reproduce the problem.
+    await t.openTabs('S\nT\nU\nV\nX\nY', { verify: false });
+    await group(drag, 'X Y');
+    t.windowId = destination;
+  }
+  await t.sleep(500);
+
+  const header = name => `#group-${groupIds.get(name)} tab-item-substance`;
+  await drop(t, {
+    dragFrom: { windowId: source, selector: header(drag) },
+    // "#" means the header of a group
+    to:       to.startsWith('#') ? header(to.slice(1)) : substance(t, to),
+    at,
+  });
+  // the result can be same to the initial state
+  await t.sleep(1000);
+
+  const getResult = async () => {
+    const tabs = await t.tabs();
+    // the ID of a group is changed when it is moved across windows
+    const moved = source != destination && tabs.find(tab => tab.id == t.id('X'));
+    if (moved)
+      groupNames.set(moved.groupId, drag);
+    return {
+      tabs:        await describeTabs(t, destination, { groupNames }),
+      orderBroken: await isOrderBroken(t, destination),
+    };
+  };
+  await assertResult(t, getResult, { tabs: expected, orderBroken: false });
+}
+{
+  // "P H G" and "G P H" are orders of groups.
+  const PHG = { P: 'D E', H: 'F G', G: 'H I' };
+  const GPH = { G: 'D E', P: 'F G', H: 'H I' };
+  const unmoved = 'A B C D@P E@P F@H G@H H@G I@G';
+  const betweenPAndH = 'A B C D@P E@P H@G I@G F@H G@H';
+  const aboveP = 'A B C H@G I@G D@P E@P F@H G@H';
+  const belowP = 'A B C F@P G@P D@G E@G H@H I@H';
+  testDropTabGroupNextToAnotherGroup.params = {
+    'above a header, from below':             { groups: PHG, to: '#H', at: 0.1, expected: betweenPAndH },
+    'above a header, from above':             { groups: GPH, to: '#H', at: 0.1, expected: belowP },
+    'above a header below a collapsed group': { groups: PHG, collapsedGroup: 'P', to: '#H', at: 0.1, expected: betweenPAndH },
+    'above its own header':                   { groups: PHG, drag: 'H', to: '#H', at: 0.1, expected: unmoved },
+    'above a header, from another window':    {
+      tabs:     'D\nE\nF\nG',
+      groups:   { P: 'D E', H: 'F G' },
+      to:       '#H',
+      at:       0.1,
+      expected: 'A B C D@P E@P X@G Y@G F@H G@H',
+    },
+    'below a header':                               { groups: PHG, to: '#H', at: 0.9, expected: betweenPAndH },
+    'below the last tab of a group':                { groups: PHG, to: 'E', at: 0.9, expected: betweenPAndH },
+    'below a collapsed tree at the end of a group': {
+      tabs:          'D\nE\n  F\nG\nH\nI\nJ',
+      groups:        { P: 'D E F', H: 'G H', G: 'I J' },
+      collapsedTree: 'E',
+      to:            'E',
+      at:            0.9,
+      expected:      'A B C D@P E@P F^E@P I@G J@G G@H H@H',
+    },
+    'below a split view at the end of a group': {
+      tabs:     'D\nE\nF\nG\nH\nI\nJ',
+      split:    'E F',
+      groups:   { P: 'D E F', H: 'G H', G: 'I J' },
+      to:       'E',
+      at:       0.9,
+      expected: 'A B C D@P E@P F@P I@G J@G G@H H@H',
+    },
+    'below the first tab of a group, from below': { groups: PHG, to: 'D', at: 0.9, expected: aboveP },
+    'above the last tab of a group, from below':  { groups: PHG, to: 'E', at: 0.1, expected: aboveP },
+    'below the first tab of a group, from above': { groups: GPH, to: 'F', at: 0.9, expected: belowP },
+    'above the last tab of a group, from above':  { groups: GPH, to: 'G', at: 0.1, expected: belowP },
+  };
+}

@@ -252,3 +252,37 @@ testDragFromStuckTab.params = {
     expected: ['T49', 'Bottom', 'Bottom => Top'],
   },
 };
+
+// Opens tabs A-F, and groups them like "{ P: 'A B' }". "collapsed" is the name of
+// a group to be collapsed, with its active tab "activeTab".
+async function openTabGroups(t, { groups, collapsed, activeTab }) {
+  await t.openTabs('A\nB\nC\nD\nE\nF');
+  const groupIds = {};
+  for (const [name, members] of Object.entries(groups)) {
+    groupIds[name] = await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } });
+  }
+  if (collapsed) {
+    await t.activate(activeTab);
+    await t.api('tabGroups.update', groupIds[collapsed], { collapsed: true });
+  }
+  await t.settle();
+  await t.sleep(500);
+  return groupIds;
+}
+
+// tabs like "A@P", where "P" is the name of the group
+async function assertTabGroups(t, groupIds, expected) {
+  const getResult = async () => (await t.tabs())
+    .filter(tab => !!t.nameOf(tab.id))
+    .map(tab => `${t.nameOf(tab.id)}${tab.groupId == -1 ? '' : `@${Object.keys(groupIds).find(name => groupIds[name] == tab.groupId)}`}`)
+    .join(' ');
+  assert.strictEqual(await t.waitFor(getResult, result => result == expected, 5000), expected);
+}
+
+const headerOf = groupId => `#group-${groupId} tab-item-substance`;
+
+export async function testDropTabGroupAboveAnotherTabGroup(t) {
+  const groupIds = await openTabGroups(t, { groups: { P: 'A B', H: 'C D', G: 'E F' } });
+  await t.drag(await t.pointOf(headerOf(groupIds.G)), await t.pointOf(headerOf(groupIds.H), { at: 0.15 }));
+  await assertTabGroups(t, groupIds, 'A@P B@P E@G F@G C@H D@H');
+}

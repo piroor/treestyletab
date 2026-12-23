@@ -934,6 +934,11 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
     return;
   }
 
+  if (droppedBefore?.type == TreeItem.TYPE_GROUP && droppedBefore.id == group.id) {
+    log('performNativeTabGroupItemDragDrop: already placed at the position');
+    return;
+  }
+
   let insertAfter  = droppedAfter;
   let insertBefore = droppedBefore;
   const firstMember = group.$TST.firstMember;
@@ -964,7 +969,13 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
     groupId = group.id;
   }
 
-  if (groupId) {
+  // A drop just above a header or just below the end of a group is already out
+  // of the group, so it must not be moved away from the position.
+  const groupEndingAtDroppedPosition = getGroupEndingAt(droppedAfter);
+  if (groupEndingAtDroppedPosition) {
+    insertAfter = groupEndingAtDroppedPosition.$TST.lastMember;
+  }
+  else if (groupId && droppedBefore?.type != TreeItem.TYPE_GROUP) {
     if (groupId != group.id) {
       const dropTargetGroup = TabGroup.get(groupId);
       const dropTargetFirstMember = dropTargetGroup.$TST.firstMember;
@@ -1040,6 +1051,17 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
   finally {
     finish();
   }
+}
+
+// The group ending just below the item, including its tabs hidden in a
+// collapsed tree or a split view.
+function getGroupEndingAt(item) {
+  if (item?.type != TreeItem.TYPE_TAB || item.groupId == -1)
+    return null;
+
+  const lastDescendant = item.$TST.subtreeCollapsed && item.$TST.lastDescendant || item;
+  const lastTab = lastDescendant.$TST.subSplitViewTab || lastDescendant;
+  return lastTab.$TST.nextTab?.groupId == item.groupId ? null : TabGroup.get(item.groupId);
 }
 
 // useful utility for general purpose

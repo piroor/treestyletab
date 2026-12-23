@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Fix that a tab group could be moved to a distant position, when it was dropped on the boundary with another tab group (the top edge of a group header, or the bottom edge of the last tab of a group).
    * Fix that moving a tab group on the tab bar was ignored after the group was dropped on its own header in the sidebar.
    * Fix that the dropped tab was removed from the tab group created by dropping it onto another tab, when the next tab was in another group.
    * Fix that tabs dropped on a blank area of the sidebar next to a tab group could be put into the group or a new group, or not moved from another window.
