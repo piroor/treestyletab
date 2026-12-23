@@ -3,6 +3,7 @@
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
    * Fix that both pinned and unpinned tabs could be moved together by dragging selected tabs. Now only tabs of the same kind as the grabbed one are dragged and others are unselected, like on Firefox.
+   * Fix that a tab dragged from the tab bar of Firefox to the sidebar was opened as a new tab instead of being moved, when its URL has a port number. Also a tab of another port is no longer moved for a URL without a port number.
    * Fix that a tab group of another window dropped into the middle of a tab group or a tree could be placed either above or below it.
    * Fix that a tab group could be moved to a distant position or not moved at all, when it was dropped on the boundary with another tab group (like the top edge of a group header, the bottom edge of the last tab of a group, or the "+N" item of a collapsed group).
    * Fix that moving a tab group on the tab bar was ignored after the group was dropped on its own header in the sidebar.

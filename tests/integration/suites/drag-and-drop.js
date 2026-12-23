@@ -384,8 +384,7 @@ export async function testDropTabFromTabBarOnCounter(t) {
   await t.openTabs('X\nY');
   await t.activate('X');
   t.windowId = destination;
-  // TST finds the dragged tab by its URL, and it fails for URLs with a port
-  // like ones of test servers
+  // TST finds the dragged tab by its URL
   await t.inWindow(source, `win.gBrowser.selectedBrowser.loadURI(Services.io.newURI('data:text/plain,native'), {
     triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
   });`);

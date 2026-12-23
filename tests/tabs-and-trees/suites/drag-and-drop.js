@@ -1223,9 +1223,9 @@ export async function testDropTabOnCounter(t, { tabs = 'D\nE\nF\nG\nH\nI', colla
 
 // Tabs dragged from the tab bar of Firefox don't have the drag data of TST, only
 // the URL of the tab.
-export async function testDropNativeTabOnCounter(t, { at, link = false, known = true, expected }) {
+export async function testDropNativeTabOnCounter(t, { at, link = false, known = true, tabUrl = url => url, droppedUrl = url => url, expected }) {
   const destination = t.windowId;
-  // tabs can be found by URL only for web pages
+  // to give a URL with a port
   const server = http.createServer((request, response) => response.end());
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.address().port}/?native`;
@@ -1241,23 +1241,23 @@ export async function testDropNativeTabOnCounter(t, { at, link = false, known = 
 
   // Firefox activates a tab on starting to drag it
   t.windowId = await t.openWindow({});
-  await t.openTabs('X', { urls: { X: url }, verify: false });
+  await t.openTabs('X', { urls: { X: tabUrl(url) }, verify: false });
   await t.api('tabs.update', t.id('X'), { active: true });
   t.windowId = destination;
   await t.sleep(1000); // wait until it is loaded
+  const existingIds = new Set((await t.tabs()).map(tab => tab.id));
 
-  // TST cannot find a tab by its URL with a port, but it does without the port
-  const droppedUrl = known ? 'http://127.0.0.1/?native' : url.replace('native', 'unknown');
+  const dropped = known ? droppedUrl(tabUrl(url)) : url.replace('native', 'unknown');
   await drop(t, {
     to:         'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
     at,
-    ...(link ? { data: { 'text/uri-list': droppedUrl } } : { internalData: { 'text/x-moz-text-internal': droppedUrl } }),
+    ...(link ? { data: { 'text/uri-list': dropped } } : { internalData: { 'text/x-moz-text-internal': dropped } }),
     dropEffect: 'link',
   });
   await t.sleep(1000);
 
   const getResult = async () => (await t.tabs())
-    .filter(tab => !!t.nameOf(tab.id) || tab.url.startsWith('http://127.0.0.1'))
+    .filter(tab => !!t.nameOf(tab.id) || !existingIds.has(tab.id))
     .map(tab => `${t.nameOf(tab.id) || 'new'}${tab.groupId == -1 ? '' : tab.groupId == groupId ? '@P' : '@N'}`)
     .join(' ');
   try {
@@ -1277,6 +1277,12 @@ export async function testDropNativeTabOnCounter(t, { at, link = false, known = 
     'a tab, on the bottom': { at: 0.9, expected: moved },
     // like a tab of another profile
     'an unknown tab':       { at: 0.5, known: false, expected: opened },
+    // the same URL except the port is not of the tab
+    'another port':         { at: 0.5, droppedUrl: url => url.replace(/:\d+/, ':1'), expected: opened },
+    'without the port':     { at: 0.5, droppedUrl: url => url.replace(/:\d+/, ''), expected: opened },
+    'another fragment':     { at: 0.5, droppedUrl: url => `${url}#x`, expected: moved },
+    'a tab with fragment':  { at: 0.5, tabUrl: url => `${url}#x`, expected: moved },
+    'an about: page':       { at: 0.5, tabUrl: () => 'about:blank?native', expected: moved },
     'a link':               { at: 0.5, link: true, known: false, expected: opened },
   };
 }

@@ -214,6 +214,17 @@ function isNativeTabDrag(dataTransfer) {
     configs.guessDraggedNativeTabs;
 }
 
+// URLs cannot be given to tabs.query() because it takes match patterns, which
+// cannot have a port for example.
+async function findActiveTabsByUrl(url) {
+  const tabs = await browser.tabs.query({ active: true });
+  const foundTabs = tabs.filter(tab => tab.url == url);
+  if (foundTabs.length || !url.includes('#'))
+    return foundTabs;
+  const stripFragment = url => url.replace(/#.*$/, '');
+  return tabs.filter(tab => stripFragment(tab.url) == stripFragment(url));
+}
+
 function getDropAction(event) {
   const dragOverItem = EventUtils.getTreeItemFromEvent(event);
   const targetItem   = dragOverItem || EventUtils.getTreeItemFromTabbarEvent(event);
@@ -1615,11 +1626,7 @@ function onDrop(event) {
   if (isNativeTabDrag(dt)) {
     const url = dt.getData(RetrieveURL.kTYPE_MOZ_TEXT_INTERNAL);
     log(`finding native tabs with the dropped URL: ${url}`);
-    browser.tabs.query({ url, active: true }).then(async tabs => {
-      if (!tabs.length && url.includes('#')) {
-        log(`=> find again without the fragment part`);
-        tabs = await browser.tabs.query({ url: url.replace(/#.*$/, ''), active: true });
-      }
+    findActiveTabsByUrl(url).then(async tabs => {
       if (!tabs.length) {
         log('=> no such tabs, maybe dropped from other profile');
         handleDroppedNonTreeItems(event, dropActionInfo);
