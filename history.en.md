@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that an empty tab was left in the new window, when only inactive tabs were moved or duplicated into a new window.
    * Fix that the opener of the next new tabs was ignored once, after tabs failed to be duplicated or moved to another window. Also fix that the tree was not fixed up, when the original tab was moved to the window after it was duplicated there.
    * Fix that a pinned tab was not moved, when it was dropped onto the middle of another pinned tab with a bundled group tab. It is now moved before or after the pinned tab. Tabs dragged from the tab bar of Firefox to the middle of a pinned tab are also placed by the drop position, like ones dragged in the sidebar.
    * Fix that tabs newly created in the area of pinned tabs were not pinned: copies of pinned tabs made by dragging with the Ctrl key (the Command key on macOS), which were even left in the source window when dragged from another window, and tabs dragged from another profile.

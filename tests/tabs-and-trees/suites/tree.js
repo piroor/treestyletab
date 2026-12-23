@@ -400,3 +400,38 @@ export async function testMoveOriginalTabAfterDuplicatedToAnotherWindow(t) {
     ['', 'E']
   );
 }
+
+// Only the given tabs must be in the new window even if none of them is active.
+export async function testOpenNewWindowFromInactiveTabs(t, { duplicate, fail = [], urls }) {
+  const source = t.windowId;
+  await t.openTabs(`
+    A active
+    B
+    C
+  `);
+  const allTabs = () => t.command('tabs', {});
+  const before = new Set((await allTabs()).map(tab => tab.windowId));
+  if (fail.length > 0)
+    await t.command('failAPICall', { method: 'tabs.duplicate', firstArg: t.idsOf(fail) });
+  const result = await t.command('moveTabs', { tabIds: t.idsOf(['B', 'C']), duplicate });
+  assert.strictEqual(result.error, undefined);
+  await t.settle({ quiet: 1000 });
+
+  const opened = (await allTabs()).filter(tab => !before.has(tab.windowId));
+  const openedWindowIds = [...new Set(opened.map(tab => tab.windowId))];
+  t.windows.push(...openedWindowIds);
+  assert.deepStrictEqual(
+    openedWindowIds.map(id => opened.filter(tab => tab.windowId == id).map(tab => tab.url)),
+    urls.map(names => names.map(name => `about:blank?${name}`))
+  );
+  assert.deepStrictEqual(
+    (await t.tabs(source)).map(tab => t.nameOf(tab.id)).filter(name => !!name),
+    duplicate ? ['A', 'B', 'C'] : ['A']
+  );
+}
+testOpenNewWindowFromInactiveTabs.params = {
+  'moved':                  { urls: [['B', 'C']] },
+  'duplicated':             { duplicate: true, urls: [['B', 'C']] },
+  'one of them duplicated': { duplicate: true, fail: ['B'], urls: [['C']] },
+  'nothing duplicated':     { duplicate: true, fail: ['B', 'C'], urls: [] },
+};
