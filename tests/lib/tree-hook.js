@@ -86,6 +86,8 @@ let mRecordedCalls = [];
 let mHidden = false;
 let mStopRecording = null;
 
+const mStubRestorers = [];
+
 // Replaces an API method while "stub" doesn't call the given "restore".
 function stubAPI(method, stub) {
   const [namespace, name] = method.split('.');
@@ -95,6 +97,7 @@ function stubAPI(method, stub) {
     original: () => original.apply(browser[namespace], args),
     restore,
   });
+  mStubRestorers.push(restore);
   return restore;
 }
 
@@ -315,6 +318,11 @@ export const commands = {
   },
   // Applies values, and default values to others if "reset" is true.
   async configure({ values, reset }) {
+    // Stubs never called by a test must not affect following tests. They are
+    // restored in reverse order, because a method can be stubbed twice.
+    while (reset && mStubRestorers.length > 0) {
+      mStubRestorers.pop()();
+    }
     const expected = reset ?
       Object.fromEntries(Object.entries({ ...configs.$default, ...values })
         .filter(([key]) => !NO_RESET_CONFIG_KEYS.has(key))) :
