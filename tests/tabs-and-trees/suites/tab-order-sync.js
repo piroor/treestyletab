@@ -34,6 +34,13 @@ testOpenTabWhileSynchronizing.params = {
   'moved again before synchronization': { movedAgain: true },
 };
 
+// Ones waiting for the synchronization are released even if it fails.
+export async function testOpenTabWhileSynchronizationFails(t, { movedAgain }) {
+  await t.command('failAPICall', { method: 'tabs.query', calledFrom: 'tabs-move.js', message: 'failure for a test' });
+  await testOpenTabWhileSynchronizing(t, { movedAgain });
+}
+testOpenTabWhileSynchronizationFails.params = testOpenTabWhileSynchronizing.params;
+
 export async function testSynchronizedAfterFailure(t) {
   await t.command('failAPICall', { method: 'tabs.query', calledFrom: 'tabs-move.js', message: 'failure for a test' });
   await t.command('moveBeforeByTST', { tabId: t.id('D'), referenceTabId: t.id('B') });
