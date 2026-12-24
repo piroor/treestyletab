@@ -2080,9 +2080,9 @@ async function openBookmarksWithStructure(items, { activeIndex = 0, discarded } 
     })),
     {
       windowId,
-      isOrphan:     true,
-      inBackground: true,
-      fixPositions: true,
+      isOrphan:      true,
+      inBackground:  true,
+      fixPositions:  true,
       discarded,
       allowFailures: true,
     }

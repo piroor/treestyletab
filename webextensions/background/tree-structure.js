@@ -781,11 +781,11 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   else {
     log('tryRestoreClosedSetFor: recreate tabs');
     const tabOpenOptions = {
-      windowId:     lastRecentlyClosedTabs[0].windowId,
-      isOrphan:     true,
-      inBackground: true,
-      discarded:    true,
-      fixPositions: true,
+      windowId:      lastRecentlyClosedTabs[0].windowId,
+      isOrphan:      true,
+      inBackground:  true,
+      discarded:     true,
+      fixPositions:  true,
       allowFailures: true
     };
     const beforeTabs = await TabsOpen.openURIsInTabs(

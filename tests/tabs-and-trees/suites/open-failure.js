@@ -192,7 +192,7 @@ export async function testImportTabs(t) {
 export async function testReplaceClosedParentWithGroup(t) {
   const behavior = t.k.kPARENT_TAB_OPERATION_BEHAVIOR_REPLACE_WITH_GROUP_TAB;
   await t.configure({
-    closeParentBehaviorMode:                   t.k.kPARENT_TAB_OPERATION_BEHAVIOR_MODE_CUSTOM,
+    closeParentBehaviorMode:                     t.k.kPARENT_TAB_OPERATION_BEHAVIOR_MODE_CUSTOM,
     closeParentBehavior_insideSidebar_expanded:  behavior,
     closeParentBehavior_outsideSidebar_expanded: behavior,
     closeParentBehavior_noSidebar_expanded:      behavior,
