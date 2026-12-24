@@ -33,6 +33,13 @@ async function drop(t, params) {
   return result;
 }
 
+// Pinned tabs are laid out from the right in right-to-left languages, so a
+// horizontal position has the opposite meaning there. This gives the case which
+// must have the same result. The exact middle (0.5) is on the boundary, so cases
+// at it, which are after the boundary, are mirrored to just before the middle.
+const mirrored = params => ({ ...params, rtl: true, atX: 1 - (params.atX ?? 0.55) });
+const mirroredName = name => name.replace(/\b(left|right)\b/, side => side == 'left' ? 'right' : 'left');
+
 export async function testDropTab(t, { from, to, at, expected }) {
   const result = await drop(t, { from: substance(t, from), to: substance(t, to), at });
   assert(result.accepted, 'the tab must be droppable');
@@ -536,7 +543,7 @@ testDropTabGroupOnBlankArea.params = {
 
 // Copying tabs between the pinned area and others must pin or unpin only the
 // copies, not the original tabs.
-export async function testCopyTabToPinOrUnpin(t, { sameWindow, drag, selected, to, at, atX, onlyPinned, native, fromOtherProfile, expected, expectedSource }) {
+export async function testCopyTabToPinOrUnpin(t, { sameWindow, drag, selected, to, at, atX, onlyPinned, native, fromOtherProfile, rtl, expected, expectedSource }) {
   const destination = t.windowId;
   await t.openTabs(`
     P pinned
@@ -577,6 +584,7 @@ export async function testCopyTabToPinOrUnpin(t, { sameWindow, drag, selected, t
 
   t.windowId = destination;
   const count = (await t.tabs()).length;
+  await t.assertDirection(rtl);
   await drop(t, {
     ...(native ?
       { internalData: { 'text/x-moz-text-internal': url } } :
@@ -646,6 +654,10 @@ testCopyTabToPinOrUnpin.params = {
     expectedSource:   'R! S! D E^D',
   },
 };
+// Only drops on pinned tabs depend on the direction.
+Object.assign(testCopyTabToPinOrUnpin.params, Object.fromEntries(Object.entries(testCopyTabToPinOrUnpin.params)
+  .filter(([_name, params]) => params.to == 'P')
+  .map(([name, params]) => [`${mirroredName(name)}, in RTL`, mirrored(params)])));
 
 // A copy closed while TST is pinning copies must not stop the drop.
 export async function testCopyPinnedTabsWithCopyClosed(t, { sameWindow, single, expected, expectedSource }) {
@@ -1759,7 +1771,7 @@ const PIN_DROP_HOVER = { to: '#tabbar', at: 0.01, duration: 1500 };
 
 // Tabs dragged from the tab bar of Firefox are pinned or unpinned at the same
 // positions as tabs dragged in the sidebar.
-export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, copy, pinned, to, at, atX, onlyPinned, noPinned, grouped, collapsed, bundled, faviconize = true, expected }) {
+export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, copy, pinned, to, at, atX, onlyPinned, noPinned, grouped, collapsed, bundled, faviconize = true, rtl, expected }) {
   const url = 'about:blank?X';
   const destination = bundled ? await t.openWindow({}) : t.windowId;
   t.windowId = destination;
@@ -1806,6 +1818,7 @@ export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, copy, p
     header:     `#group-${groupId} tab-item-substance`,
     counter:    'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
   };
+  await t.assertDirection(rtl);
   await drop(t, {
     ...(native ?
       { internalData: { 'text/x-moz-text-internal': url }, dropEffect: 'link' } :
@@ -1849,20 +1862,27 @@ testDropTabToPinnedOrUnpinnedPosition.params = Object.fromEntries(Object.entries
   'above the middle of a bundled group tab in the list': { to: 'P', at: 0.45, faviconize: false, bundled: true, expected: 'P! GT Q^GT R^GT X^GT', pinnedExpected: 'X! P! GT Q^GT R^GT' },
   'below the middle of a bundled group tab in the list': { to: 'P', at: 0.55, faviconize: false, bundled: true, expected: 'P! GT Q^GT R^GT X^GT', pinnedExpected: 'P! X! GT Q^GT R^GT' },
   'on the area to pin tabs':                             { to: 'pinDrop', noPinned: true, expected: 'X! A B C' },
-}).flatMap(([position, { pinnedExpected, ...params }]) => [false, true].flatMap(pinned => [
+}).flatMap(([position, params]) => [
+  [position, params],
+  // Horizontal positions are mirrored in RTL. Cases in the list of pinned tabs
+  // check that vertical positions are not inverted there.
+  ...(params.atX !== undefined ? [[mirroredName(position), mirrored(params)]] :
+    params.faviconize === false ? [[position, { ...params, rtl: true }]] :
+      []),
+]).flatMap(([position, { pinnedExpected, ...params }]) => [false, true].flatMap(pinned => [
   {},
   { copy: true },
   { native: true },
   // The area to pin tabs doesn't appear for tabs dragged from the tab bar.
 ].filter(({ native }) => !native || params.to != 'pinDrop').map(operation => [
-  `${pinned ? 'a pinned' : 'an unpinned'} tab${operation.copy ? ' copied' : ''} ${position}${operation.native ? ', from the tab bar' : ''}`,
+  `${pinned ? 'a pinned' : 'an unpinned'} tab${operation.copy ? ' copied' : ''} ${position}${operation.native ? ', from the tab bar' : ''}${params.rtl ? ', in RTL' : ''}`,
   { ...params, ...operation, pinned, ...(pinned && pinnedExpected ? { expected: pinnedExpected } : {}) },
 ]))));
 
 // A pinned tab with or without a bundled group tab in the same window. Pinned
 // tabs dropped on it are moved before or after it, and ones dropped on itself
 // are not moved. Unpinned ones become children of the group tab if it exists.
-export async function testDropTabOnPinnedTabInSameWindow(t, { native, drag, selected, atX, bundled = true, copy, expected }) {
+export async function testDropTabOnPinnedTabInSameWindow(t, { native, drag, selected, atX, bundled = true, copy, rtl, expected }) {
   const windowId = await t.openWindow({});
   t.windowId = windowId;
   await t.openTabs(`
@@ -1885,6 +1905,7 @@ export async function testDropTabOnPinnedTabInSameWindow(t, { native, drag, sele
   await t.sleep(500);
   const originals = new Map([...t.ids].filter(([name]) => !['A', 'B', 'C'].includes(name)));
 
+  await t.assertDirection(rtl);
   await drop(t, {
     ...(native ?
       { internalData: { 'text/x-moz-text-internal': (await t.tab(drag)).url }, dropEffect: 'link' } :
@@ -1913,7 +1934,13 @@ testDropTabOnPinnedTabInSameWindow.params = (() => {
     'a pinned tab, after the middle without group tab':     { drag: 'N', atX: 0.55, bundled: false, expected: 'P! N! O! M! D' },
     'an unpinned tab, before the middle without group tab': { drag: 'D', atX: 0.45, bundled: false, expected: 'D! P! O! N! M!' },
     'an unpinned tab, after the middle without group tab':  { drag: 'D', atX: 0.55, bundled: false, expected: 'P! D! O! N! M!' },
-  }).flatMap(([name, params]) => [false, true].map(native => [`${name}${native ? ', from the tab bar' : ''}`, { ...params, native }])));
+  }).flatMap(([name, params]) => [false, true].flatMap(native => {
+    const label = `${name}${native ? ', from the tab bar' : ''}`;
+    return [
+      [label, { ...params, native }],
+      [`${label}, in RTL`, mirrored({ ...params, native })],
+    ];
+  })));
 })();
 
 // Tabs dragged from the tab bar of Firefox are found by their URL. The position
@@ -1946,15 +1973,19 @@ export async function testDropNativeTabWithUnknownPinnedState(t) {
 }
 
 // Links dropped on a pinned tab are not affected by whether tabs are pinned.
-export async function testDropLinkOnPinnedTab(t, { atX, expected }) {
+// Only the indicator tells the side of the tab.
+export async function testDropLinkOnPinnedTab(t, { atX, rtl, indicator, expected }) {
   await t.openTabs('P pinned', { verify: false });
   const count = (await t.tabs()).length;
-  await drop(t, {
+  await t.assertDirection(rtl);
+  const { dropPositions } = await drop(t, {
     data:       { 'text/uri-list': 'about:blank?L' },
     dropEffect: 'link',
     to:         substance(t, 'P'),
     atX,
   });
+  if (indicator)
+    assert.deepStrictEqual(dropPositions, [`tab:${indicator}`]);
   const link = await t.waitFor(async () => (await t.tabs()).find(tab => tab.url == 'about:blank?L'), tab => !!tab, 5000);
   t.ids.set('L', link.id);
   await t.sleep(1000);
@@ -1964,7 +1995,11 @@ export async function testDropLinkOnPinnedTab(t, { atX, expected }) {
 testDropLinkOnPinnedTab.params = {
   'before the middle': { atX: 0.45, expected: 'P! L A B C' },
   'after the middle':  { atX: 0.55, expected: 'P! L A B C' },
+  'at the left':       { atX: 0.1, indicator: 'before', expected: 'P! L A B C' },
+  'at the right':      { atX: 0.9, indicator: 'after', expected: 'P! L A B C' },
 };
+Object.assign(testDropLinkOnPinnedTab.params, Object.fromEntries(Object.entries(testDropLinkOnPinnedTab.params)
+  .map(([name, params]) => [`${mirroredName(name)}, in RTL`, mirrored(params)])));
 
 // The area to pin tabs appears only in a window without pinned tabs.
 export async function testDropTabOnPinDropArea(t, { drag, sameWindow, copy, expected, expectedSource }) {

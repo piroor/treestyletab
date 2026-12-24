@@ -123,6 +123,12 @@ window.addEventListener('unhandledrejection', event => mDragDropErrors.push(Stri
 // a tree transaction kept open until it is finished by a test
 let mHeldTransaction = null;
 
+// the actual sidebar of the window, or a sidebar page opened in another window
+const sidebarViewOf = windowId => browser.extension.getViews({ type: 'sidebar', windowId })[0] ||
+  browser.extension.getViews().find(view =>
+    view.location.pathname.startsWith('/sidebar/') &&
+    new URLSearchParams(view.location.search).get('windowId') == windowId);
+
 export const commands = {
   // Attaches a tab in a transaction, and keeps it open like a slow operation.
   async startTreeTransaction({ childId, parentId }) {
@@ -447,11 +453,7 @@ export const commands = {
   },
   // inspects an element in a sidebar page, and dispatches events to it
   async sidebarDom({ windowId, selector, shadow, events }) {
-    // the actual sidebar of the window, or a sidebar page opened in another window
-    const view = browser.extension.getViews({ type: 'sidebar', windowId })[0] ||
-      browser.extension.getViews().find(view =>
-        view.location.pathname.startsWith('/sidebar/') &&
-        new URLSearchParams(view.location.search).get('windowId') == windowId);
+    const view = sidebarViewOf(windowId);
     if (!view)
       throw new Error('no sidebar page');
     return inspectElement(view, { selector, shadow, events });
@@ -489,10 +491,7 @@ export const commands = {
   // because drag sessions cannot be started by emulated mouse operations.
   // Returns data set to the drag session.
   async sidebarDrag({ windowId, selector, shadow, init }) {
-    const view = browser.extension.getViews({ type: 'sidebar', windowId })[0] ||
-      browser.extension.getViews().find(view =>
-        view.location.pathname.startsWith('/sidebar/') &&
-        new URLSearchParams(view.location.search).get('windowId') == windowId);
+    const view = sidebarViewOf(windowId);
     return dragElement(view, { selector, shadow, init });
   },
   // "dragFrom" starts a drag session at first and drops its data: the data can be
@@ -504,9 +503,7 @@ export const commands = {
     if (fromOtherProfile)
       params.data = Object.fromEntries(Object.entries(params.data)
         .map(([type, value]) => [type, value.replace(/"instanceId":("[^"]*"|[^,}]+)/g, '"instanceId":"other"')]));
-    const view = browser.extension.getViews().find(view =>
-      view.location.pathname.startsWith('/sidebar/') &&
-      new URLSearchParams(view.location.search).get('windowId') == windowId);
+    const view = sidebarViewOf(windowId);
     return dragAndDrop(view, params);
   },
   // reloads a sidebar page opened in a window

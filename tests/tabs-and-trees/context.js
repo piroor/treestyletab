@@ -334,6 +334,12 @@ class TestContext {
     );
   }
 
+  // The sidebar page of the window must be laid out in the direction.
+  async assertDirection(rtl) {
+    const { classes } = await this.command('sidebarDom', { windowId: this.windowId, selector: ':root' });
+    assert.strictEqual(classes.includes('rtl'), !!rtl, `the direction of the sidebar: ${classes.join(' ')}`);
+  }
+
   // Compares split views written like ['B C', 'E F'], in the order of tabs.
   async assertSplits(expected, message = 'unexpected split views') {
     const splits = new Map();
