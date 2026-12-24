@@ -392,16 +392,18 @@ export async function testGetStructureOfPartialTree(t) {
   assert.deepStrictEqual(structure.map(item => item.parent), [-1, 0, 0]);
 }
 
-// Relations between members of a tree moved without others are kept even if a
-// child is given before its parent. They are placed in the given order.
+// Tabs are placed in the given order, so a relation which would put a child
+// before its parent is dropped. The others are kept.
 export async function testMoveMembersOfTreeInReversedOrder(t, { type, tabs, expected }) {
   await t.operate(type, { tabs: tabs.map(name => t.id(name)) });
   const result = (await t.tabs()).map(tab => tab.parentId ? `${t.nameOf(tab.id)}<${t.nameOf(tab.parentId)}` : t.nameOf(tab.id));
-  assert.deepStrictEqual(type == 'move-to-start' ? result.slice(0, 2) : result.slice(-2), expected);
+  assert.deepStrictEqual(type == 'move-to-start' ? result.slice(0, expected.length) : result.slice(-expected.length), expected);
 }
 testMoveMembersOfTreeInReversedOrder.params = Object.fromEntries(['move-to-start', 'move-to-end'].flatMap(type => [
-  [`${type}: a child and its parent`, { type, tabs: ['D', 'A'], expected: ['D<A', 'A'] }],
-  [`${type}: a grandchild and its grandparent`, { type, tabs: ['C', 'A'], expected: ['C<A', 'A'] }],
+  [`${type}: a child and its parent`, { type, tabs: ['D', 'A'], expected: ['D', 'A'] }],
+  [`${type}: a grandchild and its grandparent`, { type, tabs: ['C', 'A'], expected: ['C', 'A'] }],
+  [`${type}: a whole tree in reversed order`, { type, tabs: ['D', 'C', 'B', 'A'], expected: ['D', 'C', 'B', 'A'] }],
+  [`${type}: a whole tree with a child before its parent`, { type, tabs: ['A', 'D', 'C', 'B'], expected: ['A', 'D<A', 'C', 'B'] }],
 ]));
 
 // A failure to open a tab is returned as an error, and the next tab of the

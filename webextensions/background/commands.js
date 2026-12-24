@@ -1173,23 +1173,26 @@ async function moveTabsWithStructure(tabs, params = {}) {
   if (isAcrossPrivateBrowsing(movedTabs, destinationWindowId))
     return [];
 
+  // Tabs are placed in the given order, so any child given before its parent
+  // needs to be detached from it even if the whole tree is moved.
+  const isChildPlacedBeforeParent = !params.import && movedTabs.some((tab, index) => movedTabs.indexOf(tab.$TST.parent) > index);
   if (!params.import &&
-      movedWholeTree.length != movedTabs.length) {
-    log('=> partially moved');
+      (movedWholeTree.length != movedTabs.length ||
+       isChildPlacedBeforeParent)) {
+    log('=> partially moved or reordered');
     if (!params.duplicate) {
       // Detaching breaks relations of moved tabs via left ones, so we need to
-      // get the structure of moved tabs before that and apply it again. They
-      // can be given in any order, but the structure requires parents to be
-      // placed before their children.
-      const tabsInTreeOrder = TreeItem.sort(Array.from(movedTabs));
-      const structure = TreeBehavior.getTreeStructureFromTabs(tabsInTreeOrder);
+      // get the structure of moved tabs before that and apply it again.
+      // Relations which would break the tree in the given order are not
+      // included in the structure.
+      const structure = TreeBehavior.getTreeStructureFromTabs(movedTabs);
       await Tree.detachTabsFromTree(movedTabs, {
         insertBefore: params.insertBefore,
         insertAfter:  params.insertAfter,
         partial:      true,
         broadcast:    params.broadcast,
       });
-      await Tree.applyTreeStructureToTabs(tabsInTreeOrder, structure, {
+      await Tree.applyTreeStructureToTabs(movedTabs, structure, {
         broadcast: params.broadcast,
       });
       movedRoots = Tab.collectRootTabs(movedTabs);
