@@ -427,7 +427,7 @@ async function syncToNativeTabsInternal(windowId) {
   log(`syncToNativeTabs(${windowId}): rearrange `, { internalOrder: internalOrder.join(','), nativeTabsOrder: nativeTabsOrder.join(',') });
 
   log(`syncToNativeTabs(${windowId}): step1, internalOrder => nativeTabsOrder`);
-  let tabIdsForUpdatedIndices = Array.from(nativeTabsOrder);
+  const tabIdsForUpdatedIndices = Array.from(nativeTabsOrder);
 
   const moveOperations = (new SequenceMatcher(nativeTabsOrder, internalOrder)).operations();
   const movedTabs = new Set();

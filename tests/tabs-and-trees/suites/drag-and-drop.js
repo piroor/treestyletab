@@ -2111,15 +2111,15 @@ export async function testDropTabGroupOnPinnedTab(t, { sameWindow, faviconize = 
   ], { originals, groupNames });
 }
 testDropTabGroupOnPinnedTab.params = Object.fromEntries(Object.entries({
-  'the left half':                             { atX: 0.1 },
-  'the right half':                            { atX: 0.9 },
-  'the upper half, in the list':               { faviconize: false, at: 0.1 },
-  'the lower half, in the list':               { faviconize: false, at: 0.9 },
-  'the right half of the last one':            { to: 'Q', atX: 0.9 },
+  'the left half': { atX: 0.1 },
+  'the right half': { atX: 0.9 },
+  'the upper half, in the list': { faviconize: false, at: 0.1 },
+  'the lower half, in the list': { faviconize: false, at: 0.9 },
+  'the right half of the last one': { to: 'Q', atX: 0.9 },
   'before the middle with a bundled group tab': { atX: 0.45, bundled: true },
   'after the middle with a bundled group tab': { atX: 0.55, bundled: true },
-  'the right half, above another group':       { atX: 0.9, otherGroup: true },
-  'the right half, with a group of a tree':    { atX: 0.9, tree: true },
+  'the right half, above another group': { atX: 0.9, otherGroup: true },
+  'the right half, with a group of a tree': { atX: 0.9, tree: true },
 }).flatMap(([name, params]) => [true, false].map(sameWindow => [
   `${name}${sameWindow ? '' : ', from another window'}`,
   { ...params, sameWindow },
