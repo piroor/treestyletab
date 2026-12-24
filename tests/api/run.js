@@ -34,8 +34,8 @@ async function runTest({ suite, run, params }, context) {
   }
 }
 
-async function setUpFirefox({ name, addon, workDirectory }) {
-  const device = await launchFirefox({ name, workDirectory });
+async function setUpFirefox({ name, addon, workDirectory, prefs }) {
+  const device = await launchFirefox({ name, workDirectory, prefs });
   const helper = device.channel(HELPER_ID);
   let environment;
   try {
@@ -59,12 +59,12 @@ const secretUrl = await startSecretServer();
 // A test with the property "freshDevice" uses its own Firefox, because it
 // breaks the state for other tests.
 let lastFreshDevice = 0;
-async function createWorker({ number, addon, workDirectory }) {
-  const shared = await setUpFirefox({ name: `api${number}`, addon, workDirectory });
+async function createWorker({ number, addon, workDirectory, prefs }) {
+  const shared = await setUpFirefox({ name: `api${number}`, addon, workDirectory, prefs });
   return {
     async run(test) {
       const { device, helper, environment } = test.run.freshDevice ?
-        await setUpFirefox({ name: `api${number}-${++lastFreshDevice}`, addon, workDirectory }) :
+        await setUpFirefox({ name: `api${number}-${++lastFreshDevice}`, addon, workDirectory, prefs }) :
         shared;
       try {
         return await runTest(test, new ApiTestContext(device, environment, helper, secretUrl));

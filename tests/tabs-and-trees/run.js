@@ -18,6 +18,13 @@ import { TestContext } from './context.js';
 // Number of Firefox instances running tests in parallel
 const JOBS = parseInt(process.env.JOBS || 4);
 
+// The natural position of the sidebar in right-to-left languages is the right
+// side, but sidebar pages of tests are at the left side of their windows.
+const RTL_CONFIGS = k => ({
+  sidebarPosition:                          k.kTABBAR_POSITION_REGULAR,
+  sidebarPositionInvertedNotificationShown: true,
+});
+
 // Tests are functions described in "lib/runner.js". Optionally:
 //  * "configs" (of a file or a function): configs applied before the test
 //  * "setup" (of a file): a function called before each test
@@ -25,7 +32,7 @@ const JOBS = parseInt(process.env.JOBS || 4);
 async function runTest({ suite, run, params }, context) {
   try {
     return await runWithTimeout(async () => {
-      await context.setUp([suite.configs, run.configs]);
+      await context.setUp([params?.rtl || run.rtl ? RTL_CONFIGS : null, suite.configs, run.configs]);
       await context.openWindow(suite.windowParams);
       await suite.setup?.(context);
       await run(context, params);
@@ -37,8 +44,8 @@ failed to clean up: ${error.message}`));
   }
 }
 
-async function createWorker({ number, addon, workDirectory }) {
-  const device = await launchFirefox({ name: `test${number}`, workDirectory });
+async function createWorker({ number, addon, workDirectory, prefs }) {
+  const device = await launchFirefox({ name: `test${number}`, workDirectory, prefs });
   let environment;
   try {
     await device.installAddon(addon);

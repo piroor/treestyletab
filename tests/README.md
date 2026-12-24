@@ -87,6 +87,31 @@ testExample.params = {
 };
 ```
 
+### Right-to-left environments
+
+A test (or an item of `params`) with the property `rtl` runs on a Firefox
+whose content language is right-to-left, so TST works as in an Arabic
+environment. The interface of Firefox itself is not mirrored. It is supported
+only by tests of tabs and trees, and of APIs.
+
+```js
+export async function testExample(t, { rtl }) {
+  t.assertDirection(rtl); // tests of tabs and trees
+}
+testExample.params = {
+  'left':         {},
+  'left, in RTL': { rtl: true },
+};
+```
+
+End names of such items with "in RTL". Such tests use other Firefox instances,
+launched only when some are chosen: `JOBS` limits instances of both directions
+together, and an instance is restarted to run tests of the other direction.
+
+Everything depending on left and right needs cases for both directions. Helpers
+for that are in `tabs-and-trees/direction.js`. In tests of tabs and trees with
+`rtl`, the sidebar is at the regular position (at the right side) by default.
+
 ### Known problems
 
 A test (or an item of `params`) with the property `todo` is expected to fail, by

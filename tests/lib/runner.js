@@ -11,6 +11,9 @@
 // them. Tests are distributed to multiple workers running in parallel. Specific
 // tests can be chosen with the environment variable "TESTS", with comma
 // separated names or regular expressions.
+//
+// A test (or an item of "params") with the property "rtl" is run on Firefox
+// instances for right-to-left languages.
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -22,6 +25,8 @@ const TEST_TIMEOUT = 2 * 60 * 1000;
 // Failed tests are run again after all tests. Tests passed by retrying are
 // reported as flaky ones.
 const RETRIES = parseInt(process.env.RETRIES || 2);
+// The direction of the UI of TST depends on "navigator.language".
+const RTL_PREFS = { 'intl.accept_languages': 'ar, en-US, en' };
 
 function testsIn(suite) {
   return Object.entries(suite)
@@ -33,6 +38,7 @@ function testsIn(suite) {
         suite,
         run,
         params,
+        rtl:  !!(params?.rtl || run.rtl),
         // reason why the test is expected to fail, for known problems
         todo: params?.todo || run.todo,
       }));
@@ -81,11 +87,22 @@ async function runWithTimeout(task) {
   }
 }
 
+// Tests of each direction need their own Firefox instances.
+const groupByDirection = tests => [false, true]
+  .map(rtl => tests.filter(test => test.rtl == rtl))
+  .filter(group => group.length > 0);
+
 // "createWorker" returns an object with methods:
 //  * run(test): runs a test, and returns the error if it is failed
 //  * close()
-async function runWorker({ createWorker, queue, onResult, ...options }) {
-  const worker = await createWorker(options);
+async function runWorker({ createWorker, queue, onResult, number, ...options }) {
+  const { rtl } = queue[0];
+  const worker = await createWorker({
+    ...options,
+    // used for names of profiles, which must be unique
+    number: rtl ? `${number}-rtl` : number,
+    prefs:  rtl ? RTL_PREFS : {},
+  });
   try {
     while (queue.length > 0) {
       const test = queue.shift();
@@ -114,24 +131,26 @@ async function retry({ results, recordSuccess, ...options }) {
     if (failures.size == 0)
       return;
     console.log(`\nretrying ${failures.size} failed test(s) (${attempt}/${RETRIES})`);
-    try {
-      await runWorker({
-        ...options,
-        number: `retry${attempt}`,
-        queue:  Array.from(failures.values(), result => result.test),
-        onResult({ name, error }) {
-          const result = failures.get(name);
-          console.log(`  ${error ? kindOf(error) : 'passed'}: ${name}`);
-          if (!error) {
-            result.flaky = result.error;
-            recordSuccess(name);
-          }
-          result.error = error;
-        },
-      });
-    }
-    catch(error) {
-      console.log('\nFATAL', error);
+    for (const queue of groupByDirection(Array.from(failures.values(), result => result.test))) {
+      try {
+        await runWorker({
+          ...options,
+          number: `retry${attempt}`,
+          queue,
+          onResult({ name, error }) {
+            const result = failures.get(name);
+            console.log(`  ${error ? kindOf(error) : 'passed'}: ${name}`);
+            if (!error) {
+              result.flaky = result.error;
+              recordSuccess(name);
+            }
+            result.error = error;
+          },
+        });
+      }
+      catch(error) {
+        console.log('\nFATAL', error);
+      }
     }
   }
 }
@@ -250,14 +269,14 @@ async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon
       process.exit(0);
   }
   recordSuccess();
-  const queue = [...tests];
+  const queues = groupByDirection(tests);
   const workDirectory = createWorkDirectory();
   const addon = path.join(workDirectory, 'addon');
   const results = [];
   let interrupted = false;
   cleanUpOnSignals(async () => {
     interrupted = true;
-    queue.length = 0;
+    queues.forEach(queue => queue.length = 0);
     await removeWorkDirectory(workDirectory);
   });
   try {
@@ -276,8 +295,16 @@ async function runSuites({ directory, jobs, createWorker, prepare = prepareAddon
         recordSuccess(result.name);
       process.stdout.write(expected ? 'T' : !error ? '.' : kindOf(error) == 'Failure' ? 'F' : 'E');
     };
-    const workers = await Promise.allSettled(Array.from({ length: Math.min(jobs, tests.length) }, (_value, number) =>
-      runWorker({ createWorker, number, addon, workDirectory, queue, onResult })));
+    // Workers are divided between directions. One which finished all tests of a
+    // direction is restarted for the other one, to keep the number of parallel
+    // Firefox instances.
+    const workers = await Promise.allSettled(Array.from({ length: Math.min(jobs, tests.length) }, async (_value, number) => {
+      for (let i = 0; i < queues.length; i++) {
+        const queue = queues[(number + i) % queues.length];
+        if (queue.length > 0)
+          await runWorker({ createWorker, number, addon, workDirectory, queue, onResult });
+      }
+    }));
     workers.filter(worker => worker.status == 'rejected')
       .forEach(worker => console.log('\nFATAL', worker.reason));
     process.stdout.write('\n');
