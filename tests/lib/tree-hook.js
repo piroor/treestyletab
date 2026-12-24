@@ -118,7 +118,13 @@ function interruptDragDrop(task) {
 }
 
 let mDragDropErrors = [];
-window.addEventListener('unhandledrejection', event => mDragDropErrors.push(String(event.reason)));
+const mUnhandledErrors = [];
+window.addEventListener('unhandledrejection', event => {
+  mDragDropErrors.push(String(event.reason));
+  mUnhandledErrors.push(String(event.reason));
+});
+let mConsoleErrors = [];
+let mStopRecordingErrors = null;
 
 // a tree transaction kept open until it is finished by a test
 let mHeldTransaction = null;
@@ -424,14 +430,14 @@ export const commands = {
   // for errors other than the one for lost tabs. Only calls with "secondArg" as
   // the second argument, or ones from the file "calledFrom", fail if they are
   // given.
-  async failAPICall({ method, firstArg, secondArg, calledFrom, message }) {
+  async failAPICall({ method, firstArg, secondArg, calledFrom, message, times = 1 }) {
     const remaining = new Set([].concat(firstArg));
     stubAPI(method, async (args, { original, restore }) => {
       if ((secondArg !== undefined && args[1] !== secondArg) ||
           (calledFrom && !new Error().stack.includes(calledFrom)) ||
           (firstArg !== undefined && !remaining.delete(args[0])))
         return original();
-      if (firstArg === undefined || remaining.size == 0)
+      if (firstArg === undefined ? --times <= 0 : remaining.size == 0)
         restore();
       throw new Error(message || `Invalid tab ID: ${args[0]}`);
     });
@@ -498,6 +504,28 @@ export const commands = {
       await waitForTabs();
       await closeTab(tabId);
     });
+  },
+  // records messages printed to the error console by the background page
+  async recordConsoleErrors() {
+    mStopRecordingErrors?.();
+    mConsoleErrors = [];
+    const original = console.error;
+    console.error = (...args) => {
+      mConsoleErrors.push(args.map(String).join(' '));
+      original.apply(console, args);
+    };
+    mStopRecordingErrors = () => { console.error = original; };
+  },
+  async consoleErrors() {
+    return mConsoleErrors;
+  },
+  async unhandledErrors() {
+    return mUnhandledErrors;
+  },
+  // IDs of tabs in the order of the sidebar page
+  async sidebarOrder({ windowId }) {
+    return Array.from(sidebarViewOf(windowId).document.querySelectorAll('tab-item[id^="tab-"]'),
+                      element => Number(element.getAttribute('id').split('-').pop()));
   },
   async dragDropErrors() {
     return mDragDropErrors;

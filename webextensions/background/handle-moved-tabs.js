@@ -24,6 +24,7 @@ import * as Commands from './commands.js';
 import * as NativeTabGroups from './native-tab-groups.js';
 import * as SplitView from './split-view.js';
 import * as TabsGroup from './tabs-group.js';
+import * as TabsMove from './tabs-move.js';
 import * as Tree from './tree.js';
 import * as TreeStructure from './tree-structure.js';
 
@@ -294,6 +295,10 @@ Commands.onMoveDown.addListener(async tab => {
 });
 
 TreeStructure.onTabAttachedFromRestoredInfo.addListener((tab, moveInfo) => { tryFixupTreeForInsertedTab(tab, moveInfo); });
+
+// The tree can be inconsistent with the reverted order of tabs, so we fix it up
+// like for tabs moved by others.
+TabsMove.onSynchronizationGivenUp.addListener((tab, moveInfo) => { tryFixupTreeForInsertedTab(tab, moveInfo); });
 
 function moveBack(tab, moveInfo) {
   log('Move back tab from unexpected move: ', dumpTab(tab), moveInfo);

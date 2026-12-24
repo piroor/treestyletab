@@ -36,6 +36,7 @@ import {
 import * as ApiTabs from '/common/api-tabs.js';
 import * as Constants from '/common/constants.js';
 import { SequenceMatcher } from '/extlib/diff.js';
+import EventListenerManager from '/extlib/EventListenerManager.js';
 import * as SidebarConnection from '/common/sidebar-connection.js';
 import * as TabsStore from '/common/tabs-store.js';
 
@@ -364,6 +365,15 @@ export async function moveTabInternallyAfter(tab, referenceTab, options = {}) {
 const mPreviousSync = new Map(); // the last started synchronization
 const mDelayedSync  = new Map(); // the reserved synchronization: { promise, resolve, timer }
 
+// Some moves can never be applied to native tabs, for example ones of tabs
+// pinned or unpinned before they are synchronized. So we give up after retries.
+const MAX_SYNC_RETRIES = 5;
+const mSyncRetryCounts = new WeakMap(); // Map<Window, count>
+
+// Notified with tabs which could not be placed as TST wanted, after the
+// internal order is reverted to the native one.
+export const onSynchronizationGivenUp = new EventListenerManager();
+
 export async function waitUntilSynchronized(windowId) {
   const previous = mPreviousSync.get(windowId);
   if (previous)
@@ -375,8 +385,10 @@ export async function waitUntilSynchronized(windowId) {
   });
 }
 
-function syncToNativeTabs(tabs) {
+function syncToNativeTabs(tabs, { retry } = {}) {
   const windowId = tabs[0].windowId;
+  if (!retry) // a new move has been requested
+    mSyncRetryCounts.delete(TabsStore.windows.get(windowId));
   //log(`syncToNativeTabs(${windowId})`);
   let reserved = mDelayedSync.get(windowId);
   if (reserved) {
@@ -430,6 +442,18 @@ async function syncToNativeTabsInternal(windowId) {
   const tabIdsForUpdatedIndices = Array.from(nativeTabsOrder);
 
   const moveOperations = (new SequenceMatcher(nativeTabsOrder, internalOrder)).operations();
+  const retryCount = mSyncRetryCounts.get(win) || 0;
+  if (retryCount > MAX_SYNC_RETRIES) {
+    const nativeTabIds = new Set(nativeTabsOrder);
+    const unplacedTabIds = moveOperations
+      .filter(([tag]) => tag == 'insert' || tag == 'replace')
+      .flatMap(([_tag, _fromStart, _fromEnd, toStart, toEnd]) => internalOrder.slice(toStart, toEnd))
+      .filter(id => nativeTabIds.has(id));
+    if (unplacedTabIds.length > 0) {
+      giveUpToSynchronize(win, { unplacedTabIds, nativeTabsOrder });
+      return;
+    }
+  }
   const movedTabs = new Set();
   for (const operation of moveOperations) {
     const [tag, fromStart, fromEnd, toStart, toEnd] = operation;
@@ -521,6 +545,54 @@ async function syncToNativeTabsInternal(windowId) {
 
     // Multiple times asynchronous tab move is unstable, so we retry again
     // for safety until all tabs are completely synchronized.
-    syncToNativeTabs([{ windowId }]);
+    mSyncRetryCounts.set(win, retryCount + 1);
+    syncToNativeTabs([{ windowId }], { retry: true });
+  }
+  else {
+    mSyncRetryCounts.delete(win);
+  }
+}
+
+function giveUpToSynchronize(win, { unplacedTabIds, nativeTabsOrder }) {
+  // Printed even without the debug mode, because TST couldn't do what was
+  // requested.
+  console.error(`syncToNativeTabs(${win.id}): gave up to synchronize the order of tabs after ${MAX_SYNC_RETRIES} retries. unplaceable tabs: ${unplacedTabIds.join(',')}, internal order: ${win.order.join(',')}, native order: ${nativeTabsOrder.join(',')}`);
+  mSyncRetryCounts.delete(win);
+
+  const oldIndices = new Map(unplacedTabIds.map(id => [id, Tab.get(id)?.index]));
+  const tabGroups = new Set();
+  let index = 0;
+  for (const id of nativeTabsOrder) {
+    const tab = Tab.get(id);
+    if (!tab)
+      continue;
+    if (tab.index != index) {
+      tab.index = index;
+      tab.reindexedBy = `giveUpToSynchronize (${tab.index})`;
+      Tab.reindex(tab);
+      tabGroups.add(tab.$TST.nativeTabGroup);
+    }
+    index++;
+  }
+  for (const group of tabGroups) {
+    group?.$TST.reindex();
+  }
+  for (const id of unplacedTabIds) {
+    win.clearInternalMoving(id);
+    win.clearAlreadyMoved(id);
+  }
+
+  SidebarConnection.sendMessage({
+    type:     Constants.kCOMMAND_SYNC_TABS_ORDER,
+    windowId: win.id
+  });
+
+  for (const id of unplacedTabIds) {
+    const tab = Tab.get(id);
+    if (tab)
+      onSynchronizationGivenUp.dispatch(tab, {
+        fromIndex: oldIndices.get(id),
+        toIndex:   tab.index
+      });
   }
 }

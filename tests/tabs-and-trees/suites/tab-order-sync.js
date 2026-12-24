@@ -7,6 +7,7 @@
 // Synchronization of the order of tabs moved by TST to the native tabs, which is
 // done with delay.
 import assert from 'assert';
+import { setup as openSidebar } from './sidebar.js';
 
 export async function setup(t) {
   await t.openTabs(`
@@ -109,3 +110,66 @@ testNoExpectedMoveLeft.params = {
   'moved while synchronizing':           { moves: [['D', 'C'], ['D', 'B']], whileSynchronizing: true },
   'moved immediately':                   { moves: [['D', 'C']], doNotOptimize: true },
 };
+
+const ids = async t => (await t.tabs()).map(tab => tab.id);
+const internalOrder = t => t.command('internalOrder', { windowId: t.windowId });
+const movesCount = async t => (await t.command('recordedAPICalls')).length;
+
+// A move which can never be applied to native tabs is given up after retries,
+// and the order of native tabs is adopted.
+export async function testGiveUpUnplaceableTab(t) {
+  await openSidebar(t);
+  for (const name of ['A', 'B'])
+    await t.update(name, { pinned: true });
+  await t.command('recordConsoleErrors');
+  await t.command('recordAPICalls', { method: 'tabs.move' });
+  await t.command('moveBeforeByTST', { tabId: t.id('B'), referenceTabId: t.id('A') });
+  await t.api('tabs.update', t.id('B'), { pinned: false });
+  await t.sleep(4000);
+  await t.settle();
+  const count = await movesCount(t);
+  assert(count <= 6, `tabs.move() must be called only at most 6 times: ${count}`);
+  await t.sleep(1000);
+  assert.strictEqual(await movesCount(t), count, 'no more retry');
+
+  const errors = await t.command('consoleErrors');
+  assert(errors.some(error => /gave up to synchronize/.test(error)), `an error must be printed: ${errors}`);
+  assert.deepStrictEqual(await internalOrder(t), await ids(t), 'the background');
+  const expectedOrder = await ids(t);
+  const sidebarOrder = await t.waitFor(() => t.command('sidebarOrder', { windowId: t.windowId }),
+                                       order => order.join() == expectedOrder.join(), 5000);
+  assert.deepStrictEqual(sidebarOrder, await ids(t), 'the sidebar');
+
+  await t.command('moveBeforeByTST', { tabId: t.id('E'), referenceTabId: t.id('C') });
+  await t.waitFor(() => nativeOrder(t), order => order == 'A B E C D', 5000);
+  assert.strictEqual(await nativeOrder(t), 'A B E C D', 'a move after that is synchronized as usual');
+}
+
+export async function testTreeAfterGivingUp(t) {
+  await t.command('recordConsoleErrors');
+  await t.command('failAPICall', { method: 'tabs.move', calledFrom: 'tabs-move.js', message: 'failure for a test', times: 1000 });
+  await t.send({ type: 'treestyletab:api:attach', parent: t.id('A'), child: t.id('D') });
+  await t.sleep(5000);
+  await t.settle();
+  assert.deepStrictEqual(await internalOrder(t), await ids(t));
+  await t.assertTree(`
+    A
+    B
+    C
+    D
+    E
+  `);
+  const errors = await t.command('consoleErrors');
+  assert(errors.some(error => /gave up to synchronize/.test(error)), `an error must be printed: ${errors}`);
+}
+
+export async function testRecoverFromTemporaryFailure(t) {
+  await t.command('recordConsoleErrors');
+  await t.command('failAPICall', { method: 'tabs.move', calledFrom: 'tabs-move.js', message: 'failure for a test', times: 2 });
+  await t.command('moveBeforeByTST', { tabId: t.id('D'), referenceTabId: t.id('B') });
+  await t.waitFor(() => nativeOrder(t), order => order == 'A D B C E', 5000);
+  await t.sleep(1000);
+  assert.strictEqual(await nativeOrder(t), 'A D B C E');
+  const errors = await t.command('consoleErrors');
+  assert(!errors.some(error => /gave up to synchronize/.test(error)), `must not give up: ${errors}`);
+}
