@@ -218,7 +218,7 @@ export async function testGroupTabsFromPinnedOpener(t) {
     P pinned
   `);
   await t.sleep(t.environment?.timings?.tabBunchesDetectionDelayOnNewWindow || 5000);
-  await fail(t, { urlIncludes: 'group-tab', times: 100 });
+  await fail(t, { urlIncludes: 'group-tab' }); // only once, to catch retries
   await t.openAll(['Q', 'R'].map(name => [name, { openerTabId: t.id('P'), url: `about:blank?${name}`, active: false }]), { parallel: true });
   await t.sleep(3000);
   await t.settle();
@@ -226,9 +226,39 @@ export async function testGroupTabsFromPinnedOpener(t) {
   await assertRecovered(t);
   // They are not grouped again with tabs opened later.
   await t.openAll(['S', 'T'].map(name => [name, { openerTabId: t.id('P'), url: `about:blank?${name}`, active: false }]), { parallel: true });
+  const tabs = await t.waitFor(() => t.tabs(), tabs => tabs.some(tab => tab.url.includes('group-tab')), 10000);
+  await t.settle();
+  const group = tabs.find(tab => tab.url.includes('group-tab'));
+  const grouped = (await t.tabs()).filter(tab => tab.parentId == group.id).map(tab => tab.id);
+  assert.deepStrictEqual(grouped.map(id => t.nameOf(id)).sort(), ['S', 'T']);
+}
+
+// Children gathered before grouping are placed back, without breaking the tree
+// of the other opener.
+export async function testGroupTabsFromPinnedOpenersPartially(t, { failed, order }) {
+  await t.configure({
+    autoGroupNewTabsFromPinned:  true,
+    insertNewTabFromPinnedTabAt: t.k.kINSERT_NO_CONTROL, // to be gathered on grouping
+  });
+  await t.openTabs(`
+    P1 pinned
+    P2 pinned
+  `);
+  await t.sleep(t.environment?.timings?.tabBunchesDetectionDelayOnNewWindow || 5000);
+  await fail(t, { urlIncludes: `about%3Ablank%3F${failed}` });
+  await t.openAll(order.split(' ').map(name => [name, name.startsWith('Q') ? 'P1' : 'P2']).map(([name, opener]) => [name, { openerTabId: t.id(opener), url: `about:blank?${name}`, active: false }]), { parallel: false });
   await t.sleep(3000);
   await t.settle();
+  await t.assertValidTree();
+  const tabs = await t.tabs();
+  const groups = tabs.filter(tab => tab.url.includes('group-tab'));
+  assert.strictEqual(groups.length, 1, 'only one group must be made');
+  const grouped = tabs.filter(tab => tab.parentId == groups[0].id).map(tab => t.nameOf(tab.id));
+  assert(['Q1,Q2', 'R1,R2'].includes(grouped.join()), `grouped tabs: ${grouped}`);
+  await assertRecovered(t);
 }
+
+testGroupTabsFromPinnedOpenersPartially.params = Object.fromEntries(['P1', 'P2'].flatMap(failed => ['Q1 R1 Q2 R2', 'R1 Q1 R2 Q2'].map(order => [`${failed} failed: ${order}`, { failed, order }])));
 
 export async function testPinParentWithChildren(t) {
   await t.configure({ autoGroupNewTabsFromPinned: true });

@@ -347,6 +347,7 @@ async function tryGroupTabBunchesFromPinnedOpener(rootTabs) {
 
   // Finally, try to group opened tabs.
   const newGroupTabs = new Map();
+  const failedOpeners = new Set();
   for (const opener of pinnedOpeners) {
     const children = childrenOfPinnedTabs[opener.id].sort((a, b) => a.index - b.index);
     let parent = Tab.getGroupTabForOpener(opener);
@@ -369,12 +370,7 @@ async function tryGroupTabBunchesFromPinnedOpener(rootTabs) {
       inBackground:  true
     }).catch(TabsOpen.handleFailureToOpenTabs);
     if (!parent) {
-      for (const { tab, previousTab } of movedChildren.filter(moved => moved.opener == opener).reverse()) {
-        if (TabsStore.ensureLivingItem(tab) &&
-            TabsStore.ensureLivingItem(previousTab))
-          await Tree.moveTabSubtreeAfter(tab, previousTab, { broadcast: true });
-        tab.$TST?.temporaryMetadata.delete('alreadyMovedAsOpenedFromPinnedOpener');
-      }
+      failedOpeners.add(opener);
       // Don't retry to group them again and again.
       for (const child of children.filter(TabsStore.ensureLivingItem)) {
         child.$TST.setAttribute(Constants.kPERSISTENT_ALREADY_GROUPED_FOR_PINNED_OPENER, true);
@@ -398,6 +394,16 @@ async function tryGroupTabBunchesFromPinnedOpener(rootTabs) {
     });
     if (opener.active)
       parent.$TST.addState(Constants.kTAB_STATE_BUNDLED_ACTIVE);
+  }
+  // Children gathered for groups which could not be made are placed back after
+  // all groups are made, not to put them into trees of those groups.
+  for (const { tab, previousTab } of movedChildren.filter(moved => failedOpeners.has(moved.opener)).reverse()) {
+    if (TabsStore.ensureLivingItem(tab) &&
+        TabsStore.ensureLivingItem(previousTab)) {
+      const root = previousTab.$TST.rootTab || previousTab;
+      await Tree.moveTabSubtreeAfter(tab, root.$TST.lastDescendant || root, { broadcast: true });
+    }
+    tab.$TST?.temporaryMetadata.delete('alreadyMovedAsOpenedFromPinnedOpener');
   }
   return true;
 }
