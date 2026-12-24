@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that multiple tabs duplicated or reopened in a container were placed in reverse order, when they are configured to be placed as siblings.
    * Fix that the focus was moved to the opposite direction by left and right arrow keys on buttons of dialogs, on macOS and Linux.
    * Fix that context menus and submenus were placed at wrong positions around edges of the sidebar in right-to-left languages, like a submenu covering its parent menu.
    * Fix that the next opened tab could be placed at a wrong position, after a closed parent tab was replaced with a group tab.
@@ -26,6 +27,7 @@
    * Fix that tabs could be misordered or moved into wrong tab groups, when a tab group containing trees was moved to another window. (regression at 4.4.10) ([#4012](https://github.com/piroor/treestyletab/issues/4012))
    * Fix that the sidebar of the source window stayed blocked, when a tree was dragged from another window and dropped into a tab group (the tree could also be lost), or a tree in a tab group was dropped out of any group in another window. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
    * Fix that dropping tabs could do nothing or stop halfway, when one of the related tabs or tab groups was closed or ungrouped while they were being dragged or dropped.
+   * API: Fix the order of tabs returned by `reopen-in-container`, which was reversed.
  - 4.5.2 (2026.12.21)
    * Follow the latest Firefox for the appearance of tabs and related elements with the Nova style.
    * Follow the latest Firefox for the look of the badge on the sound button of pinned tabs (playing, muted and blocked states) and the icon of sticky tabs, with the Proton, Photon and Sidebar styles.

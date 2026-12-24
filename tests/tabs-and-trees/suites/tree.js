@@ -436,3 +436,44 @@ testOpenNewWindowFromInactiveTabs.params = {
   'one of them duplicated': { duplicate: true, fail: ['B'], urls: [['C']] },
   'nothing duplicated':     { duplicate: true, fail: ['B', 'C'], urls: [] },
 };
+
+// Reopened tabs must be placed (and returned) in the order of original ones.
+export async function testReopenedTabsInOrder(t, { behavior, tree, names }) {
+  await t.configure({ autoAttachOnDuplicated: t.k[behavior] });
+  const all = tree.split('\n').map(line => line.trim()).filter(line => !!line);
+  await t.openTabs(tree, { urls: Object.fromEntries(all.map(name => [name, `${t.origin}/?${name}`])) });
+  await t.expand('*');
+  const ids = await t.command('reopenInContainer', { tabIds: t.idsOf(names), cookieStoreId: 'firefox-container-1' });
+  await t.settle();
+  const tabs = await t.tabs();
+  const nameOf = tab => new URL(tab.url).search.slice(1);
+  assert.deepStrictEqual(tabs.filter(tab => ids.includes(tab.id)).map(nameOf), names, 'reopened tabs must be placed in the original order');
+  assert.deepStrictEqual(ids.map(id => nameOf(tabs.find(tab => tab.id == id))), names, 'reopened tabs must be returned in the original order');
+}
+testReopenedTabsInOrder.params = Object.fromEntries(Object.entries({
+  'a flat selection': { tree: 'A\nB\nC\nD\nE', names: ['B', 'C', 'D'] },
+  'a whole tree': { tree: 'A\n  B\n    C\n  D\nE', names: ['A', 'B', 'C', 'D'] },
+  'a tree after a sibling': { tree: 'P\n  S\n  A\n    B\n    C\nQ', names: ['A', 'B', 'C'] },
+  'children of a parent': { tree: 'P\n  A\n  B\n  C\nQ', names: ['A', 'B'] },
+}).flatMap(([name, params]) => ['kNEWTAB_OPEN_AS_SIBLING', 'kNEWTAB_OPEN_AS_NEXT_SIBLING'].map(behavior =>
+  [`${name}: ${behavior == 'kNEWTAB_OPEN_AS_SIBLING' ? 'sibling' : 'next sibling'}`, { ...params, behavior }])));
+
+// Siblings of a pinned tab are placed like next siblings. Copies of pinned tabs
+// are not pinned by Firefox, so the last step is done with other pinned tabs.
+export async function testSiblingsOfPinnedTabInOrder(t, { behavior }) {
+  await t.openTabs(`
+    A pinned
+    B pinned
+    C pinned
+    D pinned
+    E pinned
+  `);
+  await t.command('behaveAutoAttachedTabs', { tabIds: t.idsOf(['D', 'E']), baseTabIds: t.idsOf(['A', 'B']), behavior: t.k[behavior] });
+  await t.settle();
+  const names = new Map([...t.ids].map(([name, id]) => [id, name]));
+  assert.strictEqual((await t.tabs()).map(tab => names.get(tab.id)).filter(name => !!name).join(' '), 'A B D E C');
+}
+testSiblingsOfPinnedTabInOrder.params = {
+  'sibling':      { behavior: 'kNEWTAB_OPEN_AS_SIBLING' },
+  'next sibling': { behavior: 'kNEWTAB_OPEN_AS_NEXT_SIBLING' },
+};

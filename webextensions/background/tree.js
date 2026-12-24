@@ -1066,7 +1066,14 @@ export async function behaveAutoAttachedTabs(tabs, options = {}) {
       if (options.baseTabs && !options.baseTab)
         options.baseTab = options.baseTabs[options.baseTabs.length - 1];
       let moved = false;
-      for (const tab of tabs.reverse()) {
+      // A next sibling is placed just after the base tab (also a pinned one, for
+      // which the behavior is overridden), so tabs are processed from the last
+      // one to keep their order. Siblings are appended at the end of the others.
+      const orderedTabs = (options.behavior == Constants.kNEWTAB_OPEN_AS_NEXT_SIBLING ||
+                           options.baseTab?.pinned) ?
+        Array.from(tabs).reverse() :
+        tabs;
+      for (const tab of orderedTabs) {
         moved = (await behaveAutoAttachedTab(tab, options)) || moved;
       }
       return moved;

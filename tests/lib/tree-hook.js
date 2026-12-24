@@ -147,6 +147,20 @@ export const commands = {
     finish(fail ? new Error('failure for a test') : null);
     await done;
   },
+  // same as "reopen in container" of the context menu
+  async reopenInContainer({ tabIds, cookieStoreId }) {
+    const Commands = await import('./commands.js');
+    const tabs = await Commands.reopenInContainer(tabIds.map(id => Tab.get(id)), cookieStoreId);
+    return tabs.map(tab => tab.id);
+  },
+  // same as the last step of duplicating or reopening tabs
+  async behaveAutoAttachedTabs({ tabIds, baseTabIds, behavior }) {
+    await Tree.behaveAutoAttachedTabs(tabIds.map(id => Tab.get(id)), {
+      baseTabs:  baseTabIds.map(id => Tab.get(id)),
+      behavior,
+      broadcast: true,
+    });
+  },
   // counts of tabs expected to be opened or moved by TST
   async pendingTabs({ windowId }) {
     const TabsStore = await import('/common/tabs-store.js');
