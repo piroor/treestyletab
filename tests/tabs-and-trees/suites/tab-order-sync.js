@@ -42,3 +42,29 @@ export async function testSynchronizedAfterFailure(t) {
   await t.waitFor(() => nativeOrder(t), order => order == 'E A D B C', 5000);
   assert.strictEqual(await nativeOrder(t), 'E A D B C');
 }
+
+// Multiple tabs moved together must be expected at the indices Firefox
+// notifies, otherwise a later move by others can be treated as one by TST.
+export async function testExpectedIndicesOfTabsMovedTogether(t, { moved, before, expected }) {
+  await t.openTabs(`
+    A
+    B
+    C
+    D
+    E
+    F
+    G
+  `);
+  await t.command('moveTogetherByTST', { tabIds: t.idsOf(moved), referenceTabId: t.id(before) });
+  await t.waitFor(() => nativeOrder(t), order => order == expected, 5000);
+  await t.sleep(1000);
+  assert.strictEqual(await nativeOrder(t), expected);
+  assert.deepStrictEqual(await t.command('expectedMoves', { windowId: t.windowId }),
+                         { moving: [], already: [] });
+}
+testExpectedIndicesOfTabsMovedTogether.params = {
+  'forward':                  { moved: ['A', 'B'], before: 'G', expected: 'C D E F A B G' },
+  'backward':                 { moved: ['F', 'G'], before: 'B', expected: 'A F G B C D E' },
+  'apart from each other':    { moved: ['A', 'C'], before: 'G', expected: 'B D E F A C G' },
+  'from the both directions': { moved: ['A', 'G'], before: 'D', expected: 'B C A G D E F' },
+};

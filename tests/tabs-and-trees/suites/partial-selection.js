@@ -200,10 +200,6 @@ testPartialSelection.params = {
     'B, D':    ['A G<A B<G D<G C<A X'],
   }),
 };
-// Firefox notifies moves with indices different from ones expected by TST while
-// tabs are moved for the both directions at once, so the tree is fixed up as
-// moved by someone else.
-testPartialSelection.params['A, D, dropped on the root'].todo = 'multiselected tabs moved in the window can be treated as moved by others (background/tabs-move.js)';
 
 testStructureOfPartialSelection.params = Object.fromEntries(Object.entries({
   'A, C':          [-1, 0],

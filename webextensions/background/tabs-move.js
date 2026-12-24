@@ -427,13 +427,25 @@ async function syncToNativeTabsInternal(windowId) {
         if (fromIndex < toIndex)
           toIndex--;
         log(`syncToNativeTabs(${windowId}): step1, move ${moveTabIds.join(',')} before ${referenceId} / from = ${fromIndex}, to = ${toIndex}`);
-        for (let i = 0; i < moveTabIds.length; i++) {
-          const movedId = moveTabIds[i];
-          // All moved tabs will be notified as "moved to the end position"
-          // when multiple tabs are moved to the end position.
-          const expectedMovedIndex = Math.min(internalOrder.length - 1, toIndex + i);
-          win.trackInternalMoving(movedId, expectedMovedIndex);
-          win.trackAlreadyMoved(movedId, expectedMovedIndex);
+        // Firefox moves them one by one: the first one to "toIndex", and each
+        // of others just after the previous one, or to the index of the
+        // previous one if it was before that, because removing it shifts the
+        // previous one. A tab already at the index is not notified as moved.
+        let previousIndex = -1;
+        for (const movedId of moveTabIds) {
+          const currentIndex = tabIdsForUpdatedIndices.indexOf(movedId);
+          const requestedIndex = previousIndex < 0 ? toIndex :
+            currentIndex < previousIndex ? previousIndex :
+              previousIndex + 1;
+          // Ones moved to the end are notified with the last index.
+          const expectedMovedIndex = Math.min(tabIdsForUpdatedIndices.length - 1, requestedIndex);
+          if (currentIndex != expectedMovedIndex) {
+            win.trackInternalMoving(movedId, expectedMovedIndex);
+            win.trackAlreadyMoved(movedId, expectedMovedIndex);
+            tabIdsForUpdatedIndices.splice(currentIndex, 1);
+            tabIdsForUpdatedIndices.splice(expectedMovedIndex, 0, movedId);
+          }
+          previousIndex = expectedMovedIndex;
           movedTabs.add(movedId);
         }
         logApiTabs(`tabs-move:syncToNativeTabs(${windowId}): step1, browser.tabs.move() `, moveTabIds, {
@@ -461,8 +473,6 @@ async function syncToNativeTabsInternal(windowId) {
           win.clearInternalMoving(id);
           win.clearAlreadyMoved(id);
         }
-        tabIdsForUpdatedIndices = tabIdsForUpdatedIndices.filter(id => !moveTabIds.includes(id));
-        tabIdsForUpdatedIndices.splice(toIndex, 0, ...moveTabIds);
         break;
     }
   }

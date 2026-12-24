@@ -195,6 +195,28 @@ export const commands = {
     const TabsMove = await import('./tabs-move.js');
     await TabsMove.moveTabInternallyBefore(Tab.get(tabId), Tab.get(referenceTabId), { broadcast: true });
   },
+  // Moves tabs together by TST, and forgets moves expected for the internal
+  // order, to watch only ones expected by the synchronization to native tabs.
+  async moveTogetherByTST({ tabIds, referenceTabId }) {
+    const TabsMove = await import('./tabs-move.js');
+    const TabsStore = await import('/common/tabs-store.js');
+    const tabs = tabIds.map(id => Tab.get(id));
+    await TabsMove.moveTabsBefore(tabs, Tab.get(referenceTabId), { broadcast: true });
+    const win = TabsStore.windows.get(tabs[0].windowId);
+    for (const id of win.tabs.keys()) {
+      win.clearInternalMoving(id);
+      win.clearAlreadyMoved(id);
+    }
+  },
+  // tabs TST is still expecting to be notified as moved by itself
+  async expectedMoves({ windowId }) {
+    const TabsStore = await import('/common/tabs-store.js');
+    const win = TabsStore.windows.get(windowId);
+    return {
+      moving:  Array.from(win.internalMovingTabs.keys()),
+      already: Array.from(win.alreadyMovedTabs.keys()),
+    };
+  },
   // TST opens a tab while the order is not synchronized yet, and a tab is moved
   // again before the synchronization. "firstMove" and "secondMove" are pairs of
   // a tab and the tab to be placed after it.
