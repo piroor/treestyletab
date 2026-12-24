@@ -161,6 +161,10 @@ export const commands = {
       broadcast: true,
     });
   },
+  async moveToEnd({ tabIds }) {
+    const Commands = await import('./commands.js');
+    await Commands.moveTabsToEnd(tabIds.map(id => Tab.get(id)));
+  },
   async structureOf({ tabIds, keepParentOfRootTabs }) {
     const TreeBehavior = await import('/common/tree-behavior.js');
     return TreeBehavior.getTreeStructureFromTabs(tabIds.map(id => Tab.get(id)), { keepParentOfRootTabs }).map(item => item.parent);

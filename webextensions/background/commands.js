@@ -1193,6 +1193,16 @@ async function moveTabsWithStructure(tabs, params = {}) {
         broadcast: params.broadcast,
       });
       movedRoots = Tab.collectRootTabs(movedTabs);
+      // Left tabs can lose the collapsed ancestor which hid them.
+      for (const tab of movedWholeTree) {
+        if (!movedTabs.includes(tab) &&
+            tab.$TST?.collapsed &&
+            !tab.$TST.ancestors.some(ancestor => ancestor.$TST.subtreeCollapsed))
+          await Tree.collapseExpandTabAndSubtree(tab, {
+            collapsed: false,
+            broadcast: !!params.broadcast,
+          });
+      }
     }
   }
 

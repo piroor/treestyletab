@@ -218,3 +218,27 @@ export async function testStructureOfClosedPartOfTree(t) {
   assert.deepStrictEqual(await t.command('structureOf', { tabIds: t.idsOf(['A', 'C']), keepParentOfRootTabs: true }),
                          [-2, -2]);
 }
+
+// Tabs left by moving some members of a collapsed tree must not stay hidden
+// without the collapsed parent, and the active tab is kept.
+export async function testMovePartOfCollapsedTree(t, { active }) {
+  await t.openTabs(TREES.branched);
+  await t.activate(active);
+  await t.collapse('A');
+  await t.sleep(500);
+  await t.command('moveToEnd', { tabIds: t.idsOf(['A', 'B']) });
+  await t.sleep(1000);
+  await t.settle();
+  assert.strictEqual((await t.tabs()).find(tab => tab.active).id, t.id(active));
+  const hidden = [];
+  for (const name of ['A', 'B', 'C', 'D', 'X']) {
+    const tab = await t.tab(name);
+    if (/(^| )collapsed( |$)/.test(tab.states))
+      hidden.push(name);
+  }
+  assert.deepStrictEqual(hidden, ['B']); // under the collapsed A
+}
+testMovePartOfCollapsedTree.params = {
+  'with the active tab moved': { active: 'A' },
+  'with the active tab left':  { active: 'X' },
+};
