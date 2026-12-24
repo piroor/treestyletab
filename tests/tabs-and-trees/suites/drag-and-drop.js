@@ -2049,49 +2049,87 @@ testDropTabOnPinDropArea.params = {
 
 // A native tab group cannot be pinned: it is placed below pinned tabs without
 // being broken, wherever on a pinned tab it is dropped.
-export async function testDropTabGroupOnPinnedTab(t, { sameWindow, faviconize, at, atX }) {
+export async function testDropTabGroupOnPinnedTab(t, { sameWindow, faviconize = true, to = 'P', at, atX, bundled, onlyPinned, otherGroup, atTop, tree }) {
   await t.configure({ faviconizePinnedTabs: faviconize });
   const destination = t.windowId;
   await t.openTabs(`
     P pinned
     Q pinned
   `, { verify: false });
+  const groupNames = new Map();
+  if (bundled) {
+    await t.configure({ autoGroupNewTabsFromPinned: true });
+    await t.openAll(['R', 'S'].map(name => [name, { openerTabId: t.id('P'), url: `about:blank?${name}`, active: false }]), { parallel: true });
+    const groupTab = await t.waitFor(async () => (await t.tabs()).find(tab => tab.url.includes('group-tab')), tab => !!tab, 5000);
+    t.ids.set('GT', groupTab.id);
+  }
+  if (onlyPinned) {
+    await t.api('tabs.update', t.id('P'), { active: true });
+    await t.api('tabs.remove', t.idsOf(['A', 'B', 'C']));
+  }
+  if (otherGroup) {
+    const otherGroupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B']), createProperties: { windowId: destination } });
+    groupNames.set(otherGroupId, 'H');
+  }
   const source = sameWindow ? destination : await t.openWindow({});
   t.windowId = source;
   if (!sameWindow)
     await openSidebar(t);
-  await t.openTabs(`
+  await t.openTabs(tree ? `
+    D index=99
+    E index=99
+      F index=99
+  ` : `
     D index=99
     E index=99
     F index=99
   `, { verify: false });
   const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['E', 'F']), createProperties: { windowId: source } });
+  groupNames.set(groupId, 'G');
+  if (atTop)
+    await t.api('tabGroups.move', groupId, { index: 2 });
   const originals = new Map([...t.ids]);
   await t.sleep(1000);
 
   t.windowId = destination;
   await drop(t, {
     dragFrom: { windowId: source, selector: `#group-${groupId} tab-item-substance` },
-    to:       substance(t, 'P'),
+    to:       substance(t, to),
     at,
     atX,
   });
   await t.sleep(1000);
 
-  const groupNames = new Map([[groupId, 'G']]);
-  await assertWindows(t, sameWindow ?
-    [[destination, 'P! Q! E@G F@G A B C D']] :
-    [[destination, 'P! Q! E@G F@G A B C'], [source, 'D']], { originals, groupNames });
+  const group = tree ? 'E@G F^E@G' : 'E@G F@G';
+  const others = onlyPinned ? '' :
+    bundled ? 'GT R^GT S^GT A B C' :
+      otherGroup ? 'A@H B@H C' :
+        'A B C';
+  await assertWindows(t, [
+    [destination, `P! Q! ${group} ${others}${sameWindow ? ' D' : ''}`.replace(/ +/g, ' ').trim()],
+    ...(sameWindow ? [] : [[source, 'D']]),
+  ], { originals, groupNames });
 }
 testDropTabGroupOnPinnedTab.params = Object.fromEntries(Object.entries({
-  'the left half':               { faviconize: true, atX: 0.1 },
-  'the right half':              { faviconize: true, atX: 0.9 },
-  'the upper half, in the list': { faviconize: false, at: 0.1 },
-  'the lower half, in the list': { faviconize: false, at: 0.9 },
+  'the left half':                             { atX: 0.1 },
+  'the right half':                            { atX: 0.9 },
+  'the upper half, in the list':               { faviconize: false, at: 0.1 },
+  'the lower half, in the list':               { faviconize: false, at: 0.9 },
+  'the right half of the last one':            { to: 'Q', atX: 0.9 },
+  'before the middle with a bundled group tab': { atX: 0.45, bundled: true },
+  'after the middle with a bundled group tab': { atX: 0.55, bundled: true },
+  'the right half, above another group':       { atX: 0.9, otherGroup: true },
+  'the right half, with a group of a tree':    { atX: 0.9, tree: true },
 }).flatMap(([name, params]) => [true, false].map(sameWindow => [
   `${name}${sameWindow ? '' : ', from another window'}`,
-  { ...params, sameWindow, todo: 'a group dropped on a pinned tab is not moved (background/commands.js)' },
+  { ...params, sameWindow },
 ])));
+// There is no unpinned tab only with a group of another window, and the group
+// can be already at the top only in the same window.
+Object.assign(testDropTabGroupOnPinnedTab.params, {
+  'the right half without unpinned tabs, from another window': { atX: 0.9, onlyPinned: true },
+  'the right half, the group at the top':                      { atX: 0.9, atTop: true, sameWindow: true },
+});
 
 // A pinned tab dragged above pinned tabs in the same window must be kept pinned.
 export async function testDropPinnedTabAbovePinnedTabs(t) {

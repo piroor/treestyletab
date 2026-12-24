@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that nothing happened when a tab group was dropped on a pinned tab. Like on Firefox, it is now moved to the top of unpinned tabs.
    * Fix that preview images on the options page were shown at wrong positions in right-to-left languages.
    * Fix that trees on group tabs could not be scrolled with the mouse wheel in right-to-left languages.
    * Fix that images of themes for the other side of the window were used for the sidebar in right-to-left languages.

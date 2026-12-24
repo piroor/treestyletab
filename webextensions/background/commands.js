@@ -958,6 +958,14 @@ function getTabAtPosition(item, getMember) {
 async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefore, droppedAfter, insertBefore: positionBefore, insertAfter: positionAfter, groupId, attachTo, windowId, destinationWindowId }) {
   log('performNativeTabGroupItemDragDrop ', () => ({ group, groupId, droppedOn, droppedBefore, droppedAfter, positionBefore, positionAfter, attachTo, windowId, destinationWindowId }));
 
+  // A group cannot be pinned, so wherever on pinned tabs it is dropped, it is
+  // same to a drop above them.
+  const pinnedTarget = [droppedOn, droppedBefore, droppedAfter].find(item => item?.pinned);
+  if (pinnedTarget) {
+    droppedOn = droppedBefore = droppedAfter = positionAfter = null;
+    positionBefore = pinnedTarget;
+  }
+
   // All members of the group can be closed before the group is removed.
   if (droppedOn?.type == TreeItem.TYPE_GROUP &&
       droppedOn.$TST.firstMember) {
@@ -989,8 +997,8 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
   if (!droppedOn && !droppedBefore && !droppedAfter) {
     let reference = positionAfter || positionBefore;
     let placeAfter = !!positionAfter;
-    // A group cannot be placed before pinned tabs.
-    if (!placeAfter && reference?.pinned) {
+    // A group cannot be placed among pinned tabs.
+    if (reference?.pinned) {
       reference = Tab.getFirstUnpinnedTab(destinationWindowId);
       placeAfter = !reference;
       reference = reference || Tab.getLastPinnedTab(destinationWindowId);
