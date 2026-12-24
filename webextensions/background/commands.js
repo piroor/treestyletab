@@ -1178,15 +1178,18 @@ async function moveTabsWithStructure(tabs, params = {}) {
     log('=> partially moved');
     if (!params.duplicate) {
       // Detaching breaks relations of moved tabs via left ones, so we need to
-      // get the structure of moved tabs before that and apply it again.
-      const structure = TreeBehavior.getTreeStructureFromTabs(movedTabs);
+      // get the structure of moved tabs before that and apply it again. They
+      // can be given in any order, but the structure requires parents to be
+      // placed before their children.
+      const tabsInTreeOrder = TreeItem.sort(Array.from(movedTabs));
+      const structure = TreeBehavior.getTreeStructureFromTabs(tabsInTreeOrder);
       await Tree.detachTabsFromTree(movedTabs, {
         insertBefore: params.insertBefore,
         insertAfter:  params.insertAfter,
         partial:      true,
         broadcast:    params.broadcast,
       });
-      await Tree.applyTreeStructureToTabs(movedTabs, structure, {
+      await Tree.applyTreeStructureToTabs(tabsInTreeOrder, structure, {
         broadcast: params.broadcast,
       });
       movedRoots = Tab.collectRootTabs(movedTabs);
