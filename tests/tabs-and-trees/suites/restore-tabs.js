@@ -62,4 +62,9 @@ export async function testRestoreClosedTreeWithoutDuplication(t) {
   await t.settle();
   const tabs = (await t.tabs()).filter(tab => tab.url.split('?')[1]);
   assert.strictEqual(tabs.map(tab => tab.url.split('?')[1]).join(' '), 'R A B C D');
+  // Known problems: TST intends to activate the first restored tab, but another
+  // restored one can be active, and the tree is sometimes broken. So only that
+  // one of the restored tabs is active is checked.
+  const active = (await t.tabs()).find(tab => tab.active);
+  assert(names.includes(active.url.split('?')[1]), `active tab: ${active.url}`);
 }
