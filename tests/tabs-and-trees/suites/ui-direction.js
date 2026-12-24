@@ -446,7 +446,4 @@ testThemeImagesForSide.params = inBothDirections({
   'regular':  { position: 'regular' },
   'inverted': { position: 'inverted' },
 });
-for (const name of ['regular, in RTL', 'inverted, in RTL']) {
-  testThemeImagesForSide.params[name].todo = 'the side of the sidebar is decided without the direction of the UI (common/browser-theme.js)';
-}
 

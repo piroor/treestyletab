@@ -199,7 +199,8 @@ export async function generateThemeDeclarations(theme) {
   let bgAlpha = 1;
   let hasImage = false;
   if (theme.images) {
-    const isRightside = configs.sidebarPosition == Constants.kTABBAR_POSITION_INVERTED;
+    // The "inverted" position is at the left side in right-to-left languages.
+    const isRightside = (configs.sidebarPosition == Constants.kTABBAR_POSITION_INVERTED) != configs.rtl;
     const images    = [];
     const frameImage = theme.images.theme_frame || theme.images.headerURL /* old name */;
     if (frameImage) {
