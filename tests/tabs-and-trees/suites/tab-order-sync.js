@@ -190,6 +190,19 @@ export async function testTreeAfterGivingUp(t) {
   assert(errors.some(error => /gave up to synchronize/.test(error)), `an error must be printed: ${errors}`);
 }
 
+// A move requested while the synchronization is running is retried as many times
+// as ones requested at other times.
+export async function testRetryCountResetByNewMove(t) {
+  await t.command('recordConsoleErrors');
+  await t.command('failMovesWithNewMove', { during: 4, tabId: t.id('E'), referenceTabId: t.id('B') });
+  await t.command('moveBeforeByTST', { tabId: t.id('D'), referenceTabId: t.id('B') });
+  await t.waitFor(() => t.command('consoleErrors'),
+                  errors => errors.some(error => /gave up to synchronize/.test(error)), 10000);
+  // D and E are moved by one call: 4 calls until the new move is requested, and
+  // the first try and 5 retries of it
+  assert.strictEqual(await t.command('failedMovesCount'), 10);
+}
+
 export async function testRecoverFromTemporaryFailure(t) {
   await t.command('recordConsoleErrors');
   await t.command('failAPICall', { method: 'tabs.move', calledFrom: 'tabs-move.js', message: 'failure for a test', times: 2 });

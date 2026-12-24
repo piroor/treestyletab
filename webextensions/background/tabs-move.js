@@ -512,6 +512,8 @@ async function syncToNativeTabsInternal(windowId) {
 
   const moveOperations = (new SequenceMatcher(nativeTabsOrder, internalOrder)).operations();
   const retryCount = mSyncRetryCounts.get(win) || 0;
+  // A move requested from now on removes this, to be counted from the beginning.
+  mSyncRetryCounts.set(win, retryCount);
   if (retryCount > MAX_SYNC_RETRIES) {
     const nativeTabIds = new Set(nativeTabsOrder);
     const unplacedTabIds = moveOperations
@@ -607,7 +609,8 @@ async function syncToNativeTabsInternal(windowId) {
 
     // Multiple times asynchronous tab move is unstable, so we retry again
     // for safety until all tabs are completely synchronized.
-    mSyncRetryCounts.set(win, retryCount + 1);
+    if (mSyncRetryCounts.has(win))
+      mSyncRetryCounts.set(win, retryCount + 1);
     syncToNativeTabs([{ windowId }], { retry: true });
   }
   else {

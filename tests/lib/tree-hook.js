@@ -85,6 +85,7 @@ let mTrackedCount = 0;
 let mRecordedCalls = [];
 let mHidden = false;
 let mStopRecording = null;
+let mFailedMoveCount = 0;
 
 const mStubRestorers = [];
 
@@ -225,6 +226,22 @@ export const commands = {
         await wait(600);
       await TabsMove.moveTabInternallyBefore(Tab.get(tabId), Tab.get(referenceTabId), { broadcast: true, doNotOptimize });
     }
+  },
+
+  // Makes all moves by the synchronization fail, and requests another move by
+  // TST while the "during"th one is processed.
+  async failMovesWithNewMove({ during, tabId, referenceTabId }) {
+    mFailedMoveCount = 0;
+    stubAPI('tabs.move', async (_args, { original }) => {
+      if (!new Error().stack.includes('tabs-move.js'))
+        return original();
+      if (++mFailedMoveCount == during)
+        await commands.moveBeforeByTST({ tabId, referenceTabId });
+      throw new Error('failure for a test');
+    });
+  },
+  async failedMovesCount() {
+    return mFailedMoveCount;
   },
 
   // Moves tabs together by TST, and forgets moves expected for the internal
