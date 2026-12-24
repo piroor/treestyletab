@@ -62,8 +62,9 @@ const waitForGivingUp = async t => {
   await t.settle({ quiet: 500 });
 };
 
-// Multiple tabs moved together must be expected at the indices Firefox
-// notifies, otherwise a later move by others can be treated as one by TST.
+// Moves of multiple tabs together, including ones of split views, must be
+// applied to native tabs and must not leave expected moves, otherwise a later
+// move by others can be treated as one by TST.
 export async function testExpectedIndicesOfTabsMovedTogether(t, { pinned = [], splits = [], group, moved, before, after, expected, adopted, calls }) {
   await t.openTabs(`
     A
@@ -120,6 +121,15 @@ testExpectedIndicesOfTabsMovedTogether.params = {
   'a split view before another one':          { splits: [['A', 'B'], ['F', 'G']], moved: ['A', 'B'], before: 'F', expected: 'C D E A B F G', calls: 1 },
   'a split view backward before another one': { splits: [['B', 'C'], ['F', 'G']], moved: ['F', 'G'], before: 'B', expected: 'A F G B C D E', calls: 1 },
   'a split view after adjacent one':          { splits: [['B', 'C'], ['D', 'E']], moved: ['B', 'C'], before: 'F', expected: 'A D E B C F G', calls: 1 },
+  'a split view just after the next tab':     { splits: [['B', 'C']], moved: ['B', 'C'], before: 'E', expected: 'A D B C E F G', calls: 1 },
+  'two split views forward':                  { splits: [['B', 'C'], ['D', 'E']], moved: ['B', 'C', 'D', 'E'], before: 'G', expected: 'A F B C D E G' },
+  'two split views from the both directions': { splits: [['B', 'C'], ['F', 'G']], moved: ['F', 'G', 'B', 'C'], before: 'D', expected: 'A F G B C D E' },
+  'two split views reversed and moved':       { splits: [['B', 'C'], ['E', 'F']], moved: ['C', 'B', 'F', 'E'], before: 'G', expected: 'A D C B F E G' },
+  'a split view reversed and moved backward': { splits: [['E', 'F']], moved: ['F', 'E'], before: 'B', expected: 'A F E B C D G' },
+  'one of a split view to the other side':    { splits: [['C', 'D']], moved: ['C'], after: 'D', expected: 'A B D C E F G' },
+  'a split view and a tab':                   { splits: [['B', 'C']], moved: ['B', 'C', 'E'], before: 'G', expected: 'A D F B C E G' },
+  'a split view and a tab from the both directions': { splits: [['D', 'E']], moved: ['B', 'D', 'E'], before: 'C', expected: 'A B D E C F G' },
+  'a split view unsplit by the request':      { splits: [['C', 'D']], moved: ['C', 'G', 'D'], before: 'B', expected: 'A C G D B E F' },
   // These orders can't be applied to the native tabs, so only expected moves
   // are checked.
   'one of a split view forward':              { splits: [['C', 'D']], moved: ['C'], before: 'G', expected: null, adopted: 'A B C D E F G' },
@@ -161,6 +171,7 @@ testNoExpectedMoveLeft.params = {
   'moved back to the original position': { moves: [['D', 'C'], ['D', 'E']] },
   'moved while synchronizing':           { moves: [['D', 'C'], ['D', 'B']], whileSynchronizing: true },
   'moved immediately':                   { moves: [['D', 'C']], doNotOptimize: true },
+  'moved immediately while synchronizing': { moves: [['D', 'C'], ['D', 'B']], whileSynchronizing: true, immediateFrom: 1 },
 };
 
 

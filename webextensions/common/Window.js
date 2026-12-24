@@ -53,6 +53,7 @@ export default class Window {
 
     this.internalMovingTabs  = new Map(); // Map<tabId, expectedIndex[]>
     this.alreadyMovedTabs    = new Map(); // Map<tabId, expectedIndex[]>
+    this.tabsBeingSynchronized = new Set(); // moved by the synchronization of the order
     this.internalClosingTabs = new Set();
     this.keepDescendantsTabs = new Set();
     this.keepDescendantsBehavior = null;

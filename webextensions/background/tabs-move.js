@@ -63,9 +63,9 @@ function rememberUnsynchronizedMove(windowId, tabId, index) {
     mUnsynchronizedMoves.set(windowId, [{ tabId, index }]);
 }
 
-// The synchronization expects its own moves, so ones expected for the moves it
-// applies must not be left: otherwise a later move by others is treated as an
-// internal one.
+// The synchronization detects its own moves by the tabs it is moving, so ones
+// expected for the moves it applies must not be left: otherwise a later move by
+// others is treated as an internal one.
 function forgetUnsynchronizedMoves(win) {
   for (const { tabId, index } of mUnsynchronizedMoves.get(win.id) || []) {
     win.untrackInternalMoving(tabId, index);
@@ -420,88 +420,12 @@ function syncToNativeTabs(tabs, { retry } = {}) {
   }, 250);
   return reserved.promise;
 }
-// Returns tabs expected to be notified as moved by "tabs.move(moveTabIds,
-// { index: toIndex })", with their new indices, and applies the moves to "ids"
-// (the current order of tabs) and "splitViewIds".
-//
-// This follows Firefox (tabs.move() and gBrowser.moveTabTo()). It moves tabs one
-// by one: the first one to "toIndex", and each of others just after the previous
-// one, or to the index of the previous one if it was before that, because
-// removing it shifts the previous one. A tab already at the index is not
-// notified as moved.
-// A split view is moved as a whole, and is reversed at first if the request
-// means so: the members are given in the reversed order, or only one of them is
-// given to the position of the other. It is unsplit if other tabs are given
-// between the members. When it is moved forward, it is placed after the tab
-// which is after the index, or after the split view including that tab. A tab
-// cannot be placed between members of another split view.
-export function applyNativeMoves(ids, moveTabIds, toIndex, splitViewIds) {
-  const expectedMoves = [];
-  const membersOf = id => {
-    const splitViewId = splitViewIds.get(id);
-    return splitViewId > -1 ?
-      ids.filter(other => splitViewIds.get(other) == splitViewId) :
-      [id];
-  };
-  let restIds = [...moveTabIds];
-  let previousIndex = -1;
-  while (restIds.length > 0) {
-    const movedId = restIds.shift();
-    const currentIndex = ids.indexOf(movedId);
-    const index = previousIndex < 0 ?
-      (toIndex < 0 ? ids.length - 1 : Math.min(ids.length - 1, toIndex)) :
-      currentIndex <= previousIndex ? previousIndex :
-        previousIndex + 1;
-    let members = membersOf(movedId);
-    if (members.length > 1) {
-      const partnerId = members.find(id => id != movedId);
-      let reversed = false;
-      if (partnerId == restIds[0]) {
-        reversed = members[0] == partnerId;
-      }
-      else if (restIds.includes(partnerId)) { // unsplit
-        splitViewIds.delete(movedId);
-        splitViewIds.delete(partnerId);
-        members = [movedId];
-      }
-      else {
-        reversed = ids.indexOf(partnerId) == index;
-      }
-      if (reversed) {
-        const leftIndex = Math.min(currentIndex, ids.indexOf(partnerId));
-        members.reverse();
-        ids.splice(leftIndex, members.length, ...members);
-        // Firefox notifies the swap as a move of the right one.
-        expectedMoves.push({ id: members[0], index: leftIndex, movedId });
-      }
-    }
-    if (ids.indexOf(movedId) != index) {
-      const oldIndices = members.map(id => ids.indexOf(id));
-      const movingForward = index > oldIndices[0];
-      const neighborId = ids[movingForward ? index + members.length - 1 : index];
-      if (!members.includes(neighborId)) {
-        const neighbors = neighborId === undefined ? [] : membersOf(neighborId);
-        ids.splice(oldIndices[0], members.length);
-        const newIndex = neighbors.length == 0 ? ids.length :
-          movingForward ? ids.indexOf(neighbors[neighbors.length - 1]) + 1 :
-            ids.indexOf(neighbors[0]);
-        ids.splice(newIndex, 0, ...members);
-        for (const [offset, id] of members.entries()) {
-          if (oldIndices[offset] != newIndex + offset)
-            expectedMoves.push({ id, index: newIndex + offset, movedId });
-        }
-      }
-    }
-    previousIndex = ids.indexOf(members[members.length - 1]);
-    restIds = restIds.filter(id => !members.includes(id));
-  }
-  return expectedMoves;
-}
 
 // Returns the number of tabs moved at once by the first move of
 // "tabs.move(moveTabIds)": a split view is moved as a whole, unless it is unsplit
-// (see applyNativeMoves()). The index to move tabs forward must be decreased by
-// this, because Firefox places a split view after the tab following the index.
+// by other tabs given between its members. The index to move tabs forward must
+// be decreased by this, because Firefox places a split view after the tab
+// following the index.
 function countTabsMovedWithFirstOne(ids, moveTabIds, splitViewIds) {
   const [firstId, secondId] = moveTabIds;
   const splitViewId = splitViewIds.get(firstId);
@@ -525,14 +449,12 @@ async function syncToNativeTabsInternal(windowId) {
   const internalOrder   = TabsStore.windows.get(windowId).order;
   const nativeTabs = await browser.tabs.query({ windowId }).catch(ApiTabs.createErrorHandler());
   const nativeTabsOrder = nativeTabs.map(tab => tab.id);
-  const splitViewIds = new Map(nativeTabs.map(tab => [tab.id, tab.splitViewId]));
   // All moves applied to the internal order until now are synchronized by this.
   // Ones requested from now on are left for the next synchronization.
   forgetUnsynchronizedMoves(win);
   log(`syncToNativeTabs(${windowId}): rearrange `, { internalOrder: internalOrder.join(','), nativeTabsOrder: nativeTabsOrder.join(',') });
 
   log(`syncToNativeTabs(${windowId}): step1, internalOrder => nativeTabsOrder`);
-  const tabIdsForUpdatedIndices = Array.from(nativeTabsOrder);
 
   const moveOperations = (new SequenceMatcher(nativeTabsOrder, internalOrder)).operations();
   const retryCount = mSyncRetryCounts.get(win) || 0;
@@ -550,6 +472,7 @@ async function syncToNativeTabsInternal(windowId) {
     }
   }
   const movedTabs = new Set();
+  let currentTabs = nativeTabs; // null after they are moved
   for (const operation of moveOperations) {
     const [tag, fromStart, fromEnd, toStart, toEnd] = operation;
     log(`syncToNativeTabs(${windowId}): operation `, { tag, fromStart, fromEnd, toStart, toEnd });
@@ -562,27 +485,20 @@ async function syncToNativeTabsInternal(windowId) {
       case 'replace':
         let moveTabIds = internalOrder.slice(toStart, toEnd);
         const referenceId = nativeTabsOrder[fromStart] || null;
-        let toIndex = -1;
-        let fromIndices = moveTabIds.map(id => tabIdsForUpdatedIndices.indexOf(id));
-        if (referenceId) {
-          toIndex = tabIdsForUpdatedIndices.indexOf(referenceId);
-        }
+        currentTabs = currentTabs || await browser.tabs.query({ windowId }).catch(ApiTabs.createErrorHandler());
+        const currentOrder = currentTabs.map(tab => tab.id);
+        const splitViewIds = new Map(currentTabs.map(tab => [tab.id, tab.splitViewId]));
+        let toIndex = referenceId ? currentOrder.indexOf(referenceId) : -1;
         if (toIndex < 0)
           toIndex = internalOrder.length;
         // ignore already removed tabs!
-        moveTabIds = moveTabIds.filter((id, index) => fromIndices[index] > -1);
+        moveTabIds = moveTabIds.filter(id => currentOrder.includes(id));
         if (moveTabIds.length == 0)
           continue;
-        fromIndices = fromIndices.filter(index => index > -1);
-        const fromIndex = fromIndices[0];
+        const fromIndex = currentOrder.indexOf(moveTabIds[0]);
         if (fromIndex < toIndex)
-          toIndex -= countTabsMovedWithFirstOne(tabIdsForUpdatedIndices, moveTabIds, splitViewIds);
+          toIndex -= countTabsMovedWithFirstOne(currentOrder, moveTabIds, splitViewIds);
         log(`syncToNativeTabs(${windowId}): step1, move ${moveTabIds.join(',')} before ${referenceId} / from = ${fromIndex}, to = ${toIndex}`);
-        const expectedMoves = applyNativeMoves(tabIdsForUpdatedIndices, moveTabIds, toIndex, splitViewIds);
-        for (const { id, index } of expectedMoves) {
-          win.trackInternalMoving(id, index);
-          win.trackAlreadyMoved(id, index);
-        }
         for (const movedId of moveTabIds) {
           movedTabs.add(movedId);
         }
@@ -590,33 +506,28 @@ async function syncToNativeTabsInternal(windowId) {
           windowId,
           index: toIndex
         });
-        let reallyMovedTabIds = new Set();
+        // Partners of split views can be moved together with the given tabs.
+        const movingSplitViewIds = new Set(moveTabIds.map(id => splitViewIds.get(id)).filter(id => id > -1));
+        win.tabsBeingSynchronized = new Set([
+          ...moveTabIds,
+          ...currentOrder.filter(id => movingSplitViewIds.has(splitViewIds.get(id))),
+        ]);
         try {
-          const reallyMovedTabs = await browser.tabs.move(moveTabIds, {
+          await browser.tabs.move(moveTabIds, {
             windowId,
             index: toIndex
           }).catch(ApiTabs.createErrorHandler(e => {
             log(`syncToNativeTabs(${windowId}): step1, failed to move: `, String(e), stack(e.stack));
             throw e;
           }));
-          reallyMovedTabIds = new Set(reallyMovedTabs.map(tab => tab.id));
         }
         catch(error) {
           console.error(error);
         }
-        const failedIds = new Set(moveTabIds.filter(id => !reallyMovedTabIds.has(id)));
-        for (const id of failedIds) {
-          log(`syncToNativeTabs(${windowId}): failed to move tab ${id}: maybe unplacable position (regular tabs in pinned tabs/pinned tabs in regular tabs), or any other reason`);
-          win.clearInternalMoving(id);
-          win.clearAlreadyMoved(id);
+        finally {
+          win.tabsBeingSynchronized.clear();
         }
-        // also the other members of split views moved with them
-        for (const { id, movedId } of expectedMoves) {
-          if (!failedIds.has(movedId))
-            continue;
-          win.clearInternalMoving(id);
-          win.clearAlreadyMoved(id);
-        }
+        currentTabs = null;
         break;
     }
   }

@@ -216,7 +216,8 @@ export const commands = {
   // Moves tabs by TST one after another. "moves" are pairs of a tab and the tab to
   // be placed after it. With "whileSynchronizing" the moves after the first one
   // are done while the first one is synchronized to native tabs.
-  async movesByTST({ moves, doNotOptimize, whileSynchronizing }) {
+  // "immediateFrom" is the number of the first move synchronized immediately.
+  async movesByTST({ moves, doNotOptimize, immediateFrom = doNotOptimize ? 0 : Infinity, whileSynchronizing }) {
     const TabsMove = await import('./tabs-move.js');
     if (whileSynchronizing)
       stubAPI('tabs.move', async (_args, { original, restore }) => {
@@ -227,7 +228,7 @@ export const commands = {
     for (const [index, [tabId, referenceTabId]] of moves.entries()) {
       if (whileSynchronizing && index > 0)
         await wait(600);
-      await TabsMove.moveTabInternallyBefore(Tab.get(tabId), Tab.get(referenceTabId), { broadcast: true, doNotOptimize });
+      await TabsMove.moveTabInternallyBefore(Tab.get(tabId), Tab.get(referenceTabId), { broadcast: true, doNotOptimize: index >= immediateFrom });
     }
   },
 
@@ -251,19 +252,12 @@ export const commands = {
     return mFailedMoveCount;
   },
 
-  // Moves tabs together by TST, and forgets moves expected for the internal
-  // order, to watch only ones expected by the synchronization to native tabs.
+  // Moves tabs together by TST.
   async moveTogetherByTST({ tabIds, referenceTabId, after }) {
     const TabsMove = await import('./tabs-move.js');
-    const TabsStore = await import('/common/tabs-store.js');
     const tabs = tabIds.map(id => Tab.get(id));
     const move = after ? TabsMove.moveTabsAfter : TabsMove.moveTabsBefore;
     await move(tabs, Tab.get(referenceTabId), { broadcast: true });
-    const win = TabsStore.windows.get(tabs[0].windowId);
-    for (const id of win.tabs.keys()) {
-      win.clearInternalMoving(id);
-      win.clearAlreadyMoved(id);
-    }
   },
   // tabs TST is still expecting to be notified as moved by itself
   async expectedMoves({ windowId }) {

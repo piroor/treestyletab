@@ -1005,6 +1005,10 @@ async function onRemoved(tabId, removeInfo) {
 }
 
 async function onMoved(tabId, moveInfo) {
+  // This must be checked before any "await", because the synchronization
+  // forgets the tabs when its tabs.move() is resolved.
+  const movedBySynchronization = !!TabsStore.windows.get(moveInfo.windowId)?.tabsBeingSynchronized.has(tabId);
+
   if (mPromisedStarted)
     await mPromisedStarted;
 
@@ -1019,7 +1023,9 @@ async function onMoved(tabId, moveInfo) {
   // and other fixup operations around tabs moved by foreign triggers, on such
   // cases. Don't mind, the tab will be rearranged again by delayed
   // TabsMove.syncTabsPositionToApiTabs() anyway!
-  const maybeInternalOperation = win.consumeInternalMoving(tabId, moveInfo.toIndex);
+  // Expected entries must be consumed also for moves by the synchronization,
+  // otherwise ones for moves requested by TST at the same time are left.
+  const maybeInternalOperation = win.consumeInternalMoving(tabId, moveInfo.toIndex) || movedBySynchronization;
   if (maybeInternalOperation)
     log(`tabs.onMoved: ${tabId} is detected as moved internally`);
 
@@ -1064,7 +1070,7 @@ async function onMoved(tabId, moveInfo) {
         oldNextTab = Tab.getTabAt(moveInfo.windowId, moveInfo.toIndex < moveInfo.fromIndex ? moveInfo.fromIndex : moveInfo.fromIndex - 1);
     }
 
-    const alreadyMoved = win.consumeAlreadyMoved(tabId, moveInfo.toIndex);
+    const alreadyMoved = win.consumeAlreadyMoved(tabId, moveInfo.toIndex) || movedBySynchronization;
 
     const pairedTab = movedTab.$TST.pairedSplitViewTab;
     const splitViewReversed = pairedTab && pairedTab.index == moveInfo.toIndex;
