@@ -1173,7 +1173,7 @@ async function isSidebarPositionInverted() {
       default:
         configs.sidebarPosition = Constants.kTABBAR_POSITION_REGULAR;
         notify(notificationParams);
-        return;
+        return false;
     }
   }
   return configs.sidebarPosition == Constants.kTABBAR_POSITION_AUTO ?

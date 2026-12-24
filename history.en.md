@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that the appearance of the sidebar was broken after "Keep appearance for Regular Side" was chosen in the confirmation about the position of the sidebar.
    * Fix that the area of the scrollbar, which shows the hidden scrollbar and shifts tabs for it, was at the opposite side of the sidebar in right-to-left languages.
    * Fix that shortcuts to collapse or expand trees with left and right keys (like Alt+Shift+Left) worked in the opposite direction in right-to-left languages.
    * Fix that tabs were duplicated when closed tabs were restored together, like by restoring one tab of a closed tree.

@@ -75,9 +75,6 @@ testSidebarPositionConfirmation.params = inBothDirections({
   'at the left':  { side: 'left' },
   'at the right': { side: 'right' },
 });
-for (const name of ['at the right', 'at the left, in RTL']) {
-  testSidebarPositionConfirmation.params[name].todo = 'the sidebar gets classes of both positions, after "regular" is chosen (sidebar/sidebar.js)';
-}
 
 // ===== layout =====
 
