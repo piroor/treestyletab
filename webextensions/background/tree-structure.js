@@ -747,27 +747,28 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   let restoredTabs; // null for ones failed to be recreated, or closed again
   if (canRestoreWithSession) {
     log(`tryRestoreClosedSetFor: restore ${toBeRestoredTabsCount} tabs with the sessions API`);
-    const restoredUniqueIds = new Set();
-    const closedTabURLs = [];
-    const unsortedRestoredTabs = await Commands.restoreTabs(toBeRestoredTabsCount, { restoredUniqueIds, closedTabURLs });
+    const results = await Commands.restoreTabs(toBeRestoredTabsCount);
     // tabs can be restored in different order, then we need to rearrange them manually
     const tabsByUniqueId = new Map();
-    for (const tab of unsortedRestoredTabs) {
-      tabsByUniqueId.set(tab.$TST.uniqueId.id, tab);
+    for (const { tab } of results) {
+      if (tab)
+        tabsByUniqueId.set(tab.$TST.uniqueId.id, tab);
     }
     tabsByUniqueId.set(restoredUniqueId, tab);
+    const unidentifiedClosedTabs = results.filter(result => result.tab === null && !result.uniqueId);
     restoredTabs = await Promise.all(lastRecentlyClosedTabsTreeStructure.map(tabInfo => {
       const restoredTab = tabsByUniqueId.get(tabInfo.id);
       if (restoredTab)
         return restoredTab;
       // The user closed it again while others were being restored. Tabs of the
       // same URL cannot be told apart, if their ids were not read.
-      const closedIndex = closedTabURLs.indexOf(tabInfo.url);
-      if (closedIndex > -1)
-        closedTabURLs.splice(closedIndex, 1);
-      if (closedIndex > -1 ||
-          restoredUniqueIds.has(tabInfo.id))
+      if (results.some(result => result.uniqueId == tabInfo.id))
         return null;
+      const closedIndex = unidentifiedClosedTabs.findIndex(result => result.url == tabInfo.url);
+      if (closedIndex > -1) {
+        unidentifiedClosedTabs.splice(closedIndex, 1);
+        return null;
+      }
       log('tryRestoreClosedSetFor: recreate tab for ', tabInfo);
       return TabsOpen.openURIInTab({
         title:         tabInfo.title,

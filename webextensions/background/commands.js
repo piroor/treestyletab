@@ -1669,44 +1669,47 @@ export async function openTabsInWindow(tabs) {
 }
 
 
-// Resolves with the restored tab after its unique id is read, because callers
-// identify restored tabs by it. The id is also recorded to "restoredUniqueIds",
-// because the tab can be closed again before it is returned. It can be closed
-// even before the id is read, then only its URL is known: "closedTabURLs".
-async function restoreTab(closedTab, { restoredUniqueIds, closedTabURLs } = {}) {
+// Records the unique id of the restored tab to "result" as soon as it is read,
+// because callers identify restored tabs by it even if they are closed again.
+async function restoreTab(closedTab, result) {
   const session = await browser.sessions.restore(closedTab.sessionId).catch(ApiTabs.createErrorSuppressor());
   const tabId = session?.tab?.id;
   if (!tabId)
-    return null;
+    return;
   await Tab.waitUntilTracked(tabId);
-  const uniqueId = await Tab.get(tabId)?.$TST.promisedUniqueId;
-  if (uniqueId)
-    restoredUniqueIds?.add(uniqueId.id);
-  const tab = Tab.get(tabId);
-  if (!tab)
-    closedTabURLs?.push(closedTab.url);
-  return tab;
+  result.uniqueId = (await Tab.get(tabId)?.$TST.promisedUniqueId)?.id;
+  result.tab = Tab.get(tabId) || null;
 }
 
-export async function restoreTabs(count, { restoredUniqueIds, closedTabURLs } = {}) {
+// Resolves with an item for each tab to be restored: { url, uniqueId, tab }.
+// "tab" is null if the restored tab is closed again, and undefined if it is not
+// restored (yet). "uniqueId" is undefined if the tab is closed before it is read.
+export async function restoreTabs(count) {
   const toBeRestoredTabSessions = (await browser.sessions.getRecentlyClosed({
     maxResults: browser.sessions.MAX_SESSION_RESULTS
   }).catch(ApiTabs.createErrorHandler())).filter(session => session.tab).slice(0, count);
   log('restoreTabs: toBeRestoredTabSessions = ', toBeRestoredTabSessions);
-  const promisedRestoredTabs = [];
+  const results = [];
+  const promisedResults = [];
   for (const session of toBeRestoredTabSessions.reverse()) {
     log('restoreTabs: Tabrestoring session = ', session);
-    promisedRestoredTabs.push(Promise.race([
-      restoreTab(session.tab, { restoredUniqueIds, closedTabURLs }),
+    const result = { url: session.tab.url };
+    results.push(result);
+    promisedResults.push(Promise.race([
+      restoreTab(session.tab, result),
       wait(configs.maximumDelayUntilTabIsTracked), // failsafe
     ]));
   }
-  let restoredTabs = (await Promise.all(promisedRestoredTabs)).filter(tab => !!tab);
-  log('restoreTabs: restoredTabs = ', restoredTabs);
+  await Promise.all(promisedResults);
+  log('restoreTabs: results = ', results);
   // Some of them can be closed while waiting for others.
-  await Promise.all(restoredTabs.map(tab => Tab.get(tab.id)?.$TST.opened.catch(_error => {})));
-  restoredTabs = restoredTabs.filter(TabsStore.ensureLivingItem);
+  await Promise.all(results.map(({ tab }) => tab && Tab.get(tab.id)?.$TST.opened.catch(_error => {})));
+  for (const result of results) {
+    if (result.tab && !TabsStore.ensureLivingItem(result.tab))
+      result.tab = null;
+  }
 
+  const restoredTabs = results.map(result => result.tab).filter(tab => !!tab);
   if (restoredTabs.length > 0) {
     // Parallelly restored tabs can have ghost "active" state, so we need to clear them
     const activeTab = Tab.getActiveTab(restoredTabs[0].windowId);
@@ -1714,7 +1717,7 @@ export async function restoreTabs(count, { restoredUniqueIds, closedTabURLs } = 
       await TabsInternalOperation.setTabActive(activeTab);
   }
 
-  return TreeItem.sort(restoredTabs);
+  return results;
 }
 
 
