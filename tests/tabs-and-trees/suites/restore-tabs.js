@@ -82,18 +82,29 @@ export async function testCloseTabWhileRestoringClosedSet(t, { closed }) {
       C
         D
   `, { urls: Object.fromEntries(['R', ...names].map(name => [name, `${t.origin}/?${name}`])) });
-  await t.sleep(1500); // to record the tabs as closed ones
+  const namedTabs = async () => (await t.tabs()).filter(tab => tab.url.split('?')[1]);
+  // Firefox records only loaded ones as closed tabs.
+  await t.waitFor(namedTabs, tabs => tabs.every(tab => tab.status == 'complete'), 5000);
   await t.command('closeTree', { tabIds: [t.id('A')] });
-  await t.sleep(2000);
+  await t.waitFor(namedTabs, tabs => tabs.length == 1, 5000);
   await t.settle();
   await t.command('closeWhileRestoring', { closed });
   await t.api('sessions.restore');
-  await t.sleep(6000);
+  let closedName;
+  await t.waitFor(
+    async () => {
+      closedName = await t.command('closedWhileRestoring');
+      return !!closedName && !await isBlocked(t) && (await namedTabs()).length >= names.length;
+    },
+    done => done,
+    10000
+  );
+  // The closed tab not being reopened cannot be waited for.
+  await t.sleep(2000);
   await t.settle();
   assert.deepStrictEqual(await t.command('dragDropErrors'), []);
   assert.strictEqual(await isBlocked(t), false, 'the sidebar must not be blocked');
-  const closedName = await t.command('closedWhileRestoring');
-  const tabs = (await t.tabs()).filter(tab => tab.url.split('?')[1]);
+  const tabs = await namedTabs();
   const nameOf = id => tabs.find(tab => tab.id == id)?.url.split('?')[1];
   assert.strictEqual(
     tabs.map(tab => nameOf(tab.id)).join(' '),
