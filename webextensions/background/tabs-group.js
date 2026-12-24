@@ -197,7 +197,9 @@ export async function tryReplaceTabWithGroup(tab, { windowId, parent, children, 
     replacedParentCount: (tab?.$TST?.replacedParentGroupTabCount || 0) + 1,
   });
   const win = TabsStore.windows.get(windowId);
-  win.toBeOpenedTabsWithPositions++;
+  // openURIsInTabs() counts the tab by itself if it is positioned.
+  if (!insertBefore)
+    win.toBeOpenedTabsWithPositions++;
   const groupTab = await TabsOpen.openURIInTab(uri, {
     windowId,
     insertBefore,

@@ -199,6 +199,74 @@ const setSidebar = (t, open) => t.configure({
 const behaviorValue = (t, name) => t.k[`kPARENT_TAB_OPERATION_BEHAVIOR_${name}`];
 const modeValue = (t, mode) => t.k[`kPARENT_TAB_OPERATION_BEHAVIOR_MODE_${mode}`];
 
+// The group tab replacing a closed parent must not be counted twice as a tab
+// positioned by TST, otherwise the next tab opened by someone is not placed.
+export async function testGroupTabForClosedParentIsExpectedOnce(t, { tree, expected, expectedAfterOpen }) {
+  const behavior = behaviorValue(t, 'REPLACE_WITH_GROUP_TAB');
+  await t.configure({
+    parentTabOperationBehaviorMode:              modeValue(t, 'CUSTOM'),
+    closeParentBehavior_insideSidebar_expanded:  behavior,
+    closeParentBehavior_outsideSidebar_expanded: behavior,
+    closeParentBehavior_noSidebar_expanded:      behavior,
+  });
+  await t.openTabs(tree);
+  await t.newTabs(['G'], () => t.close('A'));
+  assert.deepStrictEqual(await t.command('pendingTabs', { windowId: t.windowId }),
+                         { positioned: 0, orphan: 0, duplicating: 0, duplicatingIds: 0, attached: 0, detached: 0 },
+                         'no expected tab must be left');
+  await t.assertTree(expected, 'the group tab must be placed and attached correctly');
+  await t.open('N', { openerTabId: t.id('X'), url: 'about:blank?N', index: 100, active: false });
+  await t.settle();
+  await t.assertTree(expectedAfterOpen, 'a child of X must be placed just after X');
+}
+testGroupTabForClosedParentIsExpectedOnce.params = {
+  'followed by other trees': {
+    tree: `
+      A
+        B
+        C
+      X
+      Y
+    `,
+    expected: `
+      G
+        B
+        C
+      X
+      Y
+    `,
+    expectedAfterOpen: `
+      G
+        B
+        C
+      X
+        N
+      Y
+    `,
+  },
+  'at the end of the window': {
+    tree: `
+      X
+      A
+        B
+        C
+    `,
+    expected: `
+      X
+      G
+        B
+        C
+    `,
+    expectedAfterOpen: `
+      X
+        N
+      G
+        B
+        C
+    `,
+  },
+};
+
 // Parameters of data driven tests, from lists of expected results.
 function cases({ close, move = [] }) {
   const toEntries = (operation, situations, results) => results.map((expected, i) => {
