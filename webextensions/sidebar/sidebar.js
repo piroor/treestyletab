@@ -453,6 +453,9 @@ function processAllStyleRulesIn(sheetOrRule, processor) {
 }
 
 
+// the side of the sidebar for which the theme was applied
+let mIsInvertedForTheme;
+
 async function applyBrowserTheme(theme = null) {
   theme ||= await browser.theme.getCurrent(mTargetWindow);
   log('applying theme ', theme);
@@ -460,7 +463,10 @@ async function applyBrowserTheme(theme = null) {
   // Decide it only once, because it depends on the current color scheme which
   // can be changed while we are waiting for something.
   const applicableTheme = BrowserTheme.getApplicableTheme(theme);
-  const browserThemeStyle = await BrowserTheme.generateThemeDeclarations(applicableTheme);
+  mIsInvertedForTheme = document.documentElement.classList.contains('right');
+  const browserThemeStyle = await BrowserTheme.generateThemeDeclarations(applicableTheme, {
+    isAutoPositionInverted: mIsInvertedForTheme,
+  });
   // Apply theme color at first, to use given colors as the base of following "face-*" colors.
   mBrowserThemeDefinition.textContent = browserThemeStyle;
 
@@ -1050,6 +1056,9 @@ async function onConfigChange(changedKey) {
       // The scrollbar moves to the other side.
       Scroll.updateScrollbarSizes(SidebarItems.normalContainer);
       Scroll.updateScrollbarSizes(SidebarItems.pinnedContainer);
+      // Images of the theme depend on the side.
+      if (isInverted != mIsInvertedForTheme)
+        applyBrowserTheme();
     }; break;
 
     case 'baseIndent':

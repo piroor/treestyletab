@@ -13,6 +13,7 @@ import assert from 'assert';
 import http from 'http';
 import {
   inBothDirections,
+  oppositeSide,
   sideOfPosition,
   positionConfig,
   openPopupSidebar,
@@ -418,24 +419,29 @@ export async function testPreviewImageOnOptions(t, { rtl }) {
 testPreviewImageOnOptions.params = inBothDirections({ 'the first one': {} });
 
 // Images of a theme for the side of the window where the sidebar is must be used.
+const THEME = {
+  colors:     { frame: '#000000', tab_background_text: '#ffffff' },
+  images:     { additional_backgrounds: ['data:image/png;base64,leftimage', 'data:image/png;base64,rightimage'] },
+  properties: {
+    additional_backgrounds_alignment: ['left top', 'right top'],
+    additional_backgrounds_tiling:    ['no-repeat', 'no-repeat'],
+  },
+};
+const imageSides = declarations => {
+  const used = declarations.match(/--browser-bg-images:.*/)?.[0] || '';
+  return ['left', 'right'].filter(name => used.includes(`${name}image`));
+};
+
 export async function testThemeImagesForSide(t, { position, rtl }) {
   await t.configure({ sidebarPosition: positionConfig(t, position) });
   const declarations = await t.command('callModule', {
     module: '/common/browser-theme.js',
     name:   'generateThemeDeclarations',
-    args:   [{
-      colors:     { frame: '#000000', tab_background_text: '#ffffff' },
-      images:     { additional_backgrounds: ['data:image/png,leftimage', 'data:image/png,rightimage'] },
-      properties: {
-        additional_backgrounds_alignment: ['left top', 'right top'],
-        additional_backgrounds_tiling:    ['no-repeat', 'no-repeat'],
-      },
-    }],
+    args:   [THEME],
   });
   const side = sideOfPosition(position, rtl);
-  const used = declarations.match(/--browser-bg-images:.*/)[0];
   assert.deepStrictEqual(
-    ['left', 'right'].filter(name => used.includes(`${name}image`)),
+    imageSides(declarations),
     [side],
     `images for the sidebar at the ${side}`
   );
@@ -443,5 +449,42 @@ export async function testThemeImagesForSide(t, { position, rtl }) {
 testThemeImagesForSide.params = inBothDirections({
   'regular':  { position: 'regular' },
   'inverted': { position: 'inverted' },
+});
+
+// With "auto", the side is the one where the sidebar actually is. The images
+// must be updated also on changes of the position.
+export async function testThemeImagesOfActualSidebar(t, { side, rtl }) {
+  await t.configure({ sidebarPosition: positionConfig(t, 'auto'), sidebarPositionInvertedNotificationShown: true });
+  await withActualSidebar(t, side, async () => {
+    const images = expected => t.waitFor(
+      async () => imageSides((await t.command('sidebarDom', { windowId: t.windowId, selector: '#browser-theme-definition' })).text),
+      sides => sides.join() == expected,
+      5000
+    );
+    try {
+      await t.api('theme.update', THEME);
+      assert.deepStrictEqual(await images(side), [side], 'on the sidebar');
+
+      // group tabs get declarations from the background page
+      await t.open('Z', { url: `${t.k.kSHORTHAND_URIS.group}?title=Z`, active: true });
+      await t.sleep(3000);
+      const onGroupTab = await t.device.runInPage('/resources/group-tab.html', view =>
+        Array.from(view.document.querySelectorAll('style'), style => style.textContent).join('\n'));
+      assert.deepStrictEqual(imageSides(onGroupTab), [side], 'on the group tab');
+
+      // an explicit position for the other side
+      const otherSide = oppositeSide(side);
+      const position = otherSide == sideOfPosition('regular', rtl) ? 'regular' : 'inverted';
+      await t.configure({ sidebarPosition: positionConfig(t, position) });
+      assert.deepStrictEqual(await images(otherSide), [otherSide], 'after the position is changed');
+    }
+    finally {
+      await t.api('theme.reset');
+    }
+  });
+}
+testThemeImagesOfActualSidebar.params = inBothDirections({
+  'sidebar at the left':  { side: 'left' },
+  'sidebar at the right': { side: 'right' },
 });
 

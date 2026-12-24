@@ -590,7 +590,15 @@ function onMessage(message, sender) {
       })();
 
     case Constants.kCOMMAND_GET_THEME_DECLARATIONS:
-      return browser.theme.getCurrent().then(theme => BrowserTheme.generateThemeDeclarations(theme));
+      return (async () => {
+        const [theme, isAutoPositionInverted] = await Promise.all([
+          browser.theme.getCurrent(),
+          // There can be no sidebar to ask.
+          configs.sidebarPosition == Constants.kTABBAR_POSITION_AUTO &&
+            isSidebarPositionInverted(sender.tab?.windowId).catch(_error => false),
+        ]);
+        return BrowserTheme.generateThemeDeclarations(theme, { isAutoPositionInverted });
+      })();
 
     case Constants.kCOMMAND_GET_CONTEXTUAL_IDENTITIES_COLOR_INFO:
       return Promise.resolve(ContextualIdentities.getColorInfo());

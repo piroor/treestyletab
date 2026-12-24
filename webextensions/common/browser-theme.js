@@ -180,7 +180,9 @@ const BG_POSITION_TOP_OFFSET   = 'calc(0px - var(--browser-sidebar-y-offset))';
 const BG_POSITION_LEFT_OFFSET  = 'var(--browser-sidebar-x-offset)';
 const BG_POSITION_RIGHT_OFFSET = 'calc(var(--browser-sidebar-width) - var(--browser-window-width) + var(--browser-sidebar-x-offset))';
 
-export async function generateThemeDeclarations(theme) {
+// "isAutoPositionInverted" is whether the sidebar is actually at the inverted
+// side, which only the sidebar knows with the "auto" position.
+export async function generateThemeDeclarations(theme, { isAutoPositionInverted } = {}) {
   theme = getApplicableTheme(theme);
   if (!theme ||
       !theme.colors) {
@@ -200,7 +202,10 @@ export async function generateThemeDeclarations(theme) {
   let hasImage = false;
   if (theme.images) {
     // The "inverted" position is at the left side in right-to-left languages.
-    const isRightside = (configs.sidebarPosition == Constants.kTABBAR_POSITION_INVERTED) != configs.rtl;
+    const isInverted = configs.sidebarPosition == Constants.kTABBAR_POSITION_AUTO ?
+      !!isAutoPositionInverted :
+      configs.sidebarPosition == Constants.kTABBAR_POSITION_INVERTED;
+    const isRightside = isInverted != configs.rtl;
     const images    = [];
     const frameImage = theme.images.theme_frame || theme.images.headerURL /* old name */;
     if (frameImage) {
