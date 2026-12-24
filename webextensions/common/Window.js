@@ -19,14 +19,16 @@ function log(...args) {
   internalLogger('common/Window', ...args);
 }
 
-function untrackExpectedIndex(map, tabId, expectedIndex) {
+// removes the first matching one of expected indices of the tab, if any
+function removeExpectedIndex(map, tabId, isMatched) {
   const indices = map.get(tabId);
-  const index = indices ? indices.indexOf(expectedIndex) : -1;
+  const index = indices ? indices.findIndex(isMatched) : -1;
   if (index < 0)
-    return;
+    return false;
   indices.splice(index, 1);
   if (indices.length === 0)
     map.delete(tabId);
+  return true;
 }
 
 export default class Window {
@@ -325,40 +327,18 @@ export default class Window {
   // Returns true if an internal operation matched, false otherwise.
   // -1 is a wildcard that matches any actual index.
   consumeInternalMoving(tabId, actualIndex) {
-    const indices = this.internalMovingTabs.get(tabId);
-    if (!indices || indices.length === 0)
-      return false;
-    const matchIndex = indices.findIndex(
-      expected => expected < 0 || expected == actualIndex
-    );
-    if (matchIndex < 0)
-      return false;
-    indices.splice(matchIndex, 1);
-    if (indices.length === 0)
-      this.internalMovingTabs.delete(tabId);
-    return true;
+    return removeExpectedIndex(this.internalMovingTabs, tabId, expected => expected < 0 || expected == actualIndex);
   }
   consumeAlreadyMoved(tabId, actualIndex) {
-    const indices = this.alreadyMovedTabs.get(tabId);
-    if (!indices || indices.length === 0)
-      return false;
-    const matchIndex = indices.findIndex(
-      expected => expected < 0 || expected == actualIndex
-    );
-    if (matchIndex < 0)
-      return false;
-    indices.splice(matchIndex, 1);
-    if (indices.length === 0)
-      this.alreadyMovedTabs.delete(tabId);
-    return true;
+    return removeExpectedIndex(this.alreadyMovedTabs, tabId, expected => expected < 0 || expected == actualIndex);
   }
 
   // remove just one entry registered by the caller, keeping ones by others
   untrackInternalMoving(tabId, expectedIndex) {
-    untrackExpectedIndex(this.internalMovingTabs, tabId, expectedIndex);
+    removeExpectedIndex(this.internalMovingTabs, tabId, expected => expected === expectedIndex);
   }
   untrackAlreadyMoved(tabId, expectedIndex) {
-    untrackExpectedIndex(this.alreadyMovedTabs, tabId, expectedIndex);
+    removeExpectedIndex(this.alreadyMovedTabs, tabId, expected => expected === expectedIndex);
   }
 
   // force-delete: tab removal or pair cleanup
