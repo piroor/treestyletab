@@ -195,6 +195,24 @@ export const commands = {
     const TabsMove = await import('./tabs-move.js');
     await TabsMove.moveTabInternallyBefore(Tab.get(tabId), Tab.get(referenceTabId), { broadcast: true });
   },
+  // Moves tabs by TST one after another. "moves" are pairs of a tab and the tab to
+  // be placed after it. With "whileSynchronizing" the moves after the first one
+  // are done while the first one is synchronized to native tabs.
+  async movesByTST({ moves, doNotOptimize, whileSynchronizing }) {
+    const TabsMove = await import('./tabs-move.js');
+    if (whileSynchronizing)
+      stubAPI('tabs.move', async (_args, { original, restore }) => {
+        restore();
+        await wait(1000);
+        return original();
+      });
+    for (const [index, [tabId, referenceTabId]] of moves.entries()) {
+      if (whileSynchronizing && index > 0)
+        await wait(600);
+      await TabsMove.moveTabInternallyBefore(Tab.get(tabId), Tab.get(referenceTabId), { broadcast: true, doNotOptimize });
+    }
+  },
+
   // Moves tabs together by TST, and forgets moves expected for the internal
   // order, to watch only ones expected by the synchronization to native tabs.
   async moveTogetherByTST({ tabIds, referenceTabId }) {

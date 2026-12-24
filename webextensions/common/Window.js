@@ -19,6 +19,16 @@ function log(...args) {
   internalLogger('common/Window', ...args);
 }
 
+function untrackExpectedIndex(map, tabId, expectedIndex) {
+  const indices = map.get(tabId);
+  const index = indices ? indices.indexOf(expectedIndex) : -1;
+  if (index < 0)
+    return;
+  indices.splice(index, 1);
+  if (indices.length === 0)
+    map.delete(tabId);
+}
+
 export default class Window {
   constructor(windowId, tabGroups) {
     const alreadyTracked = TabsStore.windows.get(windowId);
@@ -331,6 +341,14 @@ export default class Window {
     if (indices.length === 0)
       this.alreadyMovedTabs.delete(tabId);
     return true;
+  }
+
+  // remove just one entry registered by the caller, keeping ones by others
+  untrackInternalMoving(tabId, expectedIndex) {
+    untrackExpectedIndex(this.internalMovingTabs, tabId, expectedIndex);
+  }
+  untrackAlreadyMoved(tabId, expectedIndex) {
+    untrackExpectedIndex(this.alreadyMovedTabs, tabId, expectedIndex);
   }
 
   // force-delete: tab removal or pair cleanup

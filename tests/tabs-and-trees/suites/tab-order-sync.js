@@ -68,3 +68,37 @@ testExpectedIndicesOfTabsMovedTogether.params = {
   'apart from each other':    { moved: ['A', 'C'], before: 'G', expected: 'B D E F A C G' },
   'from the both directions': { moved: ['A', 'G'], before: 'D', expected: 'B C A G D E F' },
 };
+
+// Moves expected by TST must not be left, otherwise a later move by the user is
+// treated as one by TST and the tree is not fixed up.
+export async function testNoExpectedMoveLeft(t, { moves, ...options }) {
+  await t.openTabs(`
+    A
+      B
+      C
+    D
+    E
+  `);
+  await t.command('movesByTST', { moves: moves.map(move => t.idsOf(move)), ...options });
+  await t.sleep(2000);
+  await t.settle();
+  assert.deepStrictEqual(await t.command('expectedMoves', { windowId: t.windowId }),
+                         { moving: [], already: [] });
+
+  // the user moves D between B and C
+  await t.api('tabs.move', t.id('D'), { index: -1 });
+  await t.sleep(500);
+  await t.settle();
+  await t.api('tabs.move', t.id('D'), { index: (await t.tab('C')).index });
+  await t.sleep(500);
+  await t.settle();
+  const parentId = (await t.tabs()).find(tab => tab.id == t.id('D')).parentId;
+  assert.strictEqual(parentId, t.id('A'), 'D must be attached to A');
+}
+testNoExpectedMoveLeft.params = {
+  'a move':                              { moves: [['D', 'C']] },
+  'two moves before synchronization':    { moves: [['D', 'C'], ['D', 'B']] },
+  'moved back to the original position': { moves: [['D', 'C'], ['D', 'E']] },
+  'moved while synchronizing':           { moves: [['D', 'C'], ['D', 'B']], whileSynchronizing: true },
+  'moved immediately':                   { moves: [['D', 'C']], doNotOptimize: true },
+};

@@ -49,6 +49,31 @@ function logApiTabs(...args) {
 }
 
 
+// Moves applied only to the internal order yet. They are expected to be notified
+// by tabs.onMoved only when Firefox moves those tabs before they are
+// synchronized to native tabs.
+const mUnsynchronizedMoves = new Map(); // Map<windowId, {tabId, index}[]>
+
+function rememberUnsynchronizedMove(windowId, tabId, index) {
+  const moves = mUnsynchronizedMoves.get(windowId);
+  if (moves)
+    moves.push({ tabId, index });
+  else
+    mUnsynchronizedMoves.set(windowId, [{ tabId, index }]);
+}
+
+// The synchronization expects its own moves, so ones expected for the moves it
+// applies must not be left: otherwise a later move by others is treated as an
+// internal one.
+function forgetUnsynchronizedMoves(win) {
+  for (const { tabId, index } of mUnsynchronizedMoves.get(win.id) || []) {
+    win.untrackInternalMoving(tabId, index);
+    win.untrackAlreadyMoved(tabId, index);
+  }
+  mUnsynchronizedMoves.delete(win.id);
+}
+
+
 // ========================================================
 // primitive methods for internal use
 
@@ -120,6 +145,8 @@ async function moveTabsInternallyBefore(tabs, referenceTab, options = {}) {
       if (SidebarConnection.isInitialized()) { // only on the background page
         win.trackInternalMoving(tab.id, tab.index);
         win.trackAlreadyMoved(tab.id, tab.index);
+        if (!options.doNotOptimize)
+          rememberUnsynchronizedMove(win.id, tab.id, tab.index);
       }
       tab.reindexedBy = `moveTabsInternallyBefore (${tab.index})`;
       Tab.reindex(tab);
@@ -265,6 +292,8 @@ async function moveTabsInternallyAfter(tabs, referenceTab, options = {}) {
       if (SidebarConnection.isInitialized()) { // only on the background page
         win.trackInternalMoving(tab.id, tab.index);
         win.trackAlreadyMoved(tab.id, tab.index);
+        if (!options.doNotOptimize)
+          rememberUnsynchronizedMove(win.id, tab.id, tab.index);
       }
       tab.reindexedBy = `moveTabsInternallyAfter (${tab.index})`;
       Tab.reindex(tab);
@@ -392,6 +421,9 @@ async function syncToNativeTabsInternal(windowId) {
   // Tabs may be removed while waiting.
   const internalOrder   = TabsStore.windows.get(windowId).order;
   const nativeTabsOrder = (await browser.tabs.query({ windowId }).catch(ApiTabs.createErrorHandler())).map(tab => tab.id);
+  // All moves applied to the internal order until now are synchronized by this.
+  // Ones requested from now on are left for the next synchronization.
+  forgetUnsynchronizedMoves(win);
   log(`syncToNativeTabs(${windowId}): rearrange `, { internalOrder: internalOrder.join(','), nativeTabsOrder: nativeTabsOrder.join(',') });
 
   log(`syncToNativeTabs(${windowId}): step1, internalOrder => nativeTabsOrder`);
