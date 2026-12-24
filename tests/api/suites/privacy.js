@@ -371,6 +371,20 @@ testPrivateWindowInResponses.params = {
   'allowed':     { privateAllowed: true },
 };
 
+// Errors are printed even without the debug mode, so they must not have URLs nor
+// titles of tabs in private windows.
+export async function testPrivateTabInErrorConsole(t) {
+  const windowId = await t.openWindow({ incognito: true });
+  await t.command('recordConsoleErrors');
+  // Firefox rejects the URL, with a reason including it.
+  await t.command('openInTabs', { windowId, uris: [{ url: 'data:text/html,a secret-url-E', title: 'secret-title-E' }] });
+  const printed = (await t.command('consoleErrors')).filter(error => error.includes('failed to'));
+  assert.strictEqual(printed.length, 1, `an error must be printed: ${printed}`);
+  assert(printed[0].includes(`window ${windowId}`), printed[0]);
+  assert(printed[0].includes('Illegal URL'), printed[0]);
+  assertNoSecret(printed, 'the error console');
+}
+
 // causes notifications about tabs in a private window, and returns them
 async function notificationsFromPrivateWindow(t, { privateAllowed }) {
   const windowId = await openPrivateTabs(t);

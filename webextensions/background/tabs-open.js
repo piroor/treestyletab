@@ -113,9 +113,14 @@ const FORBIDDEN_URL_MATCHER = /^(about|chrome|resource|file):/;
 const ALLOWED_URL_MATCHER = /^about:blank(\?|$)/;
 
 // Failures to open tabs are printed even without the debug mode, because what
-// was requested is not done.
-function reportFailureToOpenTab(error, params) {
-  console.error(`openURIsInTabs: failed to open a tab ${JSON.stringify(params)}: ${error}`);
+// was requested is not done. So URLs and titles of tabs in private windows must
+// not be printed, including ones in reasons given by Firefox. A URL can contain
+// spaces, so all following it is removed.
+function reportFailureToOpenTab(error, params, { windowId, isPrivate }) {
+  const details = isPrivate ?
+    `in the window ${windowId}: ${String(error).replace(/[a-z][a-z0-9+.-]*:(?=\S).*/is, '(URL)')}` :
+    `${JSON.stringify(params)}: ${error}`;
+  console.error(`openURIsInTabs: failed to open a tab ${details}`);
   error.isFailureToOpenTab = true;
   return error;
 }
@@ -213,7 +218,9 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
     log('startIndex: ', startIndex);
     const win = TabsStore.windows.get(windowId);
     if (!win)
-      throw reportFailureToOpenTab(new Error(`missing window ${windowId}`), { uris });
+      // It is unknown whether the missing window was private or not.
+      throw reportFailureToOpenTab(new Error(`missing window ${windowId}`), { uris }, { windowId, isPrivate: true });
+    const isPrivate = win.tabs.values().next().value?.incognito !== false;
     const counters = [];
     if (positionedBySelf ||
         insertBefore ||
@@ -298,7 +305,7 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
         tab = await createTrackedTab(params, { win, counters, searchQuery });
       }
       catch(error) {
-        failures.push(reportFailureToOpenTab(error, params));
+        failures.push(reportFailureToOpenTab(error, params, { windowId, isPrivate }));
         return;
       }
       log('created tab: ', tab);
