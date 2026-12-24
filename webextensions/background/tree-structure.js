@@ -536,21 +536,24 @@ const mProcessingTabRestorations = [];
 Tab.onRestored.addListener(tab => {
   log('onTabRestored ', dumpTab(tab));
   mProcessingTabRestorations.push(async () => {
-    try {
-      const count = mRestoringTabs.get(tab.windowId) || 0;
-      if (count == 0) {
-        setTimeout(() => {
-          const count = mRestoringTabs.get(tab.windowId) || 0;
-          if (count > 0) {
-            UserOperationBlocker.blockIn(tab.windowId, { throbber: true });
-            UserOperationBlocker.setProgress(0, tab.windowId);
-          }
-        }, configs.delayToBlockUserOperationForTabsRestoration);
-      }
-      mRestoringTabs.set(tab.windowId, count + 1);
-      const maxCount = mMaxRestoringTabs.get(tab.windowId) || 0;
-      mMaxRestoringTabs.set(tab.windowId, Math.max(count, maxCount));
+    const count = mRestoringTabs.get(tab.windowId) || 0;
+    if (count == 0) {
+      setTimeout(() => {
+        const count = mRestoringTabs.get(tab.windowId) || 0;
+        if (count > 0) {
+          UserOperationBlocker.blockIn(tab.windowId, { throbber: true });
+          UserOperationBlocker.setProgress(0, tab.windowId);
+        }
+      }, configs.delayToBlockUserOperationForTabsRestoration);
+    }
+    mRestoringTabs.set(tab.windowId, count + 1);
+    const maxCount = mMaxRestoringTabs.get(tab.windowId) || 0;
+    mMaxRestoringTabs.set(tab.windowId, Math.max(count, maxCount));
 
+    // The window is kept blocked until all tabs are finished, so this must be
+    // finished even if something fails.
+    let promisedRestored;
+    try {
       const uniqueId = await tab.$TST.promisedUniqueId;
       mRestoredTabIds.add(uniqueId.id);
 
@@ -558,11 +561,12 @@ Tab.onRestored.addListener(tab => {
         // Force restore recycled active tab.
         // See also: https://github.com/piroor/treestyletab/issues/2191#issuecomment-489271889
         const activeTab = Tab.getActiveTab(tab.windowId);
-        const [uniqueId, restoredUniqueId] = await Promise.all([
+        const [uniqueId, restoredUniqueId] = activeTab ? await Promise.all([
           activeTab.$TST.promisedUniqueId,
           browser.sessions.getTabValue(activeTab.id, Constants.kPERSISTENT_ID).catch(ApiTabs.createErrorHandler())
-        ]);
-        if (restoredUniqueId?.id != uniqueId.id) {
+        ]) : [];
+        // A tab without a saved ID, like one newly opened, is not a recycled one.
+        if (restoredUniqueId && restoredUniqueId.id != uniqueId.id) {
           activeTab.$TST.updateUniqueId({ id: restoredUniqueId.id });
           reserveToAttachTabFromRestoredInfo(activeTab, {
             children: true
@@ -574,7 +578,7 @@ Tab.onRestored.addListener(tab => {
         children: true
       });
 
-      reserveToAttachTabFromRestoredInfo.promisedDone.then(() => {
+      promisedRestored = reserveToAttachTabFromRestoredInfo.promisedDone.then(() => {
         Tree.fixupSubtreeCollapsedState(tab, {
           justNow:   true,
           broadcast: true
@@ -584,32 +588,16 @@ Tab.onRestored.addListener(tab => {
           tabId:    tab.id,
           windowId: tab.windowId
         });
-
-        let count = mRestoringTabs.get(tab.windowId) || 0;
-        count--;
-        if (count == 0) {
-          mRestoringTabs.delete(tab.windowId);
-          mMaxRestoringTabs.delete(tab.windowId);
-          setTimeout(() => { // because window.requestAnimationFrame is decelerated for an invisible document.
-            // unblock in the next event loop, after other asynchronous operations are finished
-            UserOperationBlocker.unblockIn(tab.windowId, { throbber: true });
-          }, 0);
-
-          const countToBeRestored = mRecentlyClosedTabs.filter(tab => !mRestoredTabIds.has(tab.uniqueId)).length;
-          log('countToBeRestored: ', countToBeRestored);
-          if (countToBeRestored > 0)
-            tryRestoreClosedSetFor(tab, countToBeRestored);
-          mRestoredTabIds.clear();
-        }
-        else {
-          mRestoringTabs.set(tab.windowId, count);
-          const maxCount = mMaxRestoringTabs.get(tab.windowId);
-          UserOperationBlocker.setProgress(Math.round((maxCount - count) / maxCount * 100), tab.windowId);
-        }
       });
     }
-    catch(_e) {
+    catch(error) {
+      promisedRestored = Promise.reject(error);
     }
+    promisedRestored
+      .catch(error => {
+        log('failed to restore a tab: ', tab.id, String(error));
+      })
+      .then(() => finishRestoringTab(tab));
     mProcessingTabRestorations.shift();
     if (mProcessingTabRestorations.length > 0)
       mProcessingTabRestorations[0]();
@@ -617,6 +605,30 @@ Tab.onRestored.addListener(tab => {
   if (mProcessingTabRestorations.length == 1)
     mProcessingTabRestorations[0]();
 });
+
+function finishRestoringTab(tab) {
+  let count = mRestoringTabs.get(tab.windowId) || 0;
+  count--;
+  if (count == 0) {
+    mRestoringTabs.delete(tab.windowId);
+    mMaxRestoringTabs.delete(tab.windowId);
+    setTimeout(() => { // because window.requestAnimationFrame is decelerated for an invisible document.
+      // unblock in the next event loop, after other asynchronous operations are finished
+      UserOperationBlocker.unblockIn(tab.windowId, { throbber: true });
+    }, 0);
+
+    const countToBeRestored = mRecentlyClosedTabs.filter(tab => !mRestoredTabIds.has(tab.uniqueId)).length;
+    log('countToBeRestored: ', countToBeRestored);
+    if (countToBeRestored > 0)
+      tryRestoreClosedSetFor(tab, countToBeRestored);
+    mRestoredTabIds.clear();
+  }
+  else {
+    mRestoringTabs.set(tab.windowId, count);
+    const maxCount = mMaxRestoringTabs.get(tab.windowId);
+    UserOperationBlocker.setProgress(Math.round((maxCount - count) / maxCount * 100), tab.windowId);
+  }
+}
 
 browser.windows.onRemoved.addListener(windowId => {
   mRestoringTabs.delete(windowId);

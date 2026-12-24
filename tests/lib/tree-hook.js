@@ -327,11 +327,15 @@ export const commands = {
   // Makes calls of an API method for a tab fail, like ones for a tab which
   // Firefox cannot operate. An array can be given to "firstArg" to make calls
   // for multiple tabs fail, and the first call fails without it. "message" is
-  // for errors other than the one for lost tabs.
-  async failAPICall({ method, firstArg, message }) {
+  // for errors other than the one for lost tabs. Only calls with "secondArg" as
+  // the second argument, or ones from the file "calledFrom", fail if they are
+  // given.
+  async failAPICall({ method, firstArg, secondArg, calledFrom, message }) {
     const remaining = new Set([].concat(firstArg));
     stubAPI(method, async (args, { original, restore }) => {
-      if (firstArg !== undefined && !remaining.delete(args[0]))
+      if ((secondArg !== undefined && args[1] !== secondArg) ||
+          (calledFrom && !new Error().stack.includes(calledFrom)) ||
+          (firstArg !== undefined && !remaining.delete(args[0])))
         return original();
       if (firstArg === undefined || remaining.size == 0)
         restore();
