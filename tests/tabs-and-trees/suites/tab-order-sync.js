@@ -51,9 +51,13 @@ export async function testSynchronizedAfterFailure(t) {
   assert.strictEqual(await nativeOrder(t), 'E A D B C');
 }
 
+const ids = async t => (await t.tabs()).map(tab => tab.id);
+const internalOrder = t => t.command('internalOrder', { windowId: t.windowId });
+const movesCount = async t => (await t.command('recordedAPICalls')).length;
+
 // Multiple tabs moved together must be expected at the indices Firefox
 // notifies, otherwise a later move by others can be treated as one by TST.
-export async function testExpectedIndicesOfTabsMovedTogether(t, { pinned = [], split, group, moved, before, after, expected }) {
+export async function testExpectedIndicesOfTabsMovedTogether(t, { pinned = [], splits = [], group, moved, before, after, expected, calls }) {
   await t.openTabs(`
     A
     B
@@ -66,16 +70,20 @@ export async function testExpectedIndicesOfTabsMovedTogether(t, { pinned = [], s
   for (const name of pinned) {
     await t.update(name, { pinned: true });
   }
-  if (split)
-    await t.split(...split);
+  for (const pair of splits) {
+    await t.split(...pair);
+  }
   if (group)
     await t.api('tabs.group', { tabIds: t.idsOf(group), createProperties: { windowId: t.windowId } });
   await t.settle();
+  await t.command('recordAPICalls', { method: 'tabs.move' });
   await t.command('moveTogetherByTST', { tabIds: t.idsOf(moved), referenceTabId: t.id(before || after), after: !!after });
   if (expected) {
     await t.waitFor(() => nativeOrder(t), order => order == expected, 5000);
     await t.sleep(1000);
     assert.strictEqual(await nativeOrder(t), expected);
+    if (calls) // without retries
+      assert.strictEqual(await movesCount(t), calls);
   }
   else { // until TST gives up to synchronize
     await t.sleep(4000);
@@ -84,24 +92,29 @@ export async function testExpectedIndicesOfTabsMovedTogether(t, { pinned = [], s
                          { moving: [], already: [] });
 }
 testExpectedIndicesOfTabsMovedTogether.params = {
-  'forward':                              { moved: ['A', 'B'], before: 'G', expected: 'C D E F A B G' },
-  'backward':                             { moved: ['F', 'G'], before: 'B', expected: 'A F G B C D E' },
-  'apart from each other':                { moved: ['A', 'C'], before: 'G', expected: 'B D E F A C G' },
-  'from the both directions':             { moved: ['A', 'G'], before: 'D', expected: 'B C A G D E F' },
-  'the first one from behind':            { moved: ['F', 'A'], before: 'D', expected: 'B C F A D E G' },
-  'to the end, from the both directions': { moved: ['A', 'G', 'C'], after: 'G', expected: 'B D E F A G C' },
-  'with a pinned tab left':               { pinned: ['A', 'B'], moved: ['C', 'A', 'D'], before: 'G', expected: 'A B E F C D G' },
-  'into a native tab group':              { group: ['C', 'D', 'E'], moved: ['A', 'G'], before: 'D', expected: 'B C A G D E F' },
-  'out of a native tab group':            { group: ['C', 'D', 'E'], moved: ['D', 'G'], before: 'B', expected: 'A D G B C E F' },
-  'a split view forward':                 { split: ['B', 'C'], moved: ['B', 'C'], before: 'G', expected: 'A D E F B C G' },
-  'a split view backward':                { split: ['E', 'F'], moved: ['E', 'F'], before: 'B', expected: 'A E F B C D G' },
+  'forward':                                  { moved: ['A', 'B'], before: 'G', expected: 'C D E F A B G' },
+  'backward':                                 { moved: ['F', 'G'], before: 'B', expected: 'A F G B C D E' },
+  'apart from each other':                    { moved: ['A', 'C'], before: 'G', expected: 'B D E F A C G' },
+  'from the both directions':                 { moved: ['A', 'G'], before: 'D', expected: 'B C A G D E F' },
+  'the first one from behind':                { moved: ['F', 'A'], before: 'D', expected: 'B C F A D E G' },
+  'to the end, from the both directions':     { moved: ['A', 'G', 'C'], after: 'G', expected: 'B D E F A G C' },
+  'with a pinned tab left':                   { pinned: ['A', 'B'], moved: ['C', 'A', 'D'], before: 'G', expected: 'A B E F C D G' },
+  'into a native tab group':                  { group: ['C', 'D', 'E'], moved: ['A', 'G'], before: 'D', expected: 'B C A G D E F' },
+  'out of a native tab group':                { group: ['C', 'D', 'E'], moved: ['D', 'G'], before: 'B', expected: 'A D G B C E F' },
+  'a split view forward':                     { splits: [['B', 'C']], moved: ['B', 'C'], before: 'G', expected: 'A D E F B C G', calls: 1 },
+  'a split view backward':                    { splits: [['E', 'F']], moved: ['E', 'F'], before: 'B', expected: 'A E F B C D G', calls: 1 },
+  'a split view to the end':                  { splits: [['B', 'C']], moved: ['B', 'C'], after: 'G', expected: 'A D E F G B C', calls: 1 },
+  'a split view reversed and moved':          { splits: [['B', 'C']], moved: ['C', 'B'], before: 'F', expected: 'A D E C B F G', calls: 1 },
+  'a split view before another one':          { splits: [['A', 'B'], ['F', 'G']], moved: ['A', 'B'], before: 'F', expected: 'C D E A B F G', calls: 1 },
+  'a split view backward before another one': { splits: [['B', 'C'], ['F', 'G']], moved: ['F', 'G'], before: 'B', expected: 'A F G B C D E', calls: 1 },
+  'a split view after adjacent one':          { splits: [['B', 'C'], ['D', 'E']], moved: ['B', 'C'], before: 'F', expected: 'A D E B C F G', calls: 1 },
   // These orders can't be applied to the native tabs, so only expected moves
   // are checked.
-  'one of a split view forward':          { split: ['C', 'D'], moved: ['C'], before: 'G', expected: null },
-  'one of a split view backward':         { split: ['C', 'D'], moved: ['D'], before: 'B', expected: null },
-  'swapped in a split view':              { split: ['C', 'D'], moved: ['D'], before: 'C', expected: 'A B D C E F G' },
-  'into a split view':                    { split: ['C', 'D'], moved: ['F'], before: 'D', expected: null },
-  'into a split view forward':            { split: ['D', 'E'], moved: ['B'], before: 'E', expected: null },
+  'one of a split view forward':              { splits: [['C', 'D']], moved: ['C'], before: 'G', expected: null },
+  'one of a split view backward':             { splits: [['C', 'D']], moved: ['D'], before: 'B', expected: null },
+  'swapped in a split view':                  { splits: [['C', 'D']], moved: ['D'], before: 'C', expected: 'A B D C E F G' },
+  'into a split view':                        { splits: [['C', 'D']], moved: ['F'], before: 'D', expected: null },
+  'into a split view forward':                { splits: [['D', 'E']], moved: ['B'], before: 'E', expected: null },
 };
 
 // Moves expected by TST must not be left, otherwise a later move by the user is
@@ -138,9 +151,6 @@ testNoExpectedMoveLeft.params = {
   'moved immediately':                   { moves: [['D', 'C']], doNotOptimize: true },
 };
 
-const ids = async t => (await t.tabs()).map(tab => tab.id);
-const internalOrder = t => t.command('internalOrder', { windowId: t.windowId });
-const movesCount = async t => (await t.command('recordedAPICalls')).length;
 
 // A move which can never be applied to native tabs is given up after retries,
 // and the order of native tabs is adopted.

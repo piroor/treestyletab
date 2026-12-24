@@ -422,69 +422,93 @@ function syncToNativeTabs(tabs, { retry } = {}) {
 }
 // Returns tabs expected to be notified as moved by "tabs.move(moveTabIds,
 // { index: toIndex })", with their new indices, and applies the moves to "ids"
-// (the current order of tabs).
+// (the current order of tabs) and "splitViewIds".
 //
-// Firefox moves them one by one: the first one to "toIndex", and each of others
-// just after the previous one, or to the index of the previous one if it was
-// before that, because removing it shifts the previous one. A tab already at
-// the index is not notified as moved.
-// A split view is moved as a whole: the other member follows the moved one, so
-// that the left one is placed at the index. They are just swapped when one of
-// them is moved to the position of the other without it. A
-// tab cannot be placed between members, so it is placed just before the split
-// view (after it, when moved forward).
+// This follows Firefox (tabs.move() and gBrowser.moveTabTo()). It moves tabs one
+// by one: the first one to "toIndex", and each of others just after the previous
+// one, or to the index of the previous one if it was before that, because
+// removing it shifts the previous one. A tab already at the index is not
+// notified as moved.
+// A split view is moved as a whole, and is reversed at first if the request
+// means so: the members are given in the reversed order, or only one of them is
+// given to the position of the other. It is unsplit if other tabs are given
+// between the members. When it is moved forward, it is placed after the tab
+// which is after the index, or after the split view including that tab. A tab
+// cannot be placed between members of another split view.
 export function applyNativeMoves(ids, moveTabIds, toIndex, splitViewIds) {
   const expectedMoves = [];
+  const membersOf = id => {
+    const splitViewId = splitViewIds.get(id);
+    return splitViewId > -1 ?
+      ids.filter(other => splitViewIds.get(other) == splitViewId) :
+      [id];
+  };
+  let restIds = [...moveTabIds];
   let previousIndex = -1;
-  for (const movedId of moveTabIds) {
+  while (restIds.length > 0) {
+    const movedId = restIds.shift();
     const currentIndex = ids.indexOf(movedId);
-    const requestedIndex = previousIndex < 0 ? toIndex :
-      currentIndex < previousIndex ? previousIndex :
+    const index = previousIndex < 0 ?
+      (toIndex < 0 ? ids.length - 1 : Math.min(ids.length - 1, toIndex)) :
+      currentIndex <= previousIndex ? previousIndex :
         previousIndex + 1;
-    // Ones moved to the end are notified with the last index.
-    let index = Math.min(ids.length - 1, requestedIndex);
-    const splitViewId = splitViewIds.get(movedId);
-    const partnerId = splitViewId > -1 ?
-      ids.find(id => id != movedId && splitViewIds.get(id) == splitViewId) :
-      undefined;
-    if (currentIndex == index) {
-      previousIndex = index;
-    }
-    else if (partnerId !== undefined &&
-             (index != ids.indexOf(partnerId) ||
-              moveTabIds.includes(partnerId))) {
-      const members = currentIndex < ids.indexOf(partnerId) ? [movedId, partnerId] : [partnerId, movedId];
-      const leftIndex = Math.min(ids.length - members.length, index);
-      const oldIndices = members.map(id => ids.indexOf(id));
-      ids.splice(oldIndices[0], members.length);
-      ids.splice(leftIndex, 0, ...members);
-      for (const [offset, id] of members.entries()) {
-        if (oldIndices[offset] != leftIndex + offset)
-          expectedMoves.push({ id, index: leftIndex + offset, movedId });
+    let members = membersOf(movedId);
+    if (members.length > 1) {
+      const partnerId = members.find(id => id != movedId);
+      let reversed = false;
+      if (partnerId == restIds[0]) {
+        reversed = members[0] == partnerId;
       }
-      previousIndex = ids.indexOf(movedId);
+      else if (restIds.includes(partnerId)) { // unsplit
+        splitViewIds.delete(movedId);
+        splitViewIds.delete(partnerId);
+        members = [movedId];
+      }
+      else {
+        reversed = ids.indexOf(partnerId) == index;
+      }
+      if (reversed) {
+        const leftIndex = Math.min(currentIndex, ids.indexOf(partnerId));
+        members.reverse();
+        ids.splice(leftIndex, members.length, ...members);
+        // Firefox notifies the swap as a move of the right one.
+        expectedMoves.push({ id: members[0], index: leftIndex, movedId });
+      }
     }
-    else if (partnerId !== undefined) {
-      // Firefox notifies the swap as a move of the right one.
-      const leftIndex = Math.min(currentIndex, index);
-      const rightId = ids[leftIndex + 1];
-      ids.splice(leftIndex + 1, 1);
-      ids.splice(leftIndex, 0, rightId);
-      expectedMoves.push({ id: rightId, index: leftIndex, movedId });
-      previousIndex = ids.indexOf(movedId);
+    if (ids.indexOf(movedId) != index) {
+      const oldIndices = members.map(id => ids.indexOf(id));
+      const movingForward = index > oldIndices[0];
+      const neighborId = ids[movingForward ? index + members.length - 1 : index];
+      if (!members.includes(neighborId)) {
+        const neighbors = neighborId === undefined ? [] : membersOf(neighborId);
+        ids.splice(oldIndices[0], members.length);
+        const newIndex = neighbors.length == 0 ? ids.length :
+          movingForward ? ids.indexOf(neighbors[neighbors.length - 1]) + 1 :
+            ids.indexOf(neighbors[0]);
+        ids.splice(newIndex, 0, ...members);
+        for (const [offset, id] of members.entries()) {
+          if (oldIndices[offset] != newIndex + offset)
+            expectedMoves.push({ id, index: newIndex + offset, movedId });
+        }
+      }
     }
-    else {
-      ids.splice(currentIndex, 1);
-      const precedingSplitViewId = splitViewIds.get(ids[index - 1]);
-      if (precedingSplitViewId > -1 &&
-          precedingSplitViewId == splitViewIds.get(ids[index]))
-        index += currentIndex > index ? -1 : 1;
-      ids.splice(index, 0, movedId);
-      expectedMoves.push({ id: movedId, index, movedId });
-      previousIndex = index;
-    }
+    previousIndex = ids.indexOf(members[members.length - 1]);
+    restIds = restIds.filter(id => !members.includes(id));
   }
   return expectedMoves;
+}
+
+// Returns the number of tabs moved at once by the first move of
+// "tabs.move(moveTabIds)": a split view is moved as a whole, unless it is unsplit
+// (see applyNativeMoves()). The index to move tabs forward must be decreased by
+// this, because Firefox places a split view after the tab following the index.
+function countTabsMovedWithFirstOne(ids, moveTabIds, splitViewIds) {
+  const [firstId, secondId] = moveTabIds;
+  const splitViewId = splitViewIds.get(firstId);
+  const partnerId = splitViewId > -1 ?
+    ids.find(id => id != firstId && splitViewIds.get(id) == splitViewId) :
+    undefined;
+  return partnerId !== undefined && (partnerId == secondId || !moveTabIds.includes(partnerId)) ? 2 : 1;
 }
 
 async function syncToNativeTabsInternal(windowId) {
@@ -552,7 +576,7 @@ async function syncToNativeTabsInternal(windowId) {
         fromIndices = fromIndices.filter(index => index > -1);
         const fromIndex = fromIndices[0];
         if (fromIndex < toIndex)
-          toIndex--;
+          toIndex -= countTabsMovedWithFirstOne(tabIdsForUpdatedIndices, moveTabIds, splitViewIds);
         log(`syncToNativeTabs(${windowId}): step1, move ${moveTabIds.join(',')} before ${referenceId} / from = ${fromIndex}, to = ${toIndex}`);
         const expectedMoves = applyNativeMoves(tabIdsForUpdatedIndices, moveTabIds, toIndex, splitViewIds);
         for (const { id, index } of expectedMoves) {
