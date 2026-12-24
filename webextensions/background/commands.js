@@ -1680,9 +1680,11 @@ export async function restoreTabs(count) {
       wait(configs.maximumDelayUntilTabIsTracked), // failsafe
     ]));
   }
-  const restoredTabs = (await Promise.all(promisedRestoredTabs)).filter(tab => !!tab);
+  let restoredTabs = (await Promise.all(promisedRestoredTabs)).filter(tab => !!tab);
   log('restoreTabs: restoredTabs = ', restoredTabs);
-  await Promise.all(restoredTabs.map(tab => tab && Tab.get(tab.id).$TST.opened));
+  // Some of them can be closed while waiting for others.
+  await Promise.all(restoredTabs.map(tab => Tab.get(tab.id)?.$TST.opened.catch(_error => {})));
+  restoredTabs = restoredTabs.filter(TabsStore.ensureLivingItem);
 
   if (restoredTabs.length > 0) {
     // Parallelly restored tabs can have ghost "active" state, so we need to clear them

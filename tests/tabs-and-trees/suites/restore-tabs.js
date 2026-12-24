@@ -94,4 +94,5 @@ export async function testCloseTabWhileRestoringClosedSet(t, { closed }) {
 }
 testCloseTabWhileRestoringClosedSet.params = {
   'the tab restored by the user': { closed: 'A' },
+  'a tab restored by TST':        { closed: null },
 };
