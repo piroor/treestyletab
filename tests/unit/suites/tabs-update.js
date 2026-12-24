@@ -33,6 +33,6 @@ export async function testTabClosedWhileApplyingStates({ options }) {
   assert.deepStrictEqual(rejections, []);
 }
 testTabClosedWhileApplyingStates.parameters = {
-  'all states applied':    { options: { forceApply: true } },
-  'only discarded state':  { options: {} },
+  'all states applied':   { options: { forceApply: true } },
+  'only discarded state': { options: {} },
 };
