@@ -198,9 +198,6 @@ testOffsetsOfTabElements.params = inBothDirections({
   'regular':  { position: 'regular' },
   'inverted': { position: 'inverted' },
 });
-for (const name of ['inverted', 'inverted, in RTL']) {
-  testOffsetsOfTabElements.params[name].todo = 'offsets are not updated when the position is changed (sidebar/sidebar.js)';
-}
 
 // The scrollbar hidden automatically appears while the pointer is near it.
 export async function testPointerOnScrollbarArea(t, { position, rtl }) {

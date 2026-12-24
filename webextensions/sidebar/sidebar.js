@@ -1045,6 +1045,8 @@ async function onConfigChange(changedKey) {
       rootClasses.toggle('left', !isInverted); // for backward compatibility
       rootClasses.toggle('right', isInverted); // for backward compatibility
       Indent.update({ force: true });
+      // Offsets of tab elements depend on the side.
+      Size.updateTabs();
       // The scrollbar moves to the other side.
       Scroll.updateScrollbarSizes(SidebarItems.normalContainer);
       Scroll.updateScrollbarSizes(SidebarItems.pinnedContainer);
