@@ -201,8 +201,8 @@ export async function testArrowKeysOnDialogButtons(t, { key, layout, rtl }) {
   assert(key == 'ArrowRight' ? after.x > before.x : after.x < before.x, `focus must move by ${key}: ${before.text} => ${after.text}`);
 }
 testArrowKeysOnDialogButtons.params = inBothDirections({
-  'ArrowLeft':                      { key: 'ArrowLeft', layout: 'windows' },
-  'ArrowRight':                     { key: 'ArrowRight', layout: 'windows' },
+  'ArrowLeft':                       { key: 'ArrowLeft', layout: 'windows' },
+  'ArrowRight':                      { key: 'ArrowRight', layout: 'windows' },
   'ArrowLeft, in reversed buttons':  { key: 'ArrowLeft', layout: 'linux' },
   'ArrowRight, in reversed buttons': { key: 'ArrowRight', layout: 'linux' },
 });
