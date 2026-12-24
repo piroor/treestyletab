@@ -15,6 +15,7 @@ import {
   loadUserStyleRules,
   doProgressively,
   shouldApplyAnimation,
+  isRTL,
 } from '/common/common.js';
 import * as ApiTabs from '/common/api-tabs.js';
 import * as Bookmark from '/common/bookmark.js';
@@ -386,7 +387,7 @@ async function onShortcutCommand(command) {
             silently: true,
           });
         }
-        else if (await isSidebarPositionInverted(activeTab.windowId)) {
+        else if ((await isSidebarPositionInverted(activeTab.windowId)) != isRTL()) {
           expandOrFocusToFirstChild(activeTab);
         }
         else {
@@ -411,7 +412,7 @@ async function onShortcutCommand(command) {
             silently: true,
           });
         }
-        else if (await isSidebarPositionInverted(activeTab.windowId)) {
+        else if ((await isSidebarPositionInverted(activeTab.windowId)) != isRTL()) {
           collapseOrFocusToParent(activeTab);
         }
         else {

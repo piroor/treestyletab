@@ -396,6 +396,3 @@ testArrowKeysOnTree.params = inBothDirections({
   'regular':  { position: 'regular' },
   'inverted': { position: 'inverted' },
 });
-for (const name of ['regular, in RTL', 'inverted, in RTL']) {
-  testArrowKeysOnTree.params[name].todo = 'arrow keys are not inverted in right-to-left languages (background/handle-misc.js)';
-}

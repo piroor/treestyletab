@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that shortcuts to collapse or expand trees with left and right keys (like Alt+Shift+Left) worked in the opposite direction in right-to-left languages.
    * Fix that tabs were duplicated when closed tabs were restored together, like by restoring one tab of a closed tree.
    * Fix that opening of a tab by TST stayed unfinished, when the tab was closed just after it was created.
    * Fix that a tab opened by others just after TST opened a tab could be placed ignoring its opener, and that the next opened tab could be treated so also after a tab was closed immediately after it was opened.
