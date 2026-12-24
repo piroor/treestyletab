@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that the focus was moved to the opposite direction by left and right arrow keys on buttons of dialogs, on macOS and Linux.
    * Fix that context menus and submenus were placed at wrong positions around edges of the sidebar in right-to-left languages, like a submenu covering its parent menu.
    * Fix that the next opened tab could be placed at a wrong position, after a closed parent tab was replaced with a group tab.
    * Fix that an empty tab was left in the new window, when only inactive tabs were moved or duplicated into a new window.

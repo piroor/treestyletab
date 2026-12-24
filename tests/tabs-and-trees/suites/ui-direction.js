@@ -203,10 +203,6 @@ testArrowKeysOnDialogButtons.params = inBothDirections({
   'ArrowLeft, in reversed buttons':  { key: 'ArrowLeft', layout: 'linux' },
   'ArrowRight, in reversed buttons': { key: 'ArrowRight', layout: 'linux' },
 });
-for (const params of Object.values(testArrowKeysOnDialogButtons.params)) {
-  if (params.layout == 'linux')
-    params.todo = 'arrow keys are inverted in buttons laid out in the reversed order (extlib/RichConfirmDialog.js)';
-}
 
 // The arrow key toward the indent expands a folder, and the other one collapses
 // it.
