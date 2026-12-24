@@ -25,6 +25,9 @@ const fail = (t, params = {}) => t.command('failAPICall', { method: 'tabs.create
 
 // Nothing is left after a failure: an error is printed, no tab is expected to be
 // opened, and a tab opened by others is placed as usual.
+const waitForFailure = t => t.waitFor(() => t.command('consoleErrors'),
+                                      errors => errors.some(error => error.includes('failed to')), 10000);
+
 async function assertRecovered(t, { errors = 1 } = {}) {
   await t.sleep(1000);
   await t.settle();
@@ -169,8 +172,8 @@ testOpenBookmarks.params = {
 };
 
 // A tree given to be opened with the structure of another one is opened partially.
-export async function testImportTabs(t) {
-  await t.command('failAPICall', { method: 'tabs.create', urlIncludes: '?import1', message: 'failure for a test', times: 2 });
+export async function testImportTabs(t, { failed, times, expected, errors }) {
+  await t.command('failAPICall', { method: 'tabs.create', urlIncludes: failed, message: 'failure for a test', times });
   await t.send({
     type:                t.k.kCOMMAND_PERFORM_TABS_DRAG_DROP,
     windowId:            t.windowId,
@@ -185,9 +188,14 @@ export async function testImportTabs(t) {
   await t.settle();
   const tabs = (await t.tabs()).filter(tab => tab.url.includes('?import'));
   const nameOf = id => tabs.find(tab => tab.id == id)?.url.split('?')[1] || '-';
-  assert.deepStrictEqual(tabs.map(tab => `${nameOf(tab.parentId)} => ${nameOf(tab.id)}`), ['- => import0', 'import0 => import2']);
-  await assertRecovered(t);
+  assert.deepStrictEqual(tabs.map(tab => `${nameOf(tab.parentId)} => ${nameOf(tab.id)}`), expected);
+  await assertRecovered(t, { errors });
 }
+testImportTabs.params = {
+  // each tab is tried twice: with the URL and with a blank page
+  'one failed': { failed: '?import1', times: 2, errors: 1, expected: ['- => import0', 'import0 => import2'] },
+  'all failed': { failed: '?import', times: 6, errors: 3, expected: [] },
+};
 
 export async function testReplaceClosedParentWithGroup(t) {
   const behavior = t.k.kPARENT_TAB_OPERATION_BEHAVIOR_REPLACE_WITH_GROUP_TAB;
@@ -220,7 +228,7 @@ export async function testGroupTabsFromPinnedOpener(t) {
   await t.sleep(t.environment?.timings?.tabBunchesDetectionDelayOnNewWindow || 5000);
   await fail(t, { urlIncludes: 'group-tab' }); // only once, to catch retries
   await t.openAll(['Q', 'R'].map(name => [name, { openerTabId: t.id('P'), url: `about:blank?${name}`, active: false }]), { parallel: true });
-  await t.sleep(3000);
+  await waitForFailure(t);
   await t.settle();
   assert(!(await t.tabs()).some(tab => tab.url.includes('group-tab')));
   await assertRecovered(t);
@@ -247,8 +255,8 @@ export async function testGroupTabsFromPinnedOpenersPartially(t, { failed, order
   await t.sleep(t.environment?.timings?.tabBunchesDetectionDelayOnNewWindow || 5000);
   await fail(t, { urlIncludes: `about%3Ablank%3F${failed}` });
   await t.openAll(order.split(' ').map(name => [name, name.startsWith('Q') ? 'P1' : 'P2']).map(([name, opener]) => [name, { openerTabId: t.id(opener), url: `about:blank?${name}`, active: false }]), { parallel: false });
-  await t.sleep(3000);
-  await t.settle();
+  await waitForFailure(t);
+  await t.settle({ quiet: 500 });
   await t.assertValidTree();
   const tabs = await t.tabs();
   const groups = tabs.filter(tab => tab.url.includes('group-tab'));
@@ -297,8 +305,8 @@ export async function testRecreateClosedTabs(t) {
   await t.command('hideRecentlyClosed');
   await fail(t, { urlIncludes: '?C1', calledFrom: 'tabs-open.js' });
   await t.api('sessions.restore');
-  await t.sleep(5000);
-  await t.settle();
+  await t.waitFor(() => t.tabs(), tabs => tabs.some(tab => tab.url.endsWith('?D1')), 10000);
+  await t.settle({ quiet: 1000 });
   const tabs = (await t.tabs()).filter(tab => /[ABCD]1$/.test(tab.url));
   const nameOf = id => tabs.find(tab => tab.id == id)?.url.split('?')[1] || '-';
   assert.deepStrictEqual(tabs.map(tab => `${nameOf(tab.parentId)} => ${nameOf(tab.id)}`), ['- => A1', 'A1 => B1', 'A1 => D1']);

@@ -205,10 +205,13 @@ export const commands = {
     const Commands = await import('./commands.js');
     Commands.reloadTree(tabIds.map(id => Tab.get(id)));
   },
-  // moves a tab like TST does: the native order is synchronized with delay
-  async moveBeforeByTST({ tabId, referenceTabId }) {
+  // Moves a tab like TST does: the native order is synchronized with delay.
+  // "thenUpdate" updates the tab before the synchronization.
+  async moveBeforeByTST({ tabId, referenceTabId, thenUpdate }) {
     const TabsMove = await import('./tabs-move.js');
     await TabsMove.moveTabInternallyBefore(Tab.get(tabId), Tab.get(referenceTabId), { broadcast: true });
+    if (thenUpdate)
+      await browser.tabs.update(tabId, thenUpdate);
   },
   // Moves tabs by TST one after another. "moves" are pairs of a tab and the tab to
   // be placed after it. With "whileSynchronizing" the moves after the first one

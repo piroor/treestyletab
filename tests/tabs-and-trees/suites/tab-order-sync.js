@@ -55,9 +55,16 @@ const ids = async t => (await t.tabs()).map(tab => tab.id);
 const internalOrder = t => t.command('internalOrder', { windowId: t.windowId });
 const movesCount = async t => (await t.command('recordedAPICalls')).length;
 
+const waitForGivingUp = async t => {
+  const errors = await t.waitFor(() => t.command('consoleErrors'),
+                                 errors => errors.some(error => /gave up to synchronize/.test(error)), 10000);
+  assert(errors.some(error => /gave up to synchronize/.test(error)), `an error must be printed: ${errors}`);
+  await t.settle({ quiet: 500 });
+};
+
 // Multiple tabs moved together must be expected at the indices Firefox
 // notifies, otherwise a later move by others can be treated as one by TST.
-export async function testExpectedIndicesOfTabsMovedTogether(t, { pinned = [], splits = [], group, moved, before, after, expected, calls }) {
+export async function testExpectedIndicesOfTabsMovedTogether(t, { pinned = [], splits = [], group, moved, before, after, expected, adopted, calls }) {
   await t.openTabs(`
     A
     B
@@ -76,6 +83,7 @@ export async function testExpectedIndicesOfTabsMovedTogether(t, { pinned = [], s
   if (group)
     await t.api('tabs.group', { tabIds: t.idsOf(group), createProperties: { windowId: t.windowId } });
   await t.settle();
+  await t.command('recordConsoleErrors');
   await t.command('recordAPICalls', { method: 'tabs.move' });
   await t.command('moveTogetherByTST', { tabIds: t.idsOf(moved), referenceTabId: t.id(before || after), after: !!after });
   if (expected) {
@@ -85,8 +93,12 @@ export async function testExpectedIndicesOfTabsMovedTogether(t, { pinned = [], s
     if (calls) // without retries
       assert.strictEqual(await movesCount(t), calls);
   }
-  else { // until TST gives up to synchronize
-    await t.sleep(4000);
+  else {
+    await waitForGivingUp(t);
+    // the order of native tabs is adopted, and split views stay as they are
+    assert.strictEqual(await nativeOrder(t), adopted);
+    assert.deepStrictEqual(await internalOrder(t), await ids(t));
+    await t.assertValidTree();
   }
   assert.deepStrictEqual(await t.command('expectedMoves', { windowId: t.windowId }),
                          { moving: [], already: [] });
@@ -110,11 +122,11 @@ testExpectedIndicesOfTabsMovedTogether.params = {
   'a split view after adjacent one':          { splits: [['B', 'C'], ['D', 'E']], moved: ['B', 'C'], before: 'F', expected: 'A D E B C F G', calls: 1 },
   // These orders can't be applied to the native tabs, so only expected moves
   // are checked.
-  'one of a split view forward':              { splits: [['C', 'D']], moved: ['C'], before: 'G', expected: null },
-  'one of a split view backward':             { splits: [['C', 'D']], moved: ['D'], before: 'B', expected: null },
+  'one of a split view forward':              { splits: [['C', 'D']], moved: ['C'], before: 'G', expected: null, adopted: 'A B C D E F G' },
+  'one of a split view backward':             { splits: [['C', 'D']], moved: ['D'], before: 'B', expected: null, adopted: 'A D C B E F G' },
   'swapped in a split view':                  { splits: [['C', 'D']], moved: ['D'], before: 'C', expected: 'A B D C E F G' },
-  'into a split view':                        { splits: [['C', 'D']], moved: ['F'], before: 'D', expected: null },
-  'into a split view forward':                { splits: [['D', 'E']], moved: ['B'], before: 'E', expected: null },
+  'into a split view':                        { splits: [['C', 'D']], moved: ['F'], before: 'D', expected: null, adopted: 'A B C D F E G' },
+  'into a split view forward':                { splits: [['D', 'E']], moved: ['B'], before: 'E', expected: null, adopted: 'A C B D E F G' },
 };
 
 // Moves expected by TST must not be left, otherwise a later move by the user is
@@ -160,17 +172,13 @@ export async function testGiveUpUnplaceableTab(t) {
     await t.update(name, { pinned: true });
   await t.command('recordConsoleErrors');
   await t.command('recordAPICalls', { method: 'tabs.move' });
-  await t.command('moveBeforeByTST', { tabId: t.id('B'), referenceTabId: t.id('A') });
-  await t.api('tabs.update', t.id('B'), { pinned: false });
-  await t.sleep(4000);
-  await t.settle();
+  await t.command('moveBeforeByTST', { tabId: t.id('B'), referenceTabId: t.id('A'), thenUpdate: { pinned: false } });
+  await waitForGivingUp(t);
   const count = await movesCount(t);
   assert(count <= 6, `tabs.move() must be called only at most 6 times: ${count}`);
   await t.sleep(1000);
   assert.strictEqual(await movesCount(t), count, 'no more retry');
 
-  const errors = await t.command('consoleErrors');
-  assert(errors.some(error => /gave up to synchronize/.test(error)), `an error must be printed: ${errors}`);
   assert.deepStrictEqual(await internalOrder(t), await ids(t), 'the background');
   const expectedOrder = await ids(t);
   const sidebarOrder = await t.waitFor(() => t.command('sidebarOrder', { windowId: t.windowId }),
@@ -186,8 +194,7 @@ export async function testTreeAfterGivingUp(t) {
   await t.command('recordConsoleErrors');
   await t.command('failAPICall', { method: 'tabs.move', calledFrom: 'tabs-move.js', message: 'failure for a test', times: 1000 });
   await t.send({ type: 'treestyletab:api:attach', parent: t.id('A'), child: t.id('D') });
-  await t.sleep(5000);
-  await t.settle();
+  await waitForGivingUp(t);
   assert.deepStrictEqual(await internalOrder(t), await ids(t));
   await t.assertTree(`
     A
@@ -196,8 +203,6 @@ export async function testTreeAfterGivingUp(t) {
     D
     E
   `);
-  const errors = await t.command('consoleErrors');
-  assert(errors.some(error => /gave up to synchronize/.test(error)), `an error must be printed: ${errors}`);
 }
 
 // A move requested while the synchronization is running is retried as many times
@@ -225,9 +230,7 @@ export async function testParentAmongItsChildrenAfterGivingUp(t) {
   for (const name of ['B', 'C', 'D']) {
     await t.send({ type: 'treestyletab:api:attach', parent: t.id('A'), child: t.id(name) });
   }
-  await t.waitFor(() => t.command('consoleErrors'),
-                  errors => errors.some(error => /gave up to synchronize/.test(error)), 10000);
-  await t.settle({ quiet: 1000 });
+  await waitForGivingUp(t);
   assert.deepStrictEqual(await t.command('expectedMoves', { windowId: t.windowId }),
                          { moving: [], already: [] });
   assert.deepStrictEqual(await internalOrder(t), await ids(t));
