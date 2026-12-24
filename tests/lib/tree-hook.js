@@ -226,11 +226,12 @@ export const commands = {
 
   // Moves tabs together by TST, and forgets moves expected for the internal
   // order, to watch only ones expected by the synchronization to native tabs.
-  async moveTogetherByTST({ tabIds, referenceTabId }) {
+  async moveTogetherByTST({ tabIds, referenceTabId, after }) {
     const TabsMove = await import('./tabs-move.js');
     const TabsStore = await import('/common/tabs-store.js');
     const tabs = tabIds.map(id => Tab.get(id));
-    await TabsMove.moveTabsBefore(tabs, Tab.get(referenceTabId), { broadcast: true });
+    const move = after ? TabsMove.moveTabsAfter : TabsMove.moveTabsBefore;
+    await move(tabs, Tab.get(referenceTabId), { broadcast: true });
     const win = TabsStore.windows.get(tabs[0].windowId);
     for (const id of win.tabs.keys()) {
       win.clearInternalMoving(id);

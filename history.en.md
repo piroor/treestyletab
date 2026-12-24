@@ -8,6 +8,7 @@
    * Fix that a tab you closed while closed tabs were being restored together was opened again.
    * Fix that some tabs could stay hidden without any collapsed parent tab, after some members of a collapsed tree were moved without others.
    * Fix that the tree could stay not fixed up, when a tab was moved by others to the same position where Tree Style Tab had moved it before.
+   * Fix that a split view could be placed at a wrong position and the tree could stay not fixed up later, after Tree Style Tab moved it forward or moved other tabs into it.
    * Fix that the tree could be broken after multiple tabs were moved together in the window, because the moves were treated as ones by others.
    * Fix that nothing happened when a tab group was dropped on a pinned tab. Like on Firefox, it is now moved to the top of unpinned tabs.
    * Fix that preview images on the options page were shown at wrong positions in right-to-left languages.
