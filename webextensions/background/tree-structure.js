@@ -579,6 +579,8 @@ Tab.onRestored.addListener(tab => {
       });
 
       promisedRestored = reserveToAttachTabFromRestoredInfo.promisedDone.then(() => {
+        if (!TabsStore.ensureLivingItem(tab)) // closed again
+          return;
         Tree.fixupSubtreeCollapsedState(tab, {
           justNow:   true,
           broadcast: true
@@ -744,7 +746,8 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   if (canRestoreWithSession) {
     log(`tryRestoreClosedSetFor: restore ${toBeRestoredTabsCount} tabs with the sessions API`);
     const restoredUniqueIds = new Set();
-    const unsortedRestoredTabs = await Commands.restoreTabs(toBeRestoredTabsCount, { restoredUniqueIds });
+    const closedTabURLs = [];
+    const unsortedRestoredTabs = await Commands.restoreTabs(toBeRestoredTabsCount, { restoredUniqueIds, closedTabURLs });
     // tabs can be restored in different order, then we need to rearrange them manually
     const tabsByUniqueId = new Map();
     for (const tab of unsortedRestoredTabs) {
@@ -755,8 +758,13 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
       const restoredTab = tabsByUniqueId.get(tabInfo.id);
       if (restoredTab)
         return restoredTab;
-      // The user closed it again while others were being restored.
-      if (restoredUniqueIds.has(tabInfo.id))
+      // The user closed it again while others were being restored. Tabs of the
+      // same URL cannot be told apart, if their ids were not read.
+      const closedIndex = closedTabURLs.indexOf(tabInfo.url);
+      if (closedIndex > -1)
+        closedTabURLs.splice(closedIndex, 1);
+      if (closedIndex > -1 ||
+          restoredUniqueIds.has(tabInfo.id))
         return null;
       log('tryRestoreClosedSetFor: recreate tab for ', tabInfo);
       return TabsOpen.openURIInTab({

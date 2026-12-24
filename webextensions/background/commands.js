@@ -1671,9 +1671,10 @@ export async function openTabsInWindow(tabs) {
 
 // Resolves with the restored tab after its unique id is read, because callers
 // identify restored tabs by it. The id is also recorded to "restoredUniqueIds",
-// because the tab can be closed again before it is returned.
-async function restoreTab(sessionId, { restoredUniqueIds } = {}) {
-  const session = await browser.sessions.restore(sessionId).catch(ApiTabs.createErrorSuppressor());
+// because the tab can be closed again before it is returned. It can be closed
+// even before the id is read, then only its URL is known: "closedTabURLs".
+async function restoreTab(closedTab, { restoredUniqueIds, closedTabURLs } = {}) {
+  const session = await browser.sessions.restore(closedTab.sessionId).catch(ApiTabs.createErrorSuppressor());
   const tabId = session?.tab?.id;
   if (!tabId)
     return null;
@@ -1681,10 +1682,13 @@ async function restoreTab(sessionId, { restoredUniqueIds } = {}) {
   const uniqueId = await Tab.get(tabId)?.$TST.promisedUniqueId;
   if (uniqueId)
     restoredUniqueIds?.add(uniqueId.id);
-  return Tab.get(tabId);
+  const tab = Tab.get(tabId);
+  if (!tab)
+    closedTabURLs?.push(closedTab.url);
+  return tab;
 }
 
-export async function restoreTabs(count, { restoredUniqueIds } = {}) {
+export async function restoreTabs(count, { restoredUniqueIds, closedTabURLs } = {}) {
   const toBeRestoredTabSessions = (await browser.sessions.getRecentlyClosed({
     maxResults: browser.sessions.MAX_SESSION_RESULTS
   }).catch(ApiTabs.createErrorHandler())).filter(session => session.tab).slice(0, count);
@@ -1693,7 +1697,7 @@ export async function restoreTabs(count, { restoredUniqueIds } = {}) {
   for (const session of toBeRestoredTabSessions.reverse()) {
     log('restoreTabs: Tabrestoring session = ', session);
     promisedRestoredTabs.push(Promise.race([
-      restoreTab(session.tab.sessionId, { restoredUniqueIds }),
+      restoreTab(session.tab, { restoredUniqueIds, closedTabURLs }),
       wait(configs.maximumDelayUntilTabIsTracked), // failsafe
     ]));
   }
