@@ -379,7 +379,8 @@ export const commands = {
             method == 'windows.get' ? { incognito: result.incognito } :
               method == 'tabGroups.get' ? { collapsed: result.collapsed } :
                 method == 'tabs.create' || method == 'tabs.get' ? { id: result.id, url: result.url, index: result.index } :
-                  null;
+                  method == 'sessions.getRecentlyClosed' ? result.map(({ tab }) => ({ url: tab?.url, sessionId: tab?.sessionId })) :
+                    null;
   },
   // calls APIs without delays of communications with the Node process
   async apis({ calls, parallel }) {

@@ -443,8 +443,10 @@ async function applyRestoredTabInfo(info, restoredInfoById) {
              tab.$TST.nearestCompletelyOpenedNormalPrecedingTab) {
       log(' attach from position: ', tab.id);
       onTabAttachedFromRestoredInfo.dispatch(tab, {
-        toIndex:   tab.index,
-        fromIndex: Tab.getLastTab(tab.windowId).index
+        toIndex:       tab.index,
+        fromIndex:     Tab.getLastTab(tab.windowId).index,
+        // It is not moved by the user, so its children must not be detached.
+        isTabCreating: true
       });
     }
   }
@@ -699,8 +701,8 @@ let mToBeActivatedRestoredTabId = null;
 
 function onRestoredTabActivated(activeInfo) {
   if (mToBeActivatedRestoredTabId &&
-      activeInfo.id != mToBeActivatedRestoredTabId) {
-    TabsInternalOperation.activateTab(mToBeActivatedRestoredTabId);
+      activeInfo.tabId != mToBeActivatedRestoredTabId) {
+    TabsInternalOperation.activateTab(Tab.get(mToBeActivatedRestoredTabId));
   }
   mToBeActivatedRestoredTabId = null;
 }
@@ -841,23 +843,27 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
 
   const rootTabs = restoredTabs.filter((tab, index) => TabsStore.ensureLivingItem(tab) && (structure[index].parent == TreeBehavior.STRUCTURE_KEEP_PARENT || structure[index].parent == TreeBehavior.STRUCTURE_NO_PARENT));
   log(`tryRestoreClosedSetFor: rootTabs, restoredTabs = `, rootTabs, restoredTabs);
-  await TreeTransaction.run(async () => {
-    for (const rootTab of rootTabs) {
-      const referenceTabs = TreeBehavior.calculateReferenceItemsFromInsertionPosition(rootTab, {
-        context:      Constants.kINSERTION_CONTEXT_MOVED,
-        insertAfter:  rootTab.$TST.previousTab,
-        insertBefore: restoredTabs.findLast(TabsStore.ensureLivingItem)?.$TST.nextTab
-      });
-      log(`tryRestoreClosedSetFor: referenceTabs for ${rootTab.id} => `, referenceTabs);
-      if (referenceTabs.parent)
+  // Restored tabs are placed together, so all of the root tabs have the same
+  // parent. All of the restored tabs need to be given to calculate it, otherwise
+  // the last descendant of them can be treated as the preceding tab.
+  const livingTabs = restoredTabs.filter(TabsStore.ensureLivingItem);
+  const referenceTabs = TreeBehavior.calculateReferenceItemsFromInsertionPosition(livingTabs, {
+    context:      Constants.kINSERTION_CONTEXT_MOVED,
+    insertAfter:  livingTabs[0]?.$TST.previousTab,
+    insertBefore: livingTabs[livingTabs.length - 1]?.$TST.nextTab
+  });
+  log(`tryRestoreClosedSetFor: referenceTabs => `, referenceTabs);
+  if (referenceTabs.parent)
+    await TreeTransaction.run(async () => {
+      for (const rootTab of rootTabs) {
         await Tree.attachTabTo(rootTab, referenceTabs.parent, {
           dontExpand:  true,
           insertAfter: referenceTabs.insertAfter,
           dontMove:    true,
           broadcast:   true
         });
-    }
-  });
+      }
+    });
 
   await Tree.applyTreeStructureToTabs(
     restoredTabs,
@@ -867,5 +873,5 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   // Firefox itself activates the initially restored tab with delay,
   // so we need to activate the first tab of the restored tabs again.
   mToBeActivatedRestoredTabId = restoredTabs.find(TabsStore.ensureLivingItem)?.id;
-  wait(100).then(() => onRestoredTabActivated({ id: -1 })); // failsafe
+  wait(100).then(() => onRestoredTabActivated({ tabId: -1 })); // failsafe
 }
