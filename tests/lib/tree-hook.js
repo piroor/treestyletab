@@ -161,9 +161,9 @@ export const commands = {
       broadcast: true,
     });
   },
-  async structureOf({ tabIds }) {
+  async structureOf({ tabIds, keepParentOfRootTabs }) {
     const TreeBehavior = await import('/common/tree-behavior.js');
-    return TreeBehavior.getTreeStructureFromTabs(tabIds.map(id => Tab.get(id))).map(item => item.parent);
+    return TreeBehavior.getTreeStructureFromTabs(tabIds.map(id => Tab.get(id)), { keepParentOfRootTabs }).map(item => item.parent);
   },
   // same as "move tabs to new window" of the context menu
   async openTabsInWindow({ tabIds }) {

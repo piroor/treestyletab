@@ -209,3 +209,12 @@ testStructureOfPartialSelection.params = Object.fromEntries(Object.entries({
   'all':           [-1, 0, 1, 0],
   'A, D of chain': [-1, 0],
 }).map(([name, expected]) => [name, { ...SELECTIONS[name], expected }]));
+
+// Closed tabs to be restored keep their own parent which is left, instead of
+// becoming children of a farther ancestor closed together with them. -2 means
+// "keep the parent".
+export async function testStructureOfClosedPartOfTree(t) {
+  await openTree(t, 'branched', ['A', 'C']);
+  assert.deepStrictEqual(await t.command('structureOf', { tabIds: t.idsOf(['A', 'C']), keepParentOfRootTabs: true }),
+                         [-2, -2]);
+}
