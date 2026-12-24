@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that a tab opened by others just after TST opened a tab could be placed ignoring its opener, and that the next opened tab could be treated so also after a tab was closed immediately after it was opened.
    * Fix that opening of tabs by TST could stay unfinished, when tabs were moved again just after another move, and that the order of tabs could be no longer synchronized after a failure.
    * Fix that the sidebar could stay blocked after closed tabs were restored, like when a new tab was opened at the same time.
    * Fix that tabs could be no longer reloaded by commands like "Reload Tree", after tabs were closed while being reloaded or waiting for it.

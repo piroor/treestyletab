@@ -404,6 +404,25 @@ async function onNewTabTracked(tab, info) {
   // synchronously, to keep the order.
   const internalSourceTabId = duplicatedInternally ? win.duplicatingSourceTabIds.shift() : null;
   const maybeOrphan          = win.toBeOpenedOrphanTabs > 0;
+  // Expected tabs must be counted down before any "await", otherwise other tabs
+  // created while waiting are also treated as them. "duplicatingTabsCount" is
+  // an exception: it is counted down later, because the "tabs.onActivated"
+  // listener refers it for the duplicated tab.
+  if (bypassTabControl)
+    win.bypassTabControlCount--;
+  if (isNewTabCommandTab)
+    win.toBeOpenedNewTabCommandTab--;
+  if (positionedBySelf)
+    win.toBeOpenedTabsWithPositions--;
+  if (openedWithCookieStoreId)
+    win.toBeOpenedTabsWithCookieStoreId--;
+  if (maybeOrphan)
+    win.toBeOpenedOrphanTabs--;
+  // It may be counted down also by a failed duplication while waiting.
+  const forgetDuplication = () => {
+    if (duplicatedInternally)
+      win.duplicatingTabsCount = Math.max(0, win.duplicatingTabsCount - 1);
+  };
   const activeTab            = Tab.getActiveTab(win.id);
   const fromExternal         = !mAppIsActive && !tab.openerTabId;
   const initialOpenerTabId   = tab.openerTabId;
@@ -514,6 +533,8 @@ async function onNewTabTracked(tab, info) {
       tab.$TST?.rejectOpened();
       Tab.untrack(tab.id);
       warnTabDestroyedWhileWaiting(tab.id, tab);
+      forgetDuplication();
+      Tree.onAttached.removeListener(onTreeModified);
       metric.add('untracked');
       log('  tab is untracked while tracking, metric: ', metric);
       return;
@@ -543,18 +564,7 @@ async function onNewTabTracked(tab, info) {
     // See also: https://github.com/piroor/treestyletab/issues/2278#issuecomment-521534290
     treeForActionDetection = maybeNeedToFixupTree ? Tree.snapshotForActionDetection(tab) : null;
 
-    if (bypassTabControl)
-      win.bypassTabControlCount--;
-    if (isNewTabCommandTab)
-      win.toBeOpenedNewTabCommandTab--;
-    if (positionedBySelf)
-      win.toBeOpenedTabsWithPositions--;
-    if (openedWithCookieStoreId)
-      win.toBeOpenedTabsWithCookieStoreId--;
-    if (maybeOrphan)
-      win.toBeOpenedOrphanTabs--;
-    if (duplicatedInternally)
-      win.duplicatingTabsCount--;
+    forgetDuplication();
 
     if (restored && info.trigger !== 'tabs.onAttached') {
       SidebarConnection.sendMessage({

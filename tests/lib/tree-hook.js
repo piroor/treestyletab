@@ -204,6 +204,32 @@ export const commands = {
       await move(secondMove);
     return Promise.race([opened, wait(8000).then(() => 'timeout')]);
   },
+  // returns "timeout" if the opening is never finished
+  async openInTabs({ windowId, uris, insertBeforeId, timeout = 8000 }) {
+    const TabsOpen = await import('./tabs-open.js');
+    return Promise.race([
+      TabsOpen.openURIsInTabs(uris, { windowId, insertBefore: insertBeforeId && Tab.get(insertBeforeId) })
+        .then(tabs => ({ ids: tabs.map(tab => tab.id) }), error => ({ error: String(error) })),
+      wait(timeout).then(() => ({ timeout: true })),
+    ]);
+  },
+  // like another addon closing a tab just after it is created
+  async removeNextCreatedTab() {
+    const listener = tab => {
+      browser.tabs.onCreated.removeListener(listener);
+      browser.tabs.remove(tab.id);
+    };
+    browser.tabs.onCreated.addListener(listener);
+  },
+  // TST opens a tab while a tab is created by another one at the same time.
+  // "delay" is the time from the request to TST to the other creation.
+  async openByTSTAndOthers({ windowId, insertBeforeId, openerTabId, delay }) {
+    const TabsOpen = await import('./tabs-open.js');
+    const byTST = TabsOpen.openURIsInTabs(['about:blank?tst'], { windowId, insertBefore: Tab.get(insertBeforeId) });
+    if (delay >= 0)
+      await wait(delay);
+    await Promise.all([byTST, browser.tabs.create({ windowId, url: 'about:blank?other', openerTabId, active: false })]);
+  },
   // counts of tabs expected to be opened or moved by TST
   async pendingTabs({ windowId }) {
     const TabsStore = await import('/common/tabs-store.js');
