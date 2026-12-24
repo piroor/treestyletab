@@ -488,3 +488,25 @@ testThemeImagesOfActualSidebar.params = inBothDirections({
   'sidebar at the right': { side: 'right' },
 });
 
+
+// The side is already known on startup of the sidebar.
+export async function testThemeImagesOnStartup(t, { side }) {
+  await t.configure({ sidebarPosition: positionConfig(t, 'auto'), sidebarPositionInvertedNotificationShown: true });
+  try {
+    await t.api('theme.update', THEME);
+    await withActualSidebar(t, side, async () => {
+      assert.deepStrictEqual(
+        await t.waitFor(
+          async () => imageSides((await t.command('sidebarDom', { windowId: t.windowId, selector: '#browser-theme-definition' })).text),
+          sides => sides.join() == side,
+          5000
+        ),
+        [side]
+      );
+    });
+  }
+  finally {
+    await t.api('theme.reset');
+  }
+}
+testThemeImagesOnStartup.params = testThemeImagesOfActualSidebar.params;
