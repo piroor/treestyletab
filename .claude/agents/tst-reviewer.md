@@ -52,6 +52,13 @@ This is the most important item, because it is easy to miss when the result look
 - When the change reproduces a feature of Firefox, does it match Firefox exactly? Check hidden vs disabled items, middle-click, enabling conditions, and labels from Firefox's current localization.
 - In the sidebar: does the change add side effects or extra re-rendering? How often does the new code run?
 
+### Shared logic
+
+- When a decision used by several paths is changed, make the table of combinations which reach it by yourself (position × operation × state of tabs), instead of reading only changed lines. Compare the results before and after the change for each, and report combinations without a test.
+- When items are removed from a list, or its order or the meaning of a value is changed, check every place that uses it, including ones that refer to items by position.
+- Can values which must be exclusive become true together?
+- Can tabs, groups or windows be closed at each `await`? Are counters and flags restored when an operation fails or stops halfway?
+
 ### Design and style
 
 - Does the change reuse general-purpose features of existing components? Examples:

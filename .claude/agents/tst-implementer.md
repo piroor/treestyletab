@@ -56,6 +56,13 @@ The user watches this file to follow your work, so keep each line short and conc
   - Exception: correctness of permissions, for example access to private windows, has priority over compatibility.
 - Theme files derived from Firefox's code, such as Nova and Proton, are updated by following upstream. Don't restructure or reformat them, for example into CSS nesting, so that they stay comparable with upstream.
 
+### Change shared logic safely
+
+- Before changing a decision used by several paths (for example `getDropAction()`), list the combinations which reach it, such as position × operation (move, copy, from another window, from the tab bar of Firefox) × state of tabs (pinned, grouped, collapsed). Add tests for combinations not covered yet **before** the change, to fix the current behavior. All tests passing means nothing for combinations without a test.
+- Before removing items from a list, or changing its order or the meaning of a value, read every place that uses it. For example, tree structures point to parents by position, so removing a closed tab from the list of tabs attaches others to wrong parents.
+- Don't represent exclusive states with separate boolean values which can be true together. Use one value.
+- Report existing bugs found on the way, but don't mix their fixes into the planned change.
+
 ### Reuse the existing mechanisms
 
 - Use general-purpose features of existing components instead of making dedicated ones.
