@@ -188,6 +188,8 @@ export function updateTab(tab, newState = {}, options = {}) {
        newState.title != oldState.title)) {
     if (options.forceApply) {
       tab.$TST.getPermanentStates().then(states => {
+        if (!TabsStore.ensureLivingItem(tab)) // it can be removed while waiting
+          return;
         tab.$TST.toggleState(
           Constants.kTAB_STATE_UNREAD,
           (states.includes(Constants.kTAB_STATE_UNREAD) &&
@@ -364,6 +366,8 @@ export function updateTab(tab, newState = {}, options = {}) {
     wait(0).then(() => {
       // Don't set this class immediately, because we need to know
       // the newly active tab *was* discarded on onTabClosed handler.
+      if (!TabsStore.ensureLivingItem(tab)) // it can be removed while waiting
+        return;
       tab.$TST.toggleState(Constants.kTAB_STATE_DISCARDED, newState.discarded);
     });
   }
