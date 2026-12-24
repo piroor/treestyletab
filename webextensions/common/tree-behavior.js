@@ -401,7 +401,16 @@ export function getTreeStructureFromTabs(tabs, { full, keepParentOfRootTabs } = 
   return cleanUpTreeStructureArray(
     tabs.map((tab, index) => {
       const parentId = tab.$TST.parentId;
-      const indexInGivenTabs = parentId ? tabIds.indexOf(parentId) : STRUCTURE_NO_PARENT ;
+      let indexInGivenTabs = parentId ? tabIds.indexOf(parentId) : STRUCTURE_NO_PARENT ;
+      // Some members of a tree can be given without others. Then a tab belongs
+      // to the nearest ancestor included in them. But closed tabs to be restored
+      // must keep their own parent left unclosed, not a farther ancestor.
+      if (parentId &&
+          indexInGivenTabs < 0 &&
+          !keepParentOfRootTabs) {
+        const ancestor = tab.$TST.ancestors.find(ancestor => tabIds.includes(ancestor.id));
+        indexInGivenTabs = ancestor ? tabIds.indexOf(ancestor.id) : STRUCTURE_NO_PARENT;
+      }
       return indexInGivenTabs >= index ? STRUCTURE_NO_PARENT : indexInGivenTabs ;
     }),
     STRUCTURE_NO_PARENT

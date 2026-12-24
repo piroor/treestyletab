@@ -1153,13 +1153,21 @@ async function moveTabsWithStructure(tabs, params = {}) {
   if (!params.import &&
       movedWholeTree.length != movedTabs.length) {
     log('=> partially moved');
-    if (!params.duplicate)
+    if (!params.duplicate) {
+      // Detaching breaks relations of moved tabs via left ones, so we need to
+      // get the structure of moved tabs before that and apply it again.
+      const structure = TreeBehavior.getTreeStructureFromTabs(movedTabs);
       await Tree.detachTabsFromTree(movedTabs, {
         insertBefore: params.insertBefore,
         insertAfter:  params.insertAfter,
         partial:      true,
         broadcast:    params.broadcast,
       });
+      await Tree.applyTreeStructureToTabs(movedTabs, structure, {
+        broadcast: params.broadcast,
+      });
+      movedRoots = Tab.collectRootTabs(movedTabs);
+    }
   }
 
   if (params.import) {

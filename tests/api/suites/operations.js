@@ -384,3 +384,10 @@ export async function testGrantToRemoveTabs(t) {
   const granted = await t.command('getConfig', { key: 'grantedRemovingTabIds' });
   assert.deepStrictEqual(t.names(granted), ['E', 'F']);
 }
+
+// Some members of a tree given without others: each of them is a child of its
+// nearest given ancestor.
+export async function testGetStructureOfPartialTree(t) {
+  const structure = await t.request('get-tree-structure', { tabs: ['A', 'C', 'D'].map(name => t.id(name)) });
+  assert.deepStrictEqual(structure.map(item => item.parent), [-1, 0, 0]);
+}

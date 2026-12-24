@@ -161,6 +161,25 @@ export const commands = {
       broadcast: true,
     });
   },
+  async structureOf({ tabIds }) {
+    const TreeBehavior = await import('/common/tree-behavior.js');
+    return TreeBehavior.getTreeStructureFromTabs(tabIds.map(id => Tab.get(id))).map(item => item.parent);
+  },
+  // same as "move tabs to new window" of the context menu
+  async openTabsInWindow({ tabIds }) {
+    const Commands = await import('./commands.js');
+    return Commands.openTabsInWindow(tabIds.map(id => Tab.get(id)));
+  },
+  // same as "add tabs to new group" of the context menu
+  async addTabsToGroup({ tabIds }) {
+    const NativeTabGroups = await import('./native-tab-groups.js');
+    await NativeTabGroups.addTabsToGroup(tabIds.map(id => Tab.get(id)), {});
+  },
+  // same as "group tabs" of the context menu
+  async groupTabs({ tabIds }) {
+    const TabsGroup = await import('./tabs-group.js');
+    return (await TabsGroup.groupTabs(tabIds.map(id => Tab.get(id)), { broadcast: true }))?.id;
+  },
   // counts of tabs expected to be opened or moved by TST
   async pendingTabs({ windowId }) {
     const TabsStore = await import('/common/tabs-store.js');

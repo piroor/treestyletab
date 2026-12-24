@@ -115,7 +115,8 @@ export async function groupTabs(tabs, { broadcast, parent, withDescendants, ...g
     broadcast: !!broadcast
   });
   await TreeTransaction.run(async () => {
-    for (const tab of rootTabs) {
+    // Some of the tabs can be attached to others by the structure applied above.
+    for (const tab of (withDescendants ? rootTabs : Tab.collectRootTabs(tabs))) {
       await Tree.attachTabTo(tab, groupTab, {
         forceExpand: true, // this is required to avoid the group tab itself is active from active tab in collapsed tree
         dontMove:    true,
