@@ -41,3 +41,25 @@ testUnblockedAfterRestoration.params = Object.fromEntries([
   'a new active tab is opened at the same time',
   'failed to read data of the active tab',
 ].map(scenario => [scenario, { scenario }]));
+
+// Tabs must be restored only once, even if only one of them is restored by the
+// user and TST restores others.
+export async function testRestoreClosedTreeWithoutDuplication(t) {
+  const names = ['A', 'B', 'C', 'D'];
+  await t.openTabs(`
+    R
+    A
+      B
+      C
+        D
+  `, { urls: Object.fromEntries(['R', ...names].map(name => [name, `${t.origin}/?${name}`])) });
+  await t.sleep(1500); // to record the tabs as closed ones
+  await t.command('closeTree', { tabIds: [t.id('A')] });
+  await t.sleep(2000);
+  await t.settle();
+  await t.api('sessions.restore');
+  await t.sleep(5000);
+  await t.settle();
+  const tabs = (await t.tabs()).filter(tab => tab.url.split('?')[1]);
+  assert.strictEqual(tabs.map(tab => tab.url.split('?')[1]).join(' '), 'R A B C D');
+}

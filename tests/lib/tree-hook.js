@@ -180,6 +180,11 @@ export const commands = {
     const TabsGroup = await import('./tabs-group.js');
     return (await TabsGroup.groupTabs(tabIds.map(id => Tab.get(id)), { broadcast: true }))?.id;
   },
+  // same as "close tree" of the context menu
+  async closeTree({ tabIds }) {
+    const Commands = await import('./commands.js');
+    await Commands.closeTree(tabIds.map(id => Tab.get(id)));
+  },
   // same as the "reloadTree" shortcut
   async reloadTree({ tabIds }) {
     const Commands = await import('./commands.js');

@@ -1634,6 +1634,18 @@ export async function openTabsInWindow(tabs) {
 }
 
 
+// Resolves with the restored tab after its unique id is read, because callers
+// identify restored tabs by it.
+async function restoreTab(sessionId) {
+  const session = await browser.sessions.restore(sessionId).catch(ApiTabs.createErrorSuppressor());
+  const tabId = session?.tab?.id;
+  if (!tabId)
+    return null;
+  await Tab.waitUntilTracked(tabId);
+  await Tab.get(tabId)?.$TST.promisedUniqueId;
+  return Tab.get(tabId);
+}
+
 export async function restoreTabs(count) {
   const toBeRestoredTabSessions = (await browser.sessions.getRecentlyClosed({
     maxResults: browser.sessions.MAX_SESSION_RESULTS
@@ -1642,12 +1654,12 @@ export async function restoreTabs(count) {
   const promisedRestoredTabs = [];
   for (const session of toBeRestoredTabSessions.reverse()) {
     log('restoreTabs: Tabrestoring session = ', session);
-    promisedRestoredTabs.push(Tab.doAndGetNewTabs(async () => {
-      browser.sessions.restore(session.tab.sessionId).catch(ApiTabs.createErrorSuppressor());
-      await Tab.waitUntilTrackedAll();
-    }));
+    promisedRestoredTabs.push(Promise.race([
+      restoreTab(session.tab.sessionId),
+      wait(configs.maximumDelayUntilTabIsTracked), // failsafe
+    ]));
   }
-  const restoredTabs = Array.from(new Set((await Promise.all(promisedRestoredTabs)).flat()));
+  const restoredTabs = (await Promise.all(promisedRestoredTabs)).filter(tab => !!tab);
   log('restoreTabs: restoredTabs = ', restoredTabs);
   await Promise.all(restoredTabs.map(tab => tab && Tab.get(tab.id).$TST.opened));
 
