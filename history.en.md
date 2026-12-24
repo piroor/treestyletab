@@ -46,6 +46,7 @@
    * Fix that the sidebar of the source window stayed blocked, when a tree was dragged from another window and dropped into a tab group (the tree could also be lost), or a tree in a tab group was dropped out of any group in another window. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
    * Fix that dropping tabs could do nothing or stop halfway, when one of the related tabs or tab groups was closed or ungrouped while they were being dragged or dropped.
    * API: Fix the order of tabs returned by `reopen-in-container`, which was reversed.
+   * API: Fix `get-tree-structure` for tabs given without some of their ancestors: each of them is now reported as a child of its nearest given ancestor, instead of a tab without parent.
  - 4.5.2 (2026.12.21)
    * Follow the latest Firefox for the appearance of tabs and related elements with the Nova style.
    * Follow the latest Firefox for the look of the badge on the sound button of pinned tabs (playing, muted and blocked states) and the icon of sticky tabs, with the Proton, Photon and Sidebar styles.
