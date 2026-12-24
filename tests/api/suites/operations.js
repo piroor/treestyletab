@@ -403,3 +403,22 @@ testMoveMembersOfTreeInReversedOrder.params = Object.fromEntries(['move-to-start
   [`${type}: a child and its parent`, { type, tabs: ['D', 'A'], expected: ['D<A', 'A'] }],
   [`${type}: a grandchild and its grandparent`, { type, tabs: ['C', 'A'], expected: ['C<A', 'A'] }],
 ]));
+
+// A failure to open a tab is returned as an error, and the next tab of the
+// addon is placed as usual.
+export async function testCreateFailure(t) {
+  await t.openTabs(`
+    A
+    B
+  `);
+  await assert.rejects(t.operate('create', { params: { url: 'data:text/html,illegal', windowId: t.windowId } }));
+  await assert.rejects(t.operate('create', { params: { cookieStoreId: 'firefox-container-9999', windowId: t.windowId } }));
+  assert.deepStrictEqual(await t.command('openCounters', { windowId: t.windowId }), [0, 0, 0, 0, 0]);
+  await t.open('N', { openerTabId: t.id('A'), url: 'about:blank?N', active: false });
+  await t.settle();
+  await t.assertTree(`
+    A
+      N
+    B
+  `);
+}

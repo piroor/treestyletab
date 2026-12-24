@@ -1633,7 +1633,7 @@ async function onClick(info, contextTab) {
       const contextualIdentityMatch = info.menuItemId.match(/^context_reopenInContainer:(.+)$/);
       if (contextTab &&
           contextualIdentityMatch)
-        Commands.reopenInContainer(contextTab, contextualIdentityMatch[1]);
+        Commands.reopenInContainer(contextTab, contextualIdentityMatch[1]).catch(TabsOpen.handleFailureToOpenTabs);
 
       const shareTabsMatch = info.menuItemId.match(/^context_shareTabURL:service:(.+)$/);
       if (mSharingService &&

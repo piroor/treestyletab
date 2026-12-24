@@ -295,6 +295,16 @@ export default class Window {
     return tab;
   }
 
+  // Tabs which are not opened or attached as expected must be forgotten,
+  // otherwise tabs opened later are treated as ones opened by TST and their
+  // openers are ignored.
+  forgetExpectedTabs(count, counters = ['toBeOpenedTabsWithPositions', 'toBeOpenedOrphanTabs']) {
+    // tabs opened by others can be counted as expected ones while waiting
+    for (const counter of counters) {
+      this[counter] = Math.max(0, this[counter] - count);
+    }
+  }
+
   // increment: register a new internal move operation with expected index
   trackInternalMoving(tabId, expectedIndex) {
     const indices = this.internalMovingTabs.get(tabId);

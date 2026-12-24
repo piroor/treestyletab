@@ -98,9 +98,10 @@ async function loadURI(uri, options = {}) {
 }
 
 export async function openNewTab(options = {}) {
-  const win = TabsStore.windows.get(options.windowId);
-  win.toBeOpenedNewTabCommandTab++;
-  return openURIInTab(options.url || options.uri || null, options);
+  return openURIInTab(options.url || options.uri || null, {
+    ...options,
+    isNewTabCommandTab: true
+  });
 }
 
 export async function openURIInTab(uri, options = {}) {
@@ -111,7 +112,89 @@ export async function openURIInTab(uri, options = {}) {
 const FORBIDDEN_URL_MATCHER = /^(about|chrome|resource|file):/;
 const ALLOWED_URL_MATCHER = /^about:blank(\?|$)/;
 
-export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter, cookieStoreId, isOrphan, active, inBackground, discarded, groupId, opener, parent, fixPositions } = {}) {
+// Failures to open tabs are printed even without the debug mode, because what
+// was requested is not done.
+function reportFailureToOpenTab(error, params) {
+  console.error(`openURIsInTabs: failed to open a tab ${JSON.stringify(params)}: ${error}`);
+  error.isFailureToOpenTab = true;
+  return error;
+}
+
+// For callers which have nothing more to do on failures, already reported.
+export function handleFailureToOpenTabs(error) {
+  if (!error.isFailureToOpenTab)
+    throw error;
+}
+
+// Returns the opened and tracked tab. On failures no tab is left, and counts of
+// expected tabs are reverted unless the tab was created (then it is counted down
+// by onNewTabTracked()).
+async function createTrackedTab(params, { win, counters, searchQuery }) {
+  // Tabs opened with different container can take time to be tracked,
+  // then TabsStore.waitUntilTabsAreCreated() may be resolved before it is
+  // tracked like as "the tab is already closed". So we wait until the
+  // tab is correctly tracked.
+  // But a tab closed before it is tracked never dispatches "onCreating",
+  // so we need to watch also removal of tabs. It can be notified before
+  // "tabs.create()" is resolved.
+  const removedTabIds = new Set();
+  let createdTab = null;
+  let finishWaiting;
+  const promisedNewTabTracked = new Promise((resolve, reject) => {
+    const listener = (tab) => {
+      finishWaiting();
+      browser.tabs.get(tab.id)
+        .then(resolve)
+        .catch(ApiTabs.createErrorSuppressor(reject));
+    };
+    const onRemoved = tabId => {
+      removedTabIds.add(tabId);
+      if (tabId != createdTab?.id)
+        return;
+      finishWaiting();
+      resolve();
+    };
+    finishWaiting = () => {
+      Tab.onCreating.removeListener(listener);
+      browser.tabs.onRemoved.removeListener(onRemoved);
+    };
+    Tab.onCreating.addListener(listener);
+    browser.tabs.onRemoved.addListener(onRemoved);
+  });
+  try {
+    createdTab = await browser.tabs.create(params);
+  }
+  catch(error) {
+    finishWaiting();
+    win.forgetExpectedTabs(1, counters);
+    throw error;
+  }
+  const closedBeforeTracked = () => removedTabIds.has(createdTab.id);
+  if (closedBeforeTracked()) {
+    finishWaiting();
+    throw new Error('tab is already closed');
+  }
+  const [, searched] = await Promise.allSettled([
+    promisedNewTabTracked, // TabsStore.waitUntilTabsAreCreated(createdTab.id),
+    searchQuery && browser.search.search({
+      query: searchQuery,
+      tabId: createdTab.id
+    })
+  ]);
+  if (searched.status == 'rejected') {
+    await browser.tabs.remove(createdTab.id).catch(ApiTabs.createErrorSuppressor(ApiTabs.handleMissingTabError));
+    throw searched.reason;
+  }
+  const tab = Tab.get(createdTab.id);
+  if (!tab || closedBeforeTracked())
+    throw new Error('tab is already closed');
+  return tab;
+}
+
+// Rejects only when no tab can be opened because of failures, otherwise resolves
+// with opened tabs. With "allowFailures" it resolves with a list of items
+// corresponding to "uris", null for failed ones.
+export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter, cookieStoreId, isOrphan, active, inBackground, discarded, groupId, opener, parent, fixPositions, isNewTabCommandTab, bypassTabControl, positionedBySelf, allowFailures } = {}) {
   log('openURIsInTabs: ', { uris, windowId, insertBefore, insertAfter, cookieStoreId, isOrphan, active, inBackground, discarded, groupId, opener, parent, fixPositions });
   if (!windowId)
     throw new Error('missing loading target window\n' + stack());
@@ -119,6 +202,8 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
   parent = parent?.$TST.mainSplitViewTab || parent;
 
   const tabs = [];
+  const results = new Array(uris.length).fill(null); // in the order of "uris"
+  const failures = [];
   // Don't return the result of Tab.doAndGetNewTabs because their order can
   // be inverted due to browser.tabs.insertAfterCurrent=true
   const actuallyOpenedTabIds = new Set(await Tab.doAndGetNewTabs(async () => {
@@ -127,15 +212,26 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
     const startIndex = Tab.calculateNewTabIndex({ insertAfter, insertBefore });
     log('startIndex: ', startIndex);
     const win = TabsStore.windows.get(windowId);
-    if (insertBefore ||
+    if (!win)
+      throw reportFailureToOpenTab(new Error(`missing window ${windowId}`), { uris });
+    const counters = [];
+    if (positionedBySelf ||
+        insertBefore ||
         insertAfter ||
         uris.some(uri => uri && typeof uri == 'object' && 'index' in uri))
-      win.toBeOpenedTabsWithPositions += uris.length;
+      counters.push('toBeOpenedTabsWithPositions');
     if (cookieStoreId)
-      win.toBeOpenedTabsWithCookieStoreId += uris.length;
+      counters.push('toBeOpenedTabsWithCookieStoreId');
     if (isOrphan)
-      win.toBeOpenedOrphanTabs += uris.length;
-    return Promise.all(uris.map(async (uri, index) => {
+      counters.push('toBeOpenedOrphanTabs');
+    if (isNewTabCommandTab)
+      counters.push('toBeOpenedNewTabCommandTab');
+    if (bypassTabControl)
+      counters.push('bypassTabControlCount');
+    for (const counter of counters) {
+      win[counter] += uris.length;
+    }
+    await Promise.all(uris.map(async (uri, index) => {
       const params = {
         windowId,
         active: index == 0 && (active || (inBackground === false)),
@@ -197,54 +293,15 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
         params.index = startIndex + index;
       if (cookieStoreId && !params.cookieStoreId)
         params.cookieStoreId = cookieStoreId;
-        // Tabs opened with different container can take time to be tracked,
-        // then TabsStore.waitUntilTabsAreCreated() may be resolved before it is
-        // tracked like as "the tab is already closed". So we wait until the
-        // tab is correctly tracked.
-        // But a tab closed before it is tracked never dispatches "onCreating",
-        // so we need to watch also removal of tabs. It can be notified before
-        // "tabs.create()" is resolved.
-      const removedTabIds = new Set();
-      let createdTab = null;
-      let finishWaiting;
-      const promisedNewTabTracked = new Promise((resolve, reject) => {
-        const listener = (tab) => {
-          finishWaiting();
-          browser.tabs.get(tab.id)
-            .then(resolve)
-            .catch(ApiTabs.createErrorSuppressor(reject));
-        };
-        const onRemoved = tabId => {
-          removedTabIds.add(tabId);
-          if (tabId != createdTab?.id)
-            return;
-          finishWaiting();
-          resolve();
-        };
-        finishWaiting = () => {
-          Tab.onCreating.removeListener(listener);
-          browser.tabs.onRemoved.removeListener(onRemoved);
-        };
-        Tab.onCreating.addListener(listener);
-        browser.tabs.onRemoved.addListener(onRemoved);
-      });
-      createdTab = await browser.tabs.create(params).catch(ApiTabs.createErrorHandler());
-      const closedBeforeTracked = () => removedTabIds.has(createdTab.id);
-      if (closedBeforeTracked()) {
-        finishWaiting();
-        throw new Error('tab is already closed');
+      let tab;
+      try {
+        tab = await createTrackedTab(params, { win, counters, searchQuery });
       }
-      await Promise.all([
-        promisedNewTabTracked, // TabsStore.waitUntilTabsAreCreated(createdTab.id),
-        searchQuery && browser.search.search({
-          query: searchQuery,
-          tabId: createdTab.id
-        }).catch(ApiTabs.createErrorHandler())
-      ]);
-      const tab = Tab.get(createdTab.id);
+      catch(error) {
+        failures.push(reportFailureToOpenTab(error, params));
+        return;
+      }
       log('created tab: ', tab);
-      if (!tab || closedBeforeTracked())
-        throw new Error('tab is already closed');
       if (!opener &&
           parent &&
           !isOrphan)
@@ -267,11 +324,21 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
       log('tab is opened.');
       await tab.$TST.opened;
       tabs.push(tab);
+      results[index] = tab;
       tryRevokeObjectURL(tab.url);
-      return tab;
     }));
   }, windowId));
   const openedTabs = tabs.filter(tab => actuallyOpenedTabIds.has(tab));
+  if (failures.length > 0) {
+    if (openedTabs.length == 0 && !allowFailures)
+      throw failures[0];
+    // Indices given to tabs.create() were calculated with the failed ones, so
+    // opened ones can be misordered.
+    const succeededTabs = results.filter(TabsStore.ensureLivingItem);
+    if ((insertBefore || insertAfter) &&
+        succeededTabs.length > 1)
+      await TabsMove.moveTabsAfter(succeededTabs.slice(1), succeededTabs[0], { broadcast: true });
+  }
 
   if (fixPositions &&
       openedTabs.every((tab, index) => (index == 0) || (openedTabs[index - 1].index - tab.index) == 1)) {
@@ -284,6 +351,8 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
     }
     await TabsMove.waitUntilSynchronized(windowId);
   }
+  if (allowFailures)
+    return results.map(tab => actuallyOpenedTabIds.has(tab) ? tab : null);
   return openedTabs;
 }
 
@@ -326,7 +395,7 @@ function onMessage(message, openerTab) {
         message.insertBeforeId,
         message.insertAfterId
       ]).then(() => {
-        openURIsInTabs(message.uris || [message.uri], {
+        return openURIsInTabs(message.uris || [message.uri], {
           windowId:     message.windowId,
           parent:       Tab.get(message.parentId),
           insertBefore: Tab.get(message.insertBeforeId),
@@ -334,7 +403,7 @@ function onMessage(message, openerTab) {
           active:       !!message.active,
           discarded:    message.discarded,
         });
-      });
+      }).catch(handleFailureToOpenTabs);
       break;
 
     case Constants.kCOMMAND_NEW_TABS:
@@ -345,7 +414,7 @@ function onMessage(message, openerTab) {
         message.insertAfterId
       ]).then(() => {
         log('new tabs requested: ', message);
-        openURIsInTabs(message.uris, {
+        return openURIsInTabs(message.uris, {
           windowId:     message.windowId,
           opener:       Tab.get(message.openerId),
           parent:       Tab.get(message.parentId),
@@ -355,7 +424,7 @@ function onMessage(message, openerTab) {
           discarded:    message.discarded,
           groupId:      message.groupId,
         });
-      });
+      }).catch(handleFailureToOpenTabs);
       break;
   }
 }

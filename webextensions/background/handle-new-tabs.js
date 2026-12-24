@@ -291,14 +291,22 @@ async function handleNewTabFromActiveTab(tab, { url, activeTab, autoAttachBehavi
   // We need to prevent grouping of this original tab and the reopened tab
   // by the "multiple tab opened in XXX msec" feature.
   const win = TabsStore.windows.get(tab.windowId);
+  const openedNewTab = win.openedNewTabs.get(tab.id);
   win.openedNewTabs.delete(tab.id);
-  await TabsOpen.openURIInTab(url || null, {
+  const reopenedTab = await TabsOpen.openURIInTab(url || null, {
     windowId:     activeTab.windowId,
     parent,
     insertBefore: tab,
     active:       tab.active,
     cookieStoreId
-  });
+  }).catch(TabsOpen.handleFailureToOpenTabs);
+  if (!reopenedTab) {
+    // Don't put it back after tab bunches are detected, otherwise it is treated
+    // as one of tabs opened next.
+    if (openedNewTab && win.delayedTabBunchesDetection)
+      win.openedNewTabs.set(tab.id, openedNewTab);
+    return moved;
+  }
   TabsInternalOperation.removeTab(tab);
   return moved;
 }

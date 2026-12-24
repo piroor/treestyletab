@@ -983,8 +983,10 @@ function onMessageExternal(message, sender) {
         if (!win ||
             !TSTAPI.isSafeAtIncognito(sender.id, { windowId }))
           throw new Error(`invalid windowId ${windowId}: it must be valid window id`);
-        win.bypassTabControlCount++;
-        const tab = await TabsOpen.openURIInTab(message.params, { windowId });
+        const tab = await TabsOpen.openURIInTab(message.params, {
+          windowId,
+          bypassTabControl: true
+        });
         return TSTAPI.exportTab(tab, { addonId: sender.id });
       })();
 

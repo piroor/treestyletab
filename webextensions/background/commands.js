@@ -532,7 +532,7 @@ export async function openNewTabAs(options = {}) {
     inBackground:  !!options.inBackground,
     cookieStoreId: options.cookieStoreId,
     url:           options.url,
-  });
+  }).catch(TabsOpen.handleFailureToOpenTabs);
 }
 
 export async function indent(tab, options = {}) {
@@ -1214,7 +1214,8 @@ async function moveTabsWithStructure(tabs, params = {}) {
     win.toBeOpenedOrphanTabs += tabs.length;
     movedTabs = [];
     let index = 0;
-    for (const tab of tabs) {
+    const failedIndices = new Set();
+    for (const [position, tab] of tabs.entries()) {
       let importedTab;
       const createParams = {
         url:      tab.url,
@@ -1228,18 +1229,28 @@ async function moveTabsWithStructure(tabs, params = {}) {
       catch(error) {
         console.log(error);
       }
-      if (!importedTab)
-        importedTab = await browser.tabs.create({
-          ...createParams,
-          url: `about:blank?${tab.url}`
-        });
+      try {
+        if (!importedTab)
+          importedTab = await browser.tabs.create({
+            ...createParams,
+            url: `about:blank?${tab.url}`
+          });
+      }
+      catch(error) {
+        console.error(`moveTabsWithStructure: failed to import a tab ${tab.url}: ${error}`);
+        win.forgetExpectedTabs(1, ['toBeOpenedOrphanTabs']);
+        failedIndices.add(position);
+        continue;
+      }
       movedTabs.push(importedTab);
       index++;
     }
+    if (movedTabs.length == 0)
+      return [];
     await wait(100); // wait for all imported tabs are tracked
     movedTabs = movedTabs.map(tab => Tab.get(tab.id));
     await params.pinOrUnpinNewTabs?.(movedTabs);
-    await Tree.applyTreeStructureToTabs(movedTabs, params.structure, {
+    await Tree.applyTreeStructureToTabs(movedTabs, TreeBehavior.removeItemsFromTreeStructure(params.structure, position => failedIndices.has(position)), {
       broadcast: true
     });
     movedRoots = Tab.collectRootTabs(movedTabs);
@@ -1970,8 +1981,9 @@ browser.runtime.onMessage.addListener((message, sender) => {
             insertAfter:  lastMember.$TST?.lastDescendant || lastMember,
             windowId,
             inBackground: false,
-          });
-          NativeTabGroups.addTabsToGroup([tab], message.groupId);
+          }).catch(TabsOpen.handleFailureToOpenTabs);
+          if (tab)
+            NativeTabGroups.addTabsToGroup([tab], message.groupId);
         })(); break;
 
         case 'moveGroupToNewWindow':
@@ -1994,7 +2006,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
           if (canceled)
             return;
           if (toBeSaved)
-            saveAndCloseGroup(message.groupId, members);
+            saveAndCloseGroup(message.groupId, members).catch(TabsOpen.handleFailureToOpenTabs);
           else
             TabsInternalOperation.removeTabs(members, { discardGroups: true });
         })(); break;
@@ -2059,7 +2071,7 @@ async function openBookmarksWithStructure(items, { activeIndex = 0, discarded } 
   const structure = Bookmark.getTreeStructureFromBookmarks(items);
 
   const windowId = TabsStore.getCurrentWindowId() || (await browser.windows.getCurrent()).id;
-  const tabs = await TabsOpen.openURIsInTabs(
+  const results = await TabsOpen.openURIsInTabs(
     // we need to isolate it - unexpected parameter like "index" will break the behavior.
     items.map(bookmark => ({
       url:           bookmark.url,
@@ -2072,13 +2084,16 @@ async function openBookmarksWithStructure(items, { activeIndex = 0, discarded } 
       inBackground: true,
       fixPositions: true,
       discarded,
+      allowFailures: true,
     }
   );
+  const tabs = results.filter(tab => !!tab);
+  if (tabs.length == 0)
+    return;
 
-  if (tabs.length > activeIndex)
-    TabsInternalOperation.activateTab(tabs[activeIndex]);
-  if (tabs.length == structure.length)
-    await Tree.applyTreeStructureToTabs(tabs, structure);
+  // The next one is activated instead of a failed one.
+  TabsInternalOperation.activateTab(results.find((tab, index) => !!tab && index >= activeIndex) || tabs[tabs.length - 1]);
+  await Tree.applyTreeStructureToTabs(tabs, TreeBehavior.removeItemsFromTreeStructure(structure, index => !results[index]));
 
   // tabs can be opened at middle of an existing tree due to browser.tabs.insertAfterCurrent=true
   const referenceTabs = TreeBehavior.calculateReferenceItemsFromInsertionPosition(tabs, {
@@ -2117,7 +2132,7 @@ export async function openAllBookmarksWithStructure(id, { discarded, recursively
   });
   const activeIndex = items.findIndex(item => !item.group);
 
-  openBookmarksWithStructure(items, { activeIndex, discarded });
+  openBookmarksWithStructure(items, { activeIndex, discarded }).catch(TabsOpen.handleFailureToOpenTabs);
 }
 
 // There is no WebExtensions API to save a native tab group, but Firefox saves a
@@ -2135,14 +2150,26 @@ async function saveAndCloseGroup(groupId, members) {
   const windowId = members[0].windowId;
   // don't close the window
   const allTabs = await browser.tabs.query({ windowId });
+  let replacingTab = null;
   if (allTabs.every(tab => tab.groupId == groupId))
-    await TabsOpen.openNewTab({ windowId, isOrphan: true, inBackground: true });
+    replacingTab = await TabsOpen.openNewTab({ windowId, isOrphan: true, inBackground: true });
 
   // A single tab is removed without saving its group, so we need to remove it
   // together with a temporary blank tab, which is never saved.
   if (members.length == 1) {
-    const blankTab = await browser.tabs.create({ windowId, url: 'about:blank', active: false });
-    await browser.tabs.group({ groupId, tabIds: [blankTab.id] });
+    let blankTab = null;
+    try {
+      blankTab = await browser.tabs.create({ windowId, url: 'about:blank', active: false });
+      await browser.tabs.group({ groupId, tabIds: [blankTab.id] });
+    }
+    catch(error) {
+      // The group cannot be saved, so it is left as is.
+      console.error(`saveAndCloseGroup(${groupId}): failed to add a temporary tab: ${error}`);
+      const temporaryTabIds = [blankTab?.id, replacingTab?.id].filter(id => !!id);
+      if (temporaryTabIds.length > 0)
+        await browser.tabs.remove(temporaryTabIds).catch(ApiTabs.createErrorSuppressor(ApiTabs.handleMissingTabError));
+      return;
+    }
     await Tab.waitUntilTracked(blankTab.id);
     const trackedBlankTab = Tab.get(blankTab.id);
     trackedBlankTab.$TST.temporary = true; // it must not be restored later

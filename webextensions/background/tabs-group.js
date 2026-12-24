@@ -197,18 +197,15 @@ export async function tryReplaceTabWithGroup(tab, { windowId, parent, children, 
     ...temporaryStateParams(configs.groupTabTemporaryStateForOrphanedTabs),
     replacedParentCount: (tab?.$TST?.replacedParentGroupTabCount || 0) + 1,
   });
-  const win = TabsStore.windows.get(windowId);
-  // openURIsInTabs() counts the tab by itself if it is positioned.
-  if (!insertBefore)
-    win.toBeOpenedTabsWithPositions++;
   const groupTab = await TabsOpen.openURIInTab(uri, {
     windowId,
     insertBefore,
-    inBackground: true
-  });
+    inBackground:     true,
+    positionedBySelf: true
+  }).catch(TabsOpen.handleFailureToOpenTabs);
   log('group tab: ', dumpTab(groupTab));
-  if (!groupTab) // the window is closed!
-    return;
+  if (!groupTab) // failed, or the window is closed!
+    return null;
   await TreeTransaction.run(async () => {
     if (newParent || parent)
       await Tree.attachTabTo(groupTab, newParent || parent, {
@@ -514,7 +511,7 @@ Tab.onPinned.addListener(async tab => {
   );
 
   let openedGroupTab;
-  const shouldGroupChildren = configs.autoGroupNewTabsFromPinned || tab.$TST.isGroupTab;
+  let shouldGroupChildren = configs.autoGroupNewTabsFromPinned || tab.$TST.isGroupTab;
   if (shouldGroupChildren) {
     log(' => trying to group left tabs with a group: ', children);
     openedGroupTab = await groupTabs(children, {
@@ -525,8 +522,13 @@ Tab.onPinned.addListener(async tab => {
       openerTabId:     tab.$TST.uniqueId.id,
       parent,
       withDescendants: true,
-    });
+    }).catch(TabsOpen.handleFailureToOpenTabs);
     log(' openedGroupTab: ', openedGroupTab);
+    // handle them like when they are not grouped, if the group tab cannot be opened
+    if (openedGroupTab === undefined)
+      shouldGroupChildren = false;
+  }
+  if (shouldGroupChildren) {
     // Tree structure of left tabs can be modified by someone like tryFixupTreeForInsertedTab@handle-moved-tabs.js.
     // On such cases we need to restore the original tree structure.
     const modifiedChildren = children.filter(child => children.includes(child.$TST.parent));
@@ -546,7 +548,7 @@ Tab.onPinned.addListener(async tab => {
     }
   }
   else {
-    log(' => no need to group left tabs, just detaching');
+    log(' => no group tab for left tabs, just detaching');
     await Tree.detachAllChildren(tab, {
       behavior: TreeBehavior.getParentTabOperationBehavior(tab, {
         context:         Constants.kPARENT_TAB_OPERATION_CONTEXT_CLOSE,

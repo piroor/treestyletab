@@ -1503,17 +1503,8 @@ browser.runtime.getBrowserInfo().then(browserInfo => {
     mSlowDuplication = true;
 });
 
-// Tabs which are not opened or attached as expected must be forgotten, otherwise
-// tabs opened later are treated as ones opened by TST and their openers are
-// ignored.
-function forgetExpectedTabs(win, count) {
-  // tabs opened by others can be counted as expected ones while waiting
-  win.toBeOpenedTabsWithPositions = Math.max(0, win.toBeOpenedTabsWithPositions - count);
-  win.toBeOpenedOrphanTabs = Math.max(0, win.toBeOpenedOrphanTabs - count);
-}
-
 function forgetFailedDuplication(win, { requestedIds, failedId }) {
-  forgetExpectedTabs(win, 1);
+  win.forgetExpectedTabs(1);
   win.duplicatingTabsCount = Math.max(0, win.duplicatingTabsCount - 1);
   const queue = win.duplicatingSourceTabIds;
   let index = queue.indexOf(failedId);
@@ -1778,7 +1769,7 @@ export async function moveTabs(tabs, { duplicate, onDuplicated, ...options } = {
     finally {
       // Some or all tabs can be lost or fail to be moved.
       if (isAcrossWindows && win) {
-        forgetExpectedTabs(win, tabs.length - attachedIds.size);
+        win.forgetExpectedTabs(tabs.length - attachedIds.size);
         if (!duplicate) {
           for (const tab of tabs) {
             if (attachedIds.has(tab.id))

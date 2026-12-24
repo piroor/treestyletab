@@ -71,9 +71,11 @@ Tab.onBeforeCreate.addListener(async (tab, info) => {
   if (win.delayedTabBunchesDetection)
     clearTimeout(win.delayedTabBunchesDetection);
   win.delayedTabBunchesDetection = setTimeout(
-    tryDetectTabBunches,
-    configs.tabBunchesDetectionTimeout,
-    win
+    () => {
+      win.delayedTabBunchesDetection = null;
+      tryDetectTabBunches(win);
+    },
+    configs.tabBunchesDetectionTimeout
   );
 });
 
@@ -298,6 +300,7 @@ async function tryGroupTabBunchesFromPinnedOpener(rootTabs) {
   // Move newly opened tabs to expected position before grouping!
   // Note that we should refer "insertNewChildAt" instead of "insertNewTabFromPinnedTabAt" / "insertNewTabFromFirefoxViewAt"
   // because these children are going to be controlled in a sub tree.
+  const movedChildren = []; // to be moved back if they cannot be grouped
   for (const tab of rootTabs.slice(0).sort((a, b) => a.id - b.id)/* process them in the order they were opened */) {
     const opener   = openerOf[tab.id];
     const siblings = tab.$TST.needToBeGroupedSiblings;
@@ -306,6 +309,7 @@ async function tryGroupTabBunchesFromPinnedOpener(rootTabs) {
         siblings.length == 0 ||
         tab.$TST.temporaryMetadata.has('alreadyMovedAsOpenedFromPinnedOpener'))
       continue;
+    const previousTab = tab.$TST.unsafePreviousTab;
     let refTabs = {};
     try {
       refTabs = Tree.getReferenceTabsForNewChild(tab, null, {
@@ -338,6 +342,7 @@ async function tryGroupTabBunchesFromPinnedOpener(rootTabs) {
       continue;
     }
     tab.$TST.temporaryMetadata.set('alreadyMovedAsOpenedFromPinnedOpener', true);
+    movedChildren.push({ tab, previousTab, opener });
   }
 
   // Finally, try to group opened tabs.
@@ -362,7 +367,21 @@ async function tryGroupTabBunchesFromPinnedOpener(rootTabs) {
       insertBefore:  children[0],
       cookieStoreId: opener.cookieStoreId,
       inBackground:  true
-    });
+    }).catch(TabsOpen.handleFailureToOpenTabs);
+    if (!parent) {
+      for (const { tab, previousTab } of movedChildren.filter(moved => moved.opener == opener).reverse()) {
+        if (TabsStore.ensureLivingItem(tab) &&
+            TabsStore.ensureLivingItem(previousTab))
+          await Tree.moveTabSubtreeAfter(tab, previousTab, { broadcast: true });
+        tab.$TST?.temporaryMetadata.delete('alreadyMovedAsOpenedFromPinnedOpener');
+      }
+      // Don't retry to group them again and again.
+      for (const child of children.filter(TabsStore.ensureLivingItem)) {
+        child.$TST.setAttribute(Constants.kPERSISTENT_ALREADY_GROUPED_FOR_PINNED_OPENER, true);
+        TabsStore.removeToBeGroupedTab(child);
+      }
+      continue;
+    }
     log('opened group tab: ', dumpTab(parent));
     newGroupTabs.set(opener, true);
     await TreeTransaction.run(async () => {

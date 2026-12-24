@@ -740,7 +740,7 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
 
   const canRestoreWithSession = toBeRestoredTabsCount <= sessions.length;
 
-  let restoredTabs;
+  let restoredTabs; // null for ones failed to be recreated
   if (canRestoreWithSession) {
     log(`tryRestoreClosedSetFor: restore ${toBeRestoredTabsCount} tabs with the sessions API`);
     const unsortedRestoredTabs = await Commands.restoreTabs(toBeRestoredTabsCount);
@@ -765,7 +765,7 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
         inBackground: true,
         discarded:    true,
         fixPositions: true
-      });
+      }).catch(TabsOpen.handleFailureToOpenTabs);
     }));
     let lastTab;
     for (const tab of restoredTabs.filter(TabsStore.ensureLivingItem)) {
@@ -785,7 +785,8 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
       isOrphan:     true,
       inBackground: true,
       discarded:    true,
-      fixPositions: true
+      fixPositions: true,
+      allowFailures: true
     };
     const beforeTabs = await TabsOpen.openURIsInTabs(
       lastRecentlyClosedTabs.slice(0, alreadRestoredIndex).map(info => ({
@@ -807,15 +808,15 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
     // specifying the "index" option for TabsOpen.openURIsInTabs(),
     // because the given restored tab can be moved while this
     // operation.
-    if (beforeTabs.length > 0)
+    if (beforeTabs.some(tab => !!tab))
       await TabsMove.moveTabsBefore(
-        beforeTabs,
+        beforeTabs.filter(tab => !!tab),
         tab,
         { broadcast: true }
       );
-    if (afterTabs.length > 0)
+    if (afterTabs.some(tab => !!tab))
       await TabsMove.moveTabsAfter(
-        afterTabs,
+        afterTabs.filter(tab => !!tab),
         tab,
         { broadcast: true }
       );
@@ -823,7 +824,10 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
     await TabsInternalOperation.activateTab(restoredTabs.find(TabsStore.ensureLivingItem));
   }
 
-  const rootTabs = restoredTabs.filter((tab, index) => TabsStore.ensureLivingItem(tab) && (lastRecentlyClosedTabsTreeStructure[index].parent == TreeBehavior.STRUCTURE_KEEP_PARENT || lastRecentlyClosedTabsTreeStructure[index].parent == TreeBehavior.STRUCTURE_NO_PARENT));
+  const structure = TreeBehavior.removeItemsFromTreeStructure(lastRecentlyClosedTabsTreeStructure, index => !restoredTabs[index]);
+  restoredTabs = restoredTabs.filter(tab => !!tab);
+
+  const rootTabs = restoredTabs.filter((tab, index) => TabsStore.ensureLivingItem(tab) && (structure[index].parent == TreeBehavior.STRUCTURE_KEEP_PARENT || structure[index].parent == TreeBehavior.STRUCTURE_NO_PARENT));
   log(`tryRestoreClosedSetFor: rootTabs, restoredTabs = `, rootTabs, restoredTabs);
   await TreeTransaction.run(async () => {
     for (const rootTab of rootTabs) {
@@ -845,7 +849,7 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
 
   await Tree.applyTreeStructureToTabs(
     restoredTabs,
-    lastRecentlyClosedTabsTreeStructure
+    structure
   );
 
   // Firefox itself activates the initially restored tab with delay,

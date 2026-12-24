@@ -260,10 +260,10 @@ export const commands = {
     return Promise.race([opened, wait(8000).then(() => 'timeout')]);
   },
   // returns "timeout" if the opening is never finished
-  async openInTabs({ windowId, uris, insertBeforeId, timeout = 8000 }) {
+  async openInTabs({ windowId, uris, insertBeforeId, insertAfterId, timeout = 8000 }) {
     const TabsOpen = await import('./tabs-open.js');
     return Promise.race([
-      TabsOpen.openURIsInTabs(uris, { windowId, insertBefore: insertBeforeId && Tab.get(insertBeforeId) })
+      TabsOpen.openURIsInTabs(uris, { windowId, insertBefore: insertBeforeId && Tab.get(insertBeforeId), insertAfter: insertAfterId && Tab.get(insertAfterId) })
         .then(tabs => ({ ids: tabs.map(tab => tab.id) }), error => ({ error: String(error) })),
       wait(timeout).then(() => ({ timeout: true })),
     ]);
@@ -430,11 +430,14 @@ export const commands = {
   // for errors other than the one for lost tabs. Only calls with "secondArg" as
   // the second argument, or ones from the file "calledFrom", fail if they are
   // given.
-  async failAPICall({ method, firstArg, secondArg, calledFrom, message, times = 1 }) {
+  // "urlIncludes" is for methods receiving an object with "url" as the first
+  // argument.
+  async failAPICall({ method, firstArg, secondArg, urlIncludes, calledFrom, message, times = 1 }) {
     const remaining = new Set([].concat(firstArg));
     stubAPI(method, async (args, { original, restore }) => {
       if ((secondArg !== undefined && args[1] !== secondArg) ||
           (calledFrom && !new Error().stack.includes(calledFrom)) ||
+          (urlIncludes && !args[0]?.url?.includes(urlIncludes)) ||
           (firstArg !== undefined && !remaining.delete(args[0])))
         return original();
       if (firstArg === undefined ? --times <= 0 : remaining.size == 0)
@@ -505,10 +508,50 @@ export const commands = {
       await closeTab(tabId);
     });
   },
+  // counts of tabs expected to be created by TST, see onNewTabTracked()
+  async openCounters({ windowId }) {
+    const TabsStore = await import('/common/tabs-store.js');
+    const win = TabsStore.windows.get(windowId);
+    return [
+      win.bypassTabControlCount,
+      win.toBeOpenedNewTabCommandTab,
+      win.toBeOpenedTabsWithPositions,
+      win.toBeOpenedTabsWithCookieStoreId,
+      win.toBeOpenedOrphanTabs,
+    ];
+  },
+  async newTabAs({ baseTabId, as, cookieStoreId }) {
+    const Commands = await import('./commands.js');
+    await Commands.openNewTabAs({ baseTab: Tab.get(baseTabId), as, cookieStoreId });
+    await wait(1000);
+  },
+  async groupByTST({ tabIds }) {
+    const TabsGroup = await import('./tabs-group.js');
+    return TabsGroup.groupTabs(tabIds.map(id => Tab.get(id)), { broadcast: true })
+      .then(tab => ({ id: tab?.id }), error => ({ error: String(error) }));
+  },
+  async openAllBookmarks({ urls }) {
+    const Commands = await import('./commands.js');
+    const folder = await browser.bookmarks.create({ title: 'open failure test' });
+    for (const [index, url] of urls.entries()) {
+      await browser.bookmarks.create({ parentId: folder.id, title: `${index == 0 ? '' : '> '}${index}`, url });
+    }
+    await Commands.openAllBookmarksWithStructure(folder.id, { discarded: false, grouped: false });
+    await wait(3000);
+    await browser.bookmarks.removeTree(folder.id);
+  },
+  // to make TST recreate closed tabs by itself
+  async hideRecentlyClosed() {
+    stubAPI('sessions.getRecentlyClosed', async (_args, { restore }) => {
+      restore();
+      return [];
+    });
+  },
   // records messages printed to the error console by the background page
   async recordConsoleErrors() {
     mStopRecordingErrors?.();
     mConsoleErrors = [];
+    mUnhandledErrors.length = 0;
     const original = console.error;
     console.error = (...args) => {
       mConsoleErrors.push(args.map(String).join(' '));

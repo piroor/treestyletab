@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that a failure to open a tab (like in a removed container, or with a URL Firefox does not allow) broke the following operations, like tabs opened next ignoring their openers, or restoration or grouping stopping halfway. Now an error is printed on the error console, and the state is recovered as if opening of the failed tab was never requested.
    * Fix that Tree Style Tab kept trying to move tabs forever, when their order could not be applied to the tab bar of Firefox (like after a pinned tab was unpinned just after it was moved). Now it gives up after some retries with an error on the error console, and follows the order of the tab bar.
    * Fix that the rest of closed tabs were not restored in their tree, when one of them was closed while they were being restored together.
    * Fix that some tabs could stay hidden without any collapsed parent tab, after some members of a collapsed tree were moved without others.

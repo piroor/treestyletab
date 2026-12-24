@@ -385,6 +385,32 @@ export function sanitizeReferenceTabsForSplitView({ parent, insertBefore, insert
 export const STRUCTURE_NO_PARENT = -1;
 export const STRUCTURE_KEEP_PARENT = -2;
 
+// Removes items of a structure for tabs which don't exist, like failed to be
+// opened. Their descendants are attached to the nearest left ancestors.
+export function removeItemsFromTreeStructure(treeStructure, isRemoved) {
+  const result = [];
+  let tree = []; // items of the current tree, at positions pointed by parents
+  let newTreeSize = 0;
+  for (const [index, item] of treeStructure.entries()) {
+    let parent = typeof item == 'number' ? item : item.parent; // legacy format or not
+    if (parent < 0)
+      tree = [];
+    while (parent >= 0 && tree[parent]?.position === null) {
+      parent = tree[parent].parent;
+    }
+    const entry = { parent, position: null }; // position in the new tree
+    tree.push(entry);
+    if (isRemoved(index))
+      continue;
+    if (parent < 0)
+      newTreeSize = 0;
+    entry.position = newTreeSize++;
+    const newParent = parent < 0 ? parent : (tree[parent]?.position ?? STRUCTURE_NO_PARENT);
+    result.push(typeof item == 'number' ? newParent : { ...item, parent: newParent });
+  }
+  return result;
+}
+
 export function getTreeStructureFromTabs(tabs, { full, keepParentOfRootTabs } = {}) {
   if (!tabs || !tabs.length)
     return [];
