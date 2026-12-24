@@ -70,7 +70,8 @@ export async function testRestoreClosedTreeWithoutDuplication(t) {
 }
 
 // A tab closed while others of the closed set are restored must not cause an
-// error nor keep the sidebar blocked.
+// error nor keep the sidebar blocked, and must stay closed. Others keep their
+// order.
 export async function testCloseTabWhileRestoringClosedSet(t, { closed }) {
   await openSidebar(t);
   const names = ['A', 'B', 'C', 'D'];
@@ -85,14 +86,30 @@ export async function testCloseTabWhileRestoringClosedSet(t, { closed }) {
   await t.command('closeTree', { tabIds: [t.id('A')] });
   await t.sleep(2000);
   await t.settle();
-  await t.command('closeWhileRestoring', { url: closed && `?${closed}` });
+  await t.command('closeWhileRestoring', { closed });
   await t.api('sessions.restore');
   await t.sleep(6000);
   await t.settle();
   assert.deepStrictEqual(await t.command('dragDropErrors'), []);
   assert.strictEqual(await isBlocked(t), false, 'the sidebar must not be blocked');
+  const closedName = await t.command('closedWhileRestoring');
+  const tabs = (await t.tabs()).filter(tab => tab.url.split('?')[1]);
+  const nameOf = id => tabs.find(tab => tab.id == id)?.url.split('?')[1];
+  assert.strictEqual(
+    tabs.map(tab => nameOf(tab.id)).join(' '),
+    ['R', ...names].filter(name => name != closedName).join(' ')
+  );
+  // Known problems: the restored tree is sometimes broken (tabs can lose their
+  // parent, and A can be attached to R), so only that the others are not
+  // attached to wrong ones is checked.
+  const allowedParents = { A: ['R'], B: ['A'], C: ['A'], D: ['A', 'C'] };
+  for (const tab of tabs) {
+    if (tab.parentId)
+      assert(allowedParents[nameOf(tab.id)]?.includes(nameOf(tab.parentId)),
+             `${nameOf(tab.id)} is a child of ${nameOf(tab.parentId)}`);
+  }
 }
 testCloseTabWhileRestoringClosedSet.params = {
-  'the tab restored by the user': { closed: 'A' },
-  'a tab restored by TST':        { closed: null },
+  'the tab restored by the user': { closed: 'restored by the user' },
+  'a tab restored by TST':        { closed: 'restored by TST' },
 };

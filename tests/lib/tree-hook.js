@@ -117,6 +117,7 @@ function interruptDragDrop(task) {
   };
 }
 
+let mClosedWhileRestoring;
 let mDragDropErrors = [];
 const mUnhandledErrors = [];
 window.addEventListener('unhandledrejection', event => {
@@ -573,29 +574,37 @@ export const commands = {
   async dragDropErrors() {
     return mDragDropErrors;
   },
-  // Closes a tab while TST is restoring other tabs of a closed set. With "url"
-  // it is the tab of the URL, when TST starts to restore others. Without it, it
-  // is the first one restored by TST, before the second one is restored. Errors
-  // raised after that are recorded for dragDropErrors().
-  async closeWhileRestoring({ url }) {
+  // Closes a tab while TST restores others of the closed set. With "restored by
+  // the user", it is the one already restored, when TST starts to restore
+  // others. Otherwise it is the first one restored by TST, before the second one
+  // is restored. Errors raised after that are recorded for dragDropErrors().
+  async closeWhileRestoring({ closed }) {
     mDragDropErrors = [];
+    mClosedWhileRestoring = null;
     let count = 0;
+    const close = async id => {
+      mClosedWhileRestoring = (await browser.tabs.get(id)).url.split('?')[1];
+      await closeTab(id);
+    };
     stubAPI('sessions.restore', async (args, { original, restore }) => {
       if (!args.length) // restored by the test
         return original();
       if (count++ == 0) {
-        if (url) {
-          await closeTab((await browser.tabs.query({})).find(tab => tab.url.endsWith(url)).id);
+        if (closed == 'restored by the user') {
+          await close((await browser.tabs.query({})).find(tab => /\?[A-D]$/.test(tab.url)).id);
           return original();
         }
         const result = await original();
-        setTimeout(() => browser.tabs.remove(result.tab.id), 500);
+        setTimeout(() => close(result.tab.id), 500);
         return result;
       }
       restore();
       await wait(2000);
       return original();
     });
+  },
+  async closedWhileRestoring() {
+    return mClosedWhileRestoring;
   },
   // Tracks a tab forgotten by untrackTab again as a tab of its old window,
   // while TST is processing the tab moved to another window.

@@ -1670,18 +1670,21 @@ export async function openTabsInWindow(tabs) {
 
 
 // Resolves with the restored tab after its unique id is read, because callers
-// identify restored tabs by it.
-async function restoreTab(sessionId) {
+// identify restored tabs by it. The id is also recorded to "restoredUniqueIds",
+// because the tab can be closed again before it is returned.
+async function restoreTab(sessionId, { restoredUniqueIds } = {}) {
   const session = await browser.sessions.restore(sessionId).catch(ApiTabs.createErrorSuppressor());
   const tabId = session?.tab?.id;
   if (!tabId)
     return null;
   await Tab.waitUntilTracked(tabId);
-  await Tab.get(tabId)?.$TST.promisedUniqueId;
+  const uniqueId = await Tab.get(tabId)?.$TST.promisedUniqueId;
+  if (uniqueId)
+    restoredUniqueIds?.add(uniqueId.id);
   return Tab.get(tabId);
 }
 
-export async function restoreTabs(count) {
+export async function restoreTabs(count, { restoredUniqueIds } = {}) {
   const toBeRestoredTabSessions = (await browser.sessions.getRecentlyClosed({
     maxResults: browser.sessions.MAX_SESSION_RESULTS
   }).catch(ApiTabs.createErrorHandler())).filter(session => session.tab).slice(0, count);
@@ -1690,7 +1693,7 @@ export async function restoreTabs(count) {
   for (const session of toBeRestoredTabSessions.reverse()) {
     log('restoreTabs: Tabrestoring session = ', session);
     promisedRestoredTabs.push(Promise.race([
-      restoreTab(session.tab.sessionId),
+      restoreTab(session.tab.sessionId, { restoredUniqueIds }),
       wait(configs.maximumDelayUntilTabIsTracked), // failsafe
     ]));
   }

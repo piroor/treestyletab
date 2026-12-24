@@ -740,10 +740,11 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
 
   const canRestoreWithSession = toBeRestoredTabsCount <= sessions.length;
 
-  let restoredTabs; // null for ones failed to be recreated
+  let restoredTabs; // null for ones failed to be recreated, or closed again
   if (canRestoreWithSession) {
     log(`tryRestoreClosedSetFor: restore ${toBeRestoredTabsCount} tabs with the sessions API`);
-    const unsortedRestoredTabs = await Commands.restoreTabs(toBeRestoredTabsCount);
+    const restoredUniqueIds = new Set();
+    const unsortedRestoredTabs = await Commands.restoreTabs(toBeRestoredTabsCount, { restoredUniqueIds });
     // tabs can be restored in different order, then we need to rearrange them manually
     const tabsByUniqueId = new Map();
     for (const tab of unsortedRestoredTabs) {
@@ -754,6 +755,9 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
       const restoredTab = tabsByUniqueId.get(tabInfo.id);
       if (restoredTab)
         return restoredTab;
+      // The user closed it again while others were being restored.
+      if (restoredUniqueIds.has(tabInfo.id))
+        return null;
       log('tryRestoreClosedSetFor: recreate tab for ', tabInfo);
       return TabsOpen.openURIInTab({
         title:         tabInfo.title,
