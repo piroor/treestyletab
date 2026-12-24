@@ -463,7 +463,12 @@ async function applyBrowserTheme(theme = null) {
   // Decide it only once, because it depends on the current color scheme which
   // can be changed while we are waiting for something.
   const applicableTheme = BrowserTheme.getApplicableTheme(theme);
-  mIsInvertedForTheme = document.documentElement.classList.contains('right');
+  // On startup classes for the side are not set yet, so it is guessed from
+  // configs not to apply the theme again after they are set.
+  const rootClasses = document.documentElement.classList;
+  mIsInvertedForTheme = rootClasses.contains('left') || rootClasses.contains('right') ?
+    rootClasses.contains('right') :
+    isInvertedByConfigs();
   const browserThemeStyle = await BrowserTheme.generateThemeDeclarations(applicableTheme, {
     isAutoPositionInverted: mIsInvertedForTheme,
   });
@@ -1056,8 +1061,10 @@ async function onConfigChange(changedKey) {
       // The scrollbar moves to the other side.
       Scroll.updateScrollbarSizes(SidebarItems.normalContainer);
       Scroll.updateScrollbarSizes(SidebarItems.pinnedContainer);
-      // Images of the theme depend on the side.
-      if (isInverted != mIsInvertedForTheme)
+      // Images of the theme depend on the side. It is not applied yet on
+      // startup, then it will be applied for the current side.
+      if (mIsInvertedForTheme !== undefined &&
+          isInverted != mIsInvertedForTheme)
         applyBrowserTheme();
     }; break;
 
@@ -1187,6 +1194,10 @@ async function isSidebarPositionInverted() {
         return false;
     }
   }
+  return isInvertedByConfigs(mayBeRight);
+}
+
+function isInvertedByConfigs(mayBeRight = isRightside()) {
   return configs.sidebarPosition == Constants.kTABBAR_POSITION_AUTO ?
     (mayBeRight != isRTL()) :
     configs.sidebarPosition == Constants.kTABBAR_POSITION_INVERTED;
