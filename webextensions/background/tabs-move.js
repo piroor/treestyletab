@@ -332,15 +332,14 @@ export async function moveTabInternallyAfter(tab, referenceTab, options = {}) {
 // ========================================================
 // Synchronize order of tab elements to browser's tabs
 
-const mPreviousSync     = new Map();
-const mDelayedSync      = new Map();
-const mDelayedSyncTimer = new Map();
+const mPreviousSync = new Map(); // the last started synchronization
+const mDelayedSync  = new Map(); // the reserved synchronization: { promise, resolve, timer }
 
 export async function waitUntilSynchronized(windowId) {
   const previous = mPreviousSync.get(windowId);
   if (previous)
     return previous.then(() => waitUntilSynchronized(windowId));
-  return Promise.resolve(mDelayedSync.get(windowId)).then(() => {
+  return Promise.resolve(mDelayedSync.get(windowId)?.promise).then(() => {
     const previous = mPreviousSync.get(windowId);
     if (previous)
       return waitUntilSynchronized(windowId);
@@ -350,28 +349,37 @@ export async function waitUntilSynchronized(windowId) {
 function syncToNativeTabs(tabs) {
   const windowId = tabs[0].windowId;
   //log(`syncToNativeTabs(${windowId})`);
-  if (mDelayedSyncTimer.has(windowId))
-    clearTimeout(mDelayedSyncTimer.get(windowId));
-  const delayedSync = new Promise((resolve, _reject) => {
-    mDelayedSyncTimer.set(windowId, setTimeout(() => {
-      mDelayedSync.delete(windowId);
-      let previousSync = mPreviousSync.get(windowId);
-      if (previousSync)
-        previousSync = previousSync.then(() => syncToNativeTabsInternal(windowId));
-      else
-        previousSync = syncToNativeTabsInternal(windowId);
-      previousSync = previousSync.then(resolve);
-      mPreviousSync.set(windowId, previousSync);
-    }, 250));
-  }).then(() => {
-    mPreviousSync.delete(windowId);
-  });
-  mDelayedSync.set(windowId, delayedSync);
-  return delayedSync;
+  let reserved = mDelayedSync.get(windowId);
+  if (reserved) {
+    clearTimeout(reserved.timer);
+  }
+  else {
+    // Waiters already have this promise, so it must be kept while the
+    // synchronization is postponed.
+    reserved = {};
+    reserved.promise = new Promise((resolve, _reject) => {
+      reserved.resolve = resolve;
+    });
+    mDelayedSync.set(windowId, reserved);
+  }
+  reserved.timer = setTimeout(() => {
+    mDelayedSync.delete(windowId);
+    const sync = (mPreviousSync.get(windowId) || Promise.resolve())
+      .then(() => syncToNativeTabsInternal(windowId))
+      .catch(error => {
+        // A failure must not stop later synchronizations nor leave waiters.
+        console.log(`syncToNativeTabs(${windowId}): failed to synchronize, ${error}`, stack(error.stack));
+      })
+      .then(() => {
+        if (mPreviousSync.get(windowId) == sync)
+          mPreviousSync.delete(windowId);
+        reserved.resolve();
+      });
+    mPreviousSync.set(windowId, sync);
+  }, 250);
+  return reserved.promise;
 }
 async function syncToNativeTabsInternal(windowId) {
-  mDelayedSyncTimer.delete(windowId);
-
   if (Tab.needToWaitTracked(windowId))
     await Tab.waitUntilTrackedAll(windowId);
   if (Tab.needToWaitMoved(windowId))

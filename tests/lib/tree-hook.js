@@ -185,6 +185,25 @@ export const commands = {
     const Commands = await import('./commands.js');
     Commands.reloadTree(tabIds.map(id => Tab.get(id)));
   },
+  // moves a tab like TST does: the native order is synchronized with delay
+  async moveBeforeByTST({ tabId, referenceTabId }) {
+    const TabsMove = await import('./tabs-move.js');
+    await TabsMove.moveTabInternallyBefore(Tab.get(tabId), Tab.get(referenceTabId), { broadcast: true });
+  },
+  // TST opens a tab while the order is not synchronized yet, and a tab is moved
+  // again before the synchronization. "firstMove" and "secondMove" are pairs of
+  // a tab and the tab to be placed after it.
+  async openWhileSynchronizing({ windowId, firstMove, secondMove, insertBeforeId }) {
+    const TabsOpen = await import('./tabs-open.js');
+    const move = ([tabId, referenceTabId]) => commands.moveBeforeByTST({ tabId, referenceTabId });
+    await move(firstMove);
+    const opened = TabsOpen.openURIsInTabs(['about:blank?opened'], { windowId, insertBefore: Tab.get(insertBeforeId) })
+      .then(() => true, error => String(error));
+    await wait(80);
+    if (secondMove)
+      await move(secondMove);
+    return Promise.race([opened, wait(8000).then(() => 'timeout')]);
+  },
   // counts of tabs expected to be opened or moved by TST
   async pendingTabs({ windowId }) {
     const TabsStore = await import('/common/tabs-store.js');
