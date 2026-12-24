@@ -201,7 +201,12 @@ async function tryFixupTreeForInsertedTab(tab, moveInfo = {}) {
     log('action: ', action);
     switch (action.action) {
       case 'invalid':
-        moveBack(tab, moveInfo);
+        // Tabs cannot be moved back to the order TST has given up, so the tree
+        // is fixed up to agree with the current one.
+        if (moveInfo.synchronizationGivenUp)
+          await detachTabsBreakingTree(tab.windowId);
+        else
+          moveBack(tab, moveInfo);
         break;
 
       default:
@@ -213,6 +218,18 @@ async function tryFixupTreeForInsertedTab(tab, moveInfo = {}) {
 
   if (tab.$TST.temporaryMetadata.get('goingToBeAttachedTo') == action.parent)
     tab.$TST.temporaryMetadata.delete('goingToBeAttachedTo');
+}
+
+async function detachTabsBreakingTree(windowId) {
+  const tabs = Tab.getAllTabs(windowId);
+  const structure = TreeBehavior.getTreeStructureFromTabs(tabs, { onlyValidInOrder: true });
+  for (const [index, tab] of tabs.entries()) {
+    if (structure[index].parent == TreeBehavior.STRUCTURE_NO_PARENT &&
+        tab.$TST.parent)
+      await Tree.detachTab(tab, {
+        broadcast: true
+      });
+  }
 }
 
 function reserveToEnsureRootTabVisible(tab) {
@@ -298,7 +315,9 @@ TreeStructure.onTabAttachedFromRestoredInfo.addListener((tab, moveInfo) => { try
 
 // The tree can be inconsistent with the reverted order of tabs, so we fix it up
 // like for tabs moved by others.
-TabsMove.onSynchronizationGivenUp.addListener((tab, moveInfo) => { tryFixupTreeForInsertedTab(tab, moveInfo); });
+TabsMove.onSynchronizationGivenUp.addListener((tab, moveInfo) => {
+  tryFixupTreeForInsertedTab(tab, { ...moveInfo, synchronizationGivenUp: true });
+});
 
 function moveBack(tab, moveInfo) {
   log('Move back tab from unexpected move: ', dumpTab(tab), moveInfo);

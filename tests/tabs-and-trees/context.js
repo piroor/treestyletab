@@ -305,6 +305,22 @@ class TestContext {
 
   // ===== assertions =====
 
+  // A parent must be placed before its children, and all tabs between them must
+  // be its descendants.
+  async assertValidTree(message = 'broken tree') {
+    const tabs = await this.tabs();
+    const parents = new Map(tabs.map(tab => [tab.id, tab.parentId]));
+    const isDescendant = (id, ancestorId) => !!id && (parents.get(id) == ancestorId || isDescendant(parents.get(id), ancestorId));
+    for (const [index, tab] of tabs.entries()) {
+      if (!tab.parentId)
+        continue;
+      const parentIndex = tabs.findIndex(other => other.id == tab.parentId);
+      assert(parentIndex > -1 && parentIndex < index &&
+             tabs.slice(parentIndex + 1, index).every(other => isDescendant(other.id, tab.parentId)),
+             `${message}: ${tabs.map(other => `${this.nameOf(other.id) || '?'}${other.parentId ? `<${this.nameOf(other.parentId) || '?'}` : ''}`).join(' ')}`);
+    }
+  }
+
   // Compares the order and ancestors of tabs written in the expected tree. Other
   // tabs are ignored.
   // With "by: 'opener'", openers of tabs are treated as parents. It is for tabs

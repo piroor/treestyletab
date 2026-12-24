@@ -240,6 +240,10 @@ export const commands = {
       throw new Error('failure for a test');
     });
   },
+  // Like Firefox skipping moves which cannot be done, without any error.
+  async ignoreTabMoves() {
+    stubAPI('tabs.move', async () => []);
+  },
   async failedMovesCount() {
     return mFailedMoveCount;
   },
@@ -621,7 +625,10 @@ export const commands = {
           return original();
         }
         const result = await original();
-        setTimeout(() => close(result.tab.id), 500);
+        if (closed == 'restored by TST, at once') // before TST reads its unique id
+          await close(result.tab.id);
+        else
+          setTimeout(() => close(result.tab.id), 500);
         return result;
       }
       restore();

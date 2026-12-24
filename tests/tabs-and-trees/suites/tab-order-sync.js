@@ -213,6 +213,34 @@ export async function testRetryCountResetByNewMove(t) {
   assert.strictEqual(await t.command('failedMovesCount'), 10);
 }
 
+// The reverted order can be one in which a parent is in the middle of its own
+// tree. The tab must not be moved back, and the tree must be fixed up.
+export async function testParentAmongItsChildrenAfterGivingUp(t) {
+  await t.configure({ parentTabOperationBehaviorMode: t.k.kPARENT_TAB_OPERATION_BEHAVIOR_MODE_CONSISTENT });
+  // the order is "B C A D E"
+  await t.api('tabs.move', t.id('A'), { index: (await t.tab('C')).index });
+  await t.settle();
+  await t.command('recordConsoleErrors');
+  await t.command('ignoreTabMoves');
+  for (const name of ['B', 'C', 'D']) {
+    await t.send({ type: 'treestyletab:api:attach', parent: t.id('A'), child: t.id(name) });
+  }
+  await t.waitFor(() => t.command('consoleErrors'),
+                  errors => errors.some(error => /gave up to synchronize/.test(error)), 10000);
+  await t.settle({ quiet: 1000 });
+  assert.deepStrictEqual(await t.command('expectedMoves', { windowId: t.windowId }),
+                         { moving: [], already: [] });
+  assert.deepStrictEqual(await internalOrder(t), await ids(t));
+  await t.assertValidTree();
+  await t.assertTree(`
+    B
+    C
+    A
+      D
+    E
+  `);
+}
+
 export async function testRecoverFromTemporaryFailure(t) {
   await t.command('recordConsoleErrors');
   await t.command('failAPICall', { method: 'tabs.move', calledFrom: 'tabs-move.js', message: 'failure for a test', times: 2 });
