@@ -112,10 +112,12 @@ export async function dragAndDrop(view, { from, to, at = 0.5, atX = 0.5, data = 
   // The target can be moved by the automatic scrolling around edges of the
   // sidebar. Firefox notifies "dragover" continuously, so follow it until it
   // stops.
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; ; i++) {
     const newPoint = pointOf(destination, atX, at);
     if (newPoint.clientX == point.clientX && newPoint.clientY == point.clientY)
       break;
+    if (i == 50)
+      throw new Error(`the drop target doesn't stop moving: ${to}`);
     point = newPoint;
     dataTransfer.dropEffect = dropEffect;
     dispatch(destination, 'dragover', point);

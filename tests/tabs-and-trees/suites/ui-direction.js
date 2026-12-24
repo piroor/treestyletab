@@ -168,7 +168,9 @@ testMenuFromButton.params['in the middle, in RTL'].todo = 'the width of a menu o
 
 // ===== dialogs =====
 
-export async function testArrowKeysOnDialogButtons(t, { key, rtl }) {
+// Buttons are laid out in the reversed order on Linux and macOS. Both layouts are
+// tested on all platforms.
+export async function testArrowKeysOnDialogButtons(t, { key, layout, rtl }) {
   // buttons are laid out in a row only with enough width
   await openPopupSidebar(t, { width: 900 });
   await t.assertDirection(rtl);
@@ -186,7 +188,12 @@ export async function testArrowKeysOnDialogButtons(t, { key, rtl }) {
     const { left, right } = view.document.activeElement.getBoundingClientRect();
     return { text: view.document.activeElement.textContent, x: (left + right) / 2 };
   });
-  await inSidebar(t, view => view.document.querySelector('.rich-confirm-buttons button:nth-of-type(2)').focus());
+  await inSidebar(t, (view, layout) => {
+    const buttons = view.document.querySelector('.rich-confirm-buttons');
+    buttons.classList.remove('windows', 'mac', 'linux');
+    buttons.classList.add(layout);
+    buttons.querySelector('button:nth-of-type(2)').focus();
+  }, layout);
   const before = await center();
   assert.strictEqual(before.text, 'second');
   await press(t, key);
@@ -194,9 +201,15 @@ export async function testArrowKeysOnDialogButtons(t, { key, rtl }) {
   assert(key == 'ArrowRight' ? after.x > before.x : after.x < before.x, `focus must move by ${key}: ${before.text} => ${after.text}`);
 }
 testArrowKeysOnDialogButtons.params = inBothDirections({
-  'ArrowLeft':  { key: 'ArrowLeft' },
-  'ArrowRight': { key: 'ArrowRight' },
+  'ArrowLeft':                      { key: 'ArrowLeft', layout: 'windows' },
+  'ArrowRight':                     { key: 'ArrowRight', layout: 'windows' },
+  'ArrowLeft, in reversed buttons':  { key: 'ArrowLeft', layout: 'linux' },
+  'ArrowRight, in reversed buttons': { key: 'ArrowRight', layout: 'linux' },
 });
+for (const params of Object.values(testArrowKeysOnDialogButtons.params)) {
+  if (params.layout == 'linux')
+    params.todo = 'arrow keys are inverted in buttons laid out in the reversed order (extlib/RichConfirmDialog.js)';
+}
 
 // The arrow key toward the indent expands a folder, and the other one collapses
 // it.
@@ -291,7 +304,9 @@ testPanelInSidebar.params = inBothDirections({
 });
 
 // A panel rendered in a web page is shown in the split view tab next to the
-// sidebar. The main one of a split view is at the start side of the window.
+// sidebar. The main one of a split view is at the start side of the window. The
+// interface of Firefox itself is not mirrored here, so in RTL this checks the
+// decision for a mirrored one, not the actual position of the tabs.
 export async function testPanelInSplitView(t, { side, rtl }) {
   const server = http.createServer((request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html' });

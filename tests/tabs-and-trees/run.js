@@ -29,10 +29,10 @@ const RTL_CONFIGS = k => ({
 //  * "configs" (of a file or a function): configs applied before the test
 //  * "setup" (of a file): a function called before each test
 //  * "windowParams" (of a file): parameters of the window opened for each test
-async function runTest({ suite, run, params }, context) {
+async function runTest({ suite, run, params, rtl }, context) {
   try {
     return await runWithTimeout(async () => {
-      await context.setUp([params?.rtl || run.rtl ? RTL_CONFIGS : null, suite.configs, run.configs]);
+      await context.setUp([rtl ? RTL_CONFIGS : null, suite.configs, run.configs]);
       await context.openWindow(suite.windowParams);
       await suite.setup?.(context);
       await run(context, params);

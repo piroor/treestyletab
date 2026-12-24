@@ -159,7 +159,11 @@ testTabMarginsOfCustomStyles.params = inBothDirections({ 'physical margins': {} 
 // Extra contents of other addons are placed with offsets from the start and end
 // sides of tabs.
 export async function testOffsetsOfTabElements(t, { position, rtl }) {
-  await openTree(t, { position, rtl });
+  // The position is changed after the sidebar is initialized.
+  await openTree(t, { position: 'regular', rtl });
+  await t.configure({ sidebarPosition: positionConfig(t, position) });
+  await assertPositionClasses(t, rtl, position == 'inverted');
+  await t.sleep(500);
   const { offsets, rects } = await inSidebar(t, view => {
     const { document } = view;
     const tab = document.querySelector('#dummy-tab');
@@ -198,7 +202,7 @@ testOffsetsOfTabElements.params = inBothDirections({
   'inverted': { position: 'inverted' },
 });
 for (const name of ['inverted', 'inverted, in RTL']) {
-  testOffsetsOfTabElements.params[name].todo = 'offsets can stay ones of the regular position, when nothing measures them again after the position is applied (sidebar/sidebar.js)';
+  testOffsetsOfTabElements.params[name].todo = 'offsets are not updated when the position is changed (sidebar/sidebar.js)';
 }
 
 // The scrollbar hidden automatically appears while the pointer is near it.
