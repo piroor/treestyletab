@@ -91,7 +91,6 @@ testMenuAtPointer.params = inBothDirections({
   'in the middle':     { distance: 450 },
   'near the end side': { distance: -20 },
 });
-testMenuAtPointer.params['near the end side, in RTL'].todo = 'a menu at the pointer is not flipped near the end side in RTL (extlib/MenuUI.js)';
 
 export async function testSubmenu(t, { distance, rtl }) {
   await openMenuSidebar(t, rtl);
@@ -113,7 +112,6 @@ testSubmenu.params = inBothDirections({
   'in the middle':     { distance: 450 },
   'at the end side':   { distance: -20 },
 });
-testSubmenu.params['at the end side, in RTL'].todo = 'a submenu covers its parent menu without room at the end side in RTL (extlib/MenuUI.js)';
 
 // The arrow key toward the submenu opens it, and the other one closes it.
 export async function testKeysForSubmenu(t, { rtl }) {
@@ -164,7 +162,6 @@ testMenuFromButton.params = inBothDirections({
   'at the default position': {},
   'in the middle':           { distance: 400 },
 });
-testMenuFromButton.params['in the middle, in RTL'].todo = 'the width of a menu opened from a button is subtracted twice in RTL (extlib/MenuUI.js)';
 
 // ===== dialogs =====
 
