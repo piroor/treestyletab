@@ -451,10 +451,10 @@ export async function testReopenedTabsInOrder(t, { behavior, tree, names }) {
   assert.deepStrictEqual(ids.map(id => nameOf(tabs.find(tab => tab.id == id))), names, 'reopened tabs must be returned in the original order');
 }
 testReopenedTabsInOrder.params = Object.fromEntries(Object.entries({
-  'a flat selection': { tree: 'A\nB\nC\nD\nE', names: ['B', 'C', 'D'] },
-  'a whole tree': { tree: 'A\n  B\n    C\n  D\nE', names: ['A', 'B', 'C', 'D'] },
+  'a flat selection':       { tree: 'A\nB\nC\nD\nE', names: ['B', 'C', 'D'] },
+  'a whole tree':           { tree: 'A\n  B\n    C\n  D\nE', names: ['A', 'B', 'C', 'D'] },
   'a tree after a sibling': { tree: 'P\n  S\n  A\n    B\n    C\nQ', names: ['A', 'B', 'C'] },
-  'children of a parent': { tree: 'P\n  A\n  B\n  C\nQ', names: ['A', 'B'] },
+  'children of a parent':   { tree: 'P\n  A\n  B\n  C\nQ', names: ['A', 'B'] },
 }).flatMap(([name, params]) => ['kNEWTAB_OPEN_AS_SIBLING', 'kNEWTAB_OPEN_AS_NEXT_SIBLING'].map(behavior =>
   [`${name}: ${behavior == 'kNEWTAB_OPEN_AS_SIBLING' ? 'sibling' : 'next sibling'}`, { ...params, behavior }])));
 
