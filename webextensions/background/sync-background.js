@@ -87,7 +87,7 @@ Sync.onMessage.addListener(async message => {
       openedTab = await browser.tabs.create(createParams);
     }
     catch(error) {
-      console.log(error);
+      console.error(error);
     }
     try {
       if (!openedTab)
@@ -97,7 +97,7 @@ Sync.onMessage.addListener(async message => {
         });
     }
     catch(error) {
-      console.log(error);
+      console.error(error);
     }
     if (!openedTab) {
       win.toBeOpenedOrphanTabs--;
