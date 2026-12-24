@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that tabs could be no longer reloaded by commands like "Reload Tree", after tabs were closed while being reloaded or waiting for it.
    * Fix that parent-child relations between tabs could be lost, when some members of a tree were operated without others (like moving, copying or grouping selected tabs). Now each of them becomes a child of its nearest ancestor among them.
    * Fix that multiple tabs duplicated or reopened in a container were placed in reverse order, when they are configured to be placed as siblings.
    * Fix that the focus was moved to the opposite direction by left and right arrow keys on buttons of dialogs, on macOS and Linux.

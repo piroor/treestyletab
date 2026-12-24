@@ -84,18 +84,33 @@ function reloadTabAndWait(tabId) {
   if (pendingReloads.has(tabId))
     return pendingReloads.get(tabId);
 
+  // It can be closed while waiting in the queue.
+  if (!Tab.get(tabId))
+    return Promise.resolve();
+
   log('reloadTabAndWait ', tabId);
   const promisedComplete = new Promise(async (resolve, reject) => {
     let needToRestore = Tab.get(tabId).discarded;
     let timeoutToReloadAfterRestored = 0;
-    const onComplete = () => {
-      if (timeoutToReloadAfterRestored) {
-        log('reloadTabAndWait: timed out ', tabId);
-        clearTimeout(timeoutToReloadAfterRestored);
-      }
+    const cleanUp = () => {
+      clearTimeout(timeoutToReloadAfterRestored);
       browser.tabs.onUpdated.removeListener(listener); // eslint-disable-line no-use-before-define
+      browser.tabs.onRemoved.removeListener(onRemoved); // eslint-disable-line no-use-before-define
       pendingReloads.delete(tabId);
+    };
+    const onComplete = () => {
+      if (timeoutToReloadAfterRestored)
+        log('reloadTabAndWait: timed out ', tabId);
+      cleanUp();
       resolve(Tab.get(tabId));
+    };
+    // A closed tab is never completely loaded.
+    const onRemoved = removedTabId => {
+      if (removedTabId != tabId)
+        return;
+      log('reloadTabAndWait: closed while reloading ', tabId);
+      cleanUp();
+      resolve();
     };
     const listener = (_updatedTabId, changeInfo, _tab) => {
       switch (changeInfo.status) {
@@ -122,13 +137,13 @@ function reloadTabAndWait(tabId) {
     };
 
     browser.tabs.onUpdated.addListener(listener, { tabId });
+    browser.tabs.onRemoved.addListener(onRemoved);
 
     try {
       await browser.tabs.reload(tabId);
     }
     catch(error) {
-      browser.tabs.onUpdated.removeListener(listener);
-      pendingReloads.delete(tabId);
+      cleanUp();
       reject(error);
     }
   });

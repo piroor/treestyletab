@@ -180,6 +180,11 @@ export const commands = {
     const TabsGroup = await import('./tabs-group.js');
     return (await TabsGroup.groupTabs(tabIds.map(id => Tab.get(id)), { broadcast: true }))?.id;
   },
+  // same as the "reloadTree" shortcut
+  async reloadTree({ tabIds }) {
+    const Commands = await import('./commands.js');
+    Commands.reloadTree(tabIds.map(id => Tab.get(id)));
+  },
   // counts of tabs expected to be opened or moved by TST
   async pendingTabs({ windowId }) {
     const TabsStore = await import('/common/tabs-store.js');
