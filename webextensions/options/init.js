@@ -901,7 +901,9 @@ function initPreviews() {
           select.contains(event.target))
         return;
       const rect = select.getBoundingClientRect();
-      previewImage.style.insetInlineStart = `${isRTL() ? rect.right : rect.left}px`;
+      // The start side is the right side in RTL.
+      previewImage.style.insetInlineStart = `${isRTL() ? document.documentElement.clientWidth - rect.right : rect.left}px`;
+      previewImage.style.insetInlineEnd = 'auto';
       previewImage.style.top  = `${rect.top - 5 - previewImage.offsetHeight}px`;
     });
     select.addEventListener('change', () => {

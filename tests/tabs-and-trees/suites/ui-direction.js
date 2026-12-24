@@ -416,7 +416,6 @@ export async function testPreviewImageOnOptions(t, { rtl }) {
   assert(Math.abs(image[side] - select[side]) <= 10, `the ${side} edge: ${JSON.stringify({ select, image })}`);
 }
 testPreviewImageOnOptions.params = inBothDirections({ 'the first one': {} });
-testPreviewImageOnOptions.params['the first one, in RTL'].todo = 'a position from the left is given as one from the start side (options/init.js)';
 
 // Images of a theme for the side of the window where the sidebar is must be used.
 export async function testThemeImagesForSide(t, { position, rtl }) {
