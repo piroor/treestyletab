@@ -68,3 +68,30 @@ export async function testRestoreClosedTreeWithoutDuplication(t) {
   const active = (await t.tabs()).find(tab => tab.active);
   assert(names.includes(active.url.split('?')[1]), `active tab: ${active.url}`);
 }
+
+// A tab closed while others of the closed set are restored must not cause an
+// error nor keep the sidebar blocked.
+export async function testCloseTabWhileRestoringClosedSet(t, { closed }) {
+  await openSidebar(t);
+  const names = ['A', 'B', 'C', 'D'];
+  await t.openTabs(`
+    R
+    A
+      B
+      C
+        D
+  `, { urls: Object.fromEntries(['R', ...names].map(name => [name, `${t.origin}/?${name}`])) });
+  await t.sleep(1500); // to record the tabs as closed ones
+  await t.command('closeTree', { tabIds: [t.id('A')] });
+  await t.sleep(2000);
+  await t.settle();
+  await t.command('closeWhileRestoring', { url: closed && `?${closed}` });
+  await t.api('sessions.restore');
+  await t.sleep(6000);
+  await t.settle();
+  assert.deepStrictEqual(await t.command('dragDropErrors'), []);
+  assert.strictEqual(await isBlocked(t), false, 'the sidebar must not be blocked');
+}
+testCloseTabWhileRestoringClosedSet.params = {
+  'the tab restored by the user': { closed: 'A' },
+};

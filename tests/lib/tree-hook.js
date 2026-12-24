@@ -502,6 +502,30 @@ export const commands = {
   async dragDropErrors() {
     return mDragDropErrors;
   },
+  // Closes a tab while TST is restoring other tabs of a closed set. With "url"
+  // it is the tab of the URL, when TST starts to restore others. Without it, it
+  // is the first one restored by TST, before the second one is restored. Errors
+  // raised after that are recorded for dragDropErrors().
+  async closeWhileRestoring({ url }) {
+    mDragDropErrors = [];
+    let count = 0;
+    stubAPI('sessions.restore', async (args, { original, restore }) => {
+      if (!args.length) // restored by the test
+        return original();
+      if (count++ == 0) {
+        if (url) {
+          await closeTab((await browser.tabs.query({})).find(tab => tab.url.endsWith(url)).id);
+          return original();
+        }
+        const result = await original();
+        setTimeout(() => browser.tabs.remove(result.tab.id), 500);
+        return result;
+      }
+      restore();
+      await wait(2000);
+      return original();
+    });
+  },
   // Tracks a tab forgotten by untrackTab again as a tab of its old window,
   // while TST is processing the tab moved to another window.
   async retrackTabOnAttached({ tabId }) {

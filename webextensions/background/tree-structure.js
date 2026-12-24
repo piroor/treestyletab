@@ -716,7 +716,9 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   if (!configs.undoMultipleTabsClose)
     return;
 
-  const alreadRestoredIndex = lastRecentlyClosedTabs.findIndex(info => info.uniqueId == tab.$TST.uniqueId.id && info.windowId == tab.windowId);
+  // The tab restored by the user can be closed while restoring others.
+  const restoredUniqueId = tab.$TST.uniqueId.id;
+  const alreadRestoredIndex = lastRecentlyClosedTabs.findIndex(info => info.uniqueId == restoredUniqueId && info.windowId == tab.windowId);
   log('tryRestoreClosedSetFor ', tab, lastRecentlyClosedTabs, lastRecentlyClosedTabsTreeStructure);
   if (alreadRestoredIndex < 0) {
     log(' => not a member of restorable tab set.');
@@ -725,7 +727,7 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
 
   const toBeRestoredTabsCount = Math.min(
     typeof countToBeRestored == 'number' ? countToBeRestored : Number.MAX_SAFE_INTEGER,
-    lastRecentlyClosedTabs.filter(tabInfo => tabInfo.uniqueId != tab.$TST.uniqueId.id).length
+    lastRecentlyClosedTabs.filter(tabInfo => tabInfo.uniqueId != restoredUniqueId).length
   );
   if (toBeRestoredTabsCount == 0) {
     log(' => no more tab to be restored.');
@@ -742,12 +744,12 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   if (canRestoreWithSession) {
     log(`tryRestoreClosedSetFor: restore ${toBeRestoredTabsCount} tabs with the sessions API`);
     const unsortedRestoredTabs = await Commands.restoreTabs(toBeRestoredTabsCount);
-    unsortedRestoredTabs.push(tab);
     // tabs can be restored in different order, then we need to rearrange them manually
     const tabsByUniqueId = new Map();
     for (const tab of unsortedRestoredTabs) {
       tabsByUniqueId.set(tab.$TST.uniqueId.id, tab);
     }
+    tabsByUniqueId.set(restoredUniqueId, tab);
     restoredTabs = await Promise.all(lastRecentlyClosedTabsTreeStructure.map(tabInfo => {
       const restoredTab = tabsByUniqueId.get(tabInfo.id);
       if (restoredTab)
@@ -766,7 +768,7 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
       });
     }));
     let lastTab;
-    for (const tab of restoredTabs) {
+    for (const tab of restoredTabs.filter(TabsStore.ensureLivingItem)) {
       if (lastTab && tab.$TST.previousTab != lastTab)
         await TabsMove.moveTabAfter(
           tab,
@@ -818,17 +820,17 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
         { broadcast: true }
       );
     restoredTabs = [...beforeTabs, tab, ...afterTabs];
-    await TabsInternalOperation.activateTab(restoredTabs[0]);
+    await TabsInternalOperation.activateTab(restoredTabs.find(TabsStore.ensureLivingItem));
   }
 
-  const rootTabs = restoredTabs.filter((tab, index) => lastRecentlyClosedTabsTreeStructure[index].parent == TreeBehavior.STRUCTURE_KEEP_PARENT || lastRecentlyClosedTabsTreeStructure[index].parent == TreeBehavior.STRUCTURE_NO_PARENT);
+  const rootTabs = restoredTabs.filter((tab, index) => TabsStore.ensureLivingItem(tab) && (lastRecentlyClosedTabsTreeStructure[index].parent == TreeBehavior.STRUCTURE_KEEP_PARENT || lastRecentlyClosedTabsTreeStructure[index].parent == TreeBehavior.STRUCTURE_NO_PARENT));
   log(`tryRestoreClosedSetFor: rootTabs, restoredTabs = `, rootTabs, restoredTabs);
   await TreeTransaction.run(async () => {
     for (const rootTab of rootTabs) {
       const referenceTabs = TreeBehavior.calculateReferenceItemsFromInsertionPosition(rootTab, {
         context:      Constants.kINSERTION_CONTEXT_MOVED,
         insertAfter:  rootTab.$TST.previousTab,
-        insertBefore: restoredTabs[restoredTabs.length - 1].$TST.nextTab
+        insertBefore: restoredTabs.findLast(TabsStore.ensureLivingItem)?.$TST.nextTab
       });
       log(`tryRestoreClosedSetFor: referenceTabs for ${rootTab.id} => `, referenceTabs);
       if (referenceTabs.parent)
@@ -848,6 +850,6 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
 
   // Firefox itself activates the initially restored tab with delay,
   // so we need to activate the first tab of the restored tabs again.
-  mToBeActivatedRestoredTabId = restoredTabs[0].id;
+  mToBeActivatedRestoredTabId = restoredTabs.find(TabsStore.ensureLivingItem)?.id;
   wait(100).then(() => onRestoredTabActivated({ id: -1 })); // failsafe
 }
