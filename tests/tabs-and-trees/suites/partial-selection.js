@@ -145,7 +145,7 @@ export async function testStructureOfPartialSelection(t, { tree, selected, expec
     try {
       return JSON.parse(value).structure;
     }
-    catch {
+    catch{
       return null;
     }
   }).find(structure => !!structure);
