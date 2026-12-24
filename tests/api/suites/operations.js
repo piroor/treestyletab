@@ -404,6 +404,7 @@ testMoveMembersOfTreeInReversedOrder.params = Object.fromEntries(['move-to-start
   [`${type}: a grandchild and its grandparent`, { type, tabs: ['C', 'A'], expected: ['C', 'A'] }],
   [`${type}: a whole tree in reversed order`, { type, tabs: ['D', 'C', 'B', 'A'], expected: ['D', 'C', 'B', 'A'] }],
   [`${type}: a whole tree with a child before its parent`, { type, tabs: ['A', 'D', 'C', 'B'], expected: ['A', 'D<A', 'C', 'B'] }],
+  [`${type}: a child separated from its parent by another tab`, { type, tabs: ['A', 'B', 'D', 'C'], expected: ['A', 'B<A', 'D<A', 'C'] }],
 ]));
 
 // A failure to open a tab is returned as an error, and the next tab of the

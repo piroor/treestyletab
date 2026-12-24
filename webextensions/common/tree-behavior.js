@@ -411,7 +411,25 @@ export function removeItemsFromTreeStructure(treeStructure, isRemoved) {
   return result;
 }
 
-export function getTreeStructureFromTabs(tabs, { full, keepParentOfRootTabs } = {}) {
+// Drops relations which cannot be kept with the order of items: a subtree must
+// be contiguous, so a parent must be the previous item or one of its ancestors.
+function dropRelationsBreakingOrder(parents) {
+  for (let index = 1; index < parents.length; index++) {
+    if (parents[index] < 0)
+      continue;
+    let ancestor = index - 1;
+    while (ancestor > parents[index]) {
+      ancestor = parents[ancestor];
+    }
+    if (ancestor != parents[index])
+      parents[index] = STRUCTURE_NO_PARENT;
+  }
+  return parents;
+}
+
+// With "onlyValidInOrder" the structure is one of a valid tree of tabs placed in
+// the given order, even if they are not in the order of their tree.
+export function getTreeStructureFromTabs(tabs, { full, keepParentOfRootTabs, onlyValidInOrder } = {}) {
   if (!tabs || !tabs.length)
     return [];
 
@@ -424,23 +442,23 @@ export function getTreeStructureFromTabs(tabs, { full, keepParentOfRootTabs } = 
       [F]   => 0 (parent is 1st item in this another tree)
   */
   const tabIds = tabs.map(tab => tab.id);
-  return cleanUpTreeStructureArray(
-    tabs.map((tab, index) => {
-      const parentId = tab.$TST.parentId;
-      let indexInGivenTabs = parentId ? tabIds.indexOf(parentId) : STRUCTURE_NO_PARENT ;
-      // Some members of a tree can be given without others. Then a tab belongs
-      // to the nearest ancestor included in them. But closed tabs to be restored
-      // must keep their own parent left unclosed, not a farther ancestor.
-      if (parentId &&
-          indexInGivenTabs < 0 &&
-          !keepParentOfRootTabs) {
-        const ancestor = tab.$TST.ancestors.find(ancestor => tabIds.includes(ancestor.id));
-        indexInGivenTabs = ancestor ? tabIds.indexOf(ancestor.id) : STRUCTURE_NO_PARENT;
-      }
-      return indexInGivenTabs >= index ? STRUCTURE_NO_PARENT : indexInGivenTabs ;
-    }),
-    STRUCTURE_NO_PARENT
-  ).map((parentIndex, index) => {
+  let parents = tabs.map((tab, index) => {
+    const parentId = tab.$TST.parentId;
+    let indexInGivenTabs = parentId ? tabIds.indexOf(parentId) : STRUCTURE_NO_PARENT ;
+    // Some members of a tree can be given without others. Then a tab belongs
+    // to the nearest ancestor included in them. But closed tabs to be restored
+    // must keep their own parent left unclosed, not a farther ancestor.
+    if (parentId &&
+        indexInGivenTabs < 0 &&
+        !keepParentOfRootTabs) {
+      const ancestor = tab.$TST.ancestors.find(ancestor => tabIds.includes(ancestor.id));
+      indexInGivenTabs = ancestor ? tabIds.indexOf(ancestor.id) : STRUCTURE_NO_PARENT;
+    }
+    return indexInGivenTabs >= index ? STRUCTURE_NO_PARENT : indexInGivenTabs ;
+  });
+  if (onlyValidInOrder)
+    parents = dropRelationsBreakingOrder(parents);
+  return cleanUpTreeStructureArray(parents, STRUCTURE_NO_PARENT).map((parentIndex, index) => {
     if (parentIndex == STRUCTURE_NO_PARENT &&
         keepParentOfRootTabs)
       parentIndex = STRUCTURE_KEEP_PARENT;
