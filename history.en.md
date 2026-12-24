@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that the rest of closed tabs were not restored in their tree, when one of them was closed while they were being restored together.
    * Fix that some tabs could stay hidden without any collapsed parent tab, after some members of a collapsed tree were moved without others.
    * Fix that the tree could stay not fixed up, when a tab was moved by others to the same position where Tree Style Tab had moved it before.
    * Fix that the tree could be broken after multiple tabs were moved together in the window, because the moves were treated as ones by others.
