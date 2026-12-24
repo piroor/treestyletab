@@ -270,7 +270,8 @@ window.addEventListener('DOMContentLoaded', async function prepare(_event, retry
         return;
       event.preventDefault();
       tabsContainer.scrollBy({
-        left:     event.deltaY,
+        // scrolling toward the end side of the tree, which is at the left in RTL
+        left:     document.documentElement.classList.contains('rtl') ? -event.deltaY : event.deltaY,
         behavior: gAnimationEnabled ? 'smooth' : 'auto',
       });
     }, { passive: false });

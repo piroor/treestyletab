@@ -2,6 +2,7 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
+   * Fix that trees on group tabs could not be scrolled with the mouse wheel in right-to-left languages.
    * Fix that images of themes for the other side of the window were used for the sidebar in right-to-left languages.
    * Fix that contents put over tabs by other addons or custom styles could be placed at wrong positions after the position of the sidebar was changed, until the sidebar was reloaded.
    * Fix that the appearance of the sidebar was broken after "Keep appearance for Regular Side" was chosen in the confirmation about the position of the sidebar.

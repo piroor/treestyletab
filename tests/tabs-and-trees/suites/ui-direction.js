@@ -390,7 +390,6 @@ export async function testWheelOnGroupTab(t) {
   assert(after.remaining < before.remaining - 100, `the end must come closer: ${before.remaining} => ${after.remaining}`);
 }
 testWheelOnGroupTab.params = inBothDirections({ 'down': {} });
-testWheelOnGroupTab.params['down, in RTL'].todo = 'the wheel scrolls toward the right, which is the start side in RTL (resources/group-tab.js)';
 
 // The preview image is shown above the dropdown list, aligned with its start
 // edge.
