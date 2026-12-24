@@ -59,3 +59,10 @@ testCreatedAtSameTimeByOthers.params = {
   'after 10ms':  { delay: 10 },
   'after 30ms':  { delay: 30 },
 };
+
+export async function testOpeningOfClosedTabFinishes(t) {
+  await setupTabs(t);
+  await t.command('removeNextCreatedTab');
+  const result = await t.command('openInTabs', { windowId: t.windowId, uris: ['about:blank?tst'], insertBeforeId: t.id('X'), timeout: 3000 });
+  assert.match(String(result.error), /tab is already closed/);
+}

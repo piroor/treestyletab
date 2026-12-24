@@ -201,16 +201,39 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
         // then TabsStore.waitUntilTabsAreCreated() may be resolved before it is
         // tracked like as "the tab is already closed". So we wait until the
         // tab is correctly tracked.
+        // But a tab closed before it is tracked never dispatches "onCreating",
+        // so we need to watch also removal of tabs. It can be notified before
+        // "tabs.create()" is resolved.
+      const removedTabIds = new Set();
+      let createdTab = null;
+      let finishWaiting;
       const promisedNewTabTracked = new Promise((resolve, reject) => {
         const listener = (tab) => {
-          Tab.onCreating.removeListener(listener);
+          finishWaiting();
           browser.tabs.get(tab.id)
             .then(resolve)
             .catch(ApiTabs.createErrorSuppressor(reject));
         };
+        const onRemoved = tabId => {
+          removedTabIds.add(tabId);
+          if (tabId != createdTab?.id)
+            return;
+          finishWaiting();
+          resolve();
+        };
+        finishWaiting = () => {
+          Tab.onCreating.removeListener(listener);
+          browser.tabs.onRemoved.removeListener(onRemoved);
+        };
         Tab.onCreating.addListener(listener);
+        browser.tabs.onRemoved.addListener(onRemoved);
       });
-      const createdTab = await browser.tabs.create(params).catch(ApiTabs.createErrorHandler());
+      createdTab = await browser.tabs.create(params).catch(ApiTabs.createErrorHandler());
+      const closedBeforeTracked = () => removedTabIds.has(createdTab.id);
+      if (closedBeforeTracked()) {
+        finishWaiting();
+        throw new Error('tab is already closed');
+      }
       await Promise.all([
         promisedNewTabTracked, // TabsStore.waitUntilTabsAreCreated(createdTab.id),
         searchQuery && browser.search.search({
@@ -220,7 +243,7 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
       ]);
       const tab = Tab.get(createdTab.id);
       log('created tab: ', tab);
-      if (!tab)
+      if (!tab || closedBeforeTracked())
         throw new Error('tab is already closed');
       if (!opener &&
           parent &&
