@@ -212,7 +212,8 @@ function onMouseMove(event) {
     const faviconRect = mCachedRects.favicon;
     const closeRect   = mCachedRects.close;
     const placeholderSizeRect = mCachedRects.distance;
-    const isRightSide = mRootClasses.contains('right');
+    // The "right" class means the inverted position, which is at the left side in RTL.
+    const isRightSide = mRootClasses.contains('right') != mRootClasses.contains('rtl');
     const leftAreaSize = onTabBar && (
       isRightSide ? closeRect.width :
         Math.max(twistyRect.right, faviconRect.right) - Math.min(twistyRect.left, faviconRect.left)

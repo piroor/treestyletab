@@ -231,9 +231,6 @@ testPointerOnScrollbarArea.params = inBothDirections({
   'regular':  { position: 'regular' },
   'inverted': { position: 'inverted' },
 });
-for (const name of ['regular, in RTL', 'inverted, in RTL']) {
-  testPointerOnScrollbarArea.params[name].todo = 'the side of the scrollbar area is decided without the direction of the UI (sidebar/mouse-event-listener.js)';
-}
 
 // ===== the indent space =====
 
