@@ -128,7 +128,7 @@ testExpectedIndicesOfTabsMovedTogether.params = {
   'a split view reversed and moved backward': { splits: [['E', 'F']], moved: ['F', 'E'], before: 'B', expected: 'A F E B C D G' },
   'one of a split view to the other side':    { splits: [['C', 'D']], moved: ['C'], after: 'D', expected: 'A B D C E F G' },
   'a split view and a tab':                   { splits: [['B', 'C']], moved: ['B', 'C', 'E'], before: 'G', expected: 'A D F B C E G' },
-  'a split view and a tab from the both directions': { splits: [['D', 'E']], moved: ['B', 'D', 'E'], before: 'C', expected: 'A B D E C F G' },
+  'a split view and tabs on both sides':      { splits: [['D', 'E']], moved: ['B', 'D', 'E'], before: 'C', expected: 'A B D E C F G' },
   'a split view unsplit by the request':      { splits: [['C', 'D']], moved: ['C', 'G', 'D'], before: 'B', expected: 'A C G D B E F' },
   // These orders can't be applied to the native tabs, so only expected moves
   // are checked.
@@ -171,7 +171,7 @@ testNoExpectedMoveLeft.params = {
   'moved back to the original position': { moves: [['D', 'C'], ['D', 'E']] },
   'moved while synchronizing':           { moves: [['D', 'C'], ['D', 'B']], whileSynchronizing: true },
   'moved immediately':                   { moves: [['D', 'C']], doNotOptimize: true },
-  'moved immediately while synchronizing': { moves: [['D', 'C'], ['D', 'B']], whileSynchronizing: true, immediateFrom: 1 },
+  'moved now while synchronizing':       { moves: [['D', 'C'], ['D', 'B']], whileSynchronizing: true, immediateFrom: 1 },
 };
 
 
