@@ -95,7 +95,7 @@ export async function dragAndDrop(view, { from, to, at = 0.5, atX = 0.5, data = 
   }
   // found after hovering, because it can appear by that
   const destination = view.document.querySelector(to);
-  const point = pointOf(destination, atX, at);
+  let point = pointOf(destination, atX, at);
   dataTransfer.dropEffect = dropEffect;
   dispatch(destination, 'dragenter', point);
   const enterDropEffect = dataTransfer.dropEffect;
@@ -109,6 +109,18 @@ export async function dragAndDrop(view, { from, to, at = 0.5, atX = 0.5, data = 
     dropEffect: dataTransfer.dropEffect,
   };
   await wait();
+  // The target can be moved by the automatic scrolling around edges of the
+  // sidebar. Firefox notifies "dragover" continuously, so follow it until it
+  // stops.
+  for (let i = 0; i < 50; i++) {
+    const newPoint = pointOf(destination, atX, at);
+    if (newPoint.clientX == point.clientX && newPoint.clientY == point.clientY)
+      break;
+    point = newPoint;
+    dataTransfer.dropEffect = dropEffect;
+    dispatch(destination, 'dragover', point);
+    await wait();
+  }
   // where the drop position is indicated, like "tab:before"
   result.dropPositions = Array.from(view.document.querySelectorAll('tab-item[data-drop-position]'),
                                     element => `${element.getAttribute('type')}:${element.getAttribute('data-drop-position')}`);
