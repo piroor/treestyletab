@@ -1576,7 +1576,7 @@ export async function duplicateTab(sourceTab, options = {}) {
   const duplicatedTabs = await Tree.moveTabs(sourceTabs, {
     duplicate:           true,
     destinationWindowId: options.destinationWindowId || sourceTabs[0].windowId,
-    insertAfter:         sourceTabs[sourceTabs.length - 1]
+    insertAfter:         getTabToPlaceCopiesAfter(sourceTabs[sourceTabs.length - 1])
   });
   await Tree.behaveAutoAttachedTabs(duplicatedTabs, {
     baseTabs:  sourceTabs,
@@ -1584,6 +1584,14 @@ export async function duplicateTab(sourceTab, options = {}) {
     broadcast: true
   });
   return duplicatedTabs;
+}
+
+// Copies must not split the tree of the last source tab. And copies of pinned
+// tabs are unpinned ones, so they must be placed after all pinned tabs.
+function getTabToPlaceCopiesAfter(lastSourceTab) {
+  return lastSourceTab.pinned ?
+    Tab.getLastPinnedTab(lastSourceTab.windowId) :
+    Tree.getReferenceTabsForNewNextSibling(lastSourceTab).insertAfter;
 }
 
 export async function moveTabToStart(tab, options = {}) {
