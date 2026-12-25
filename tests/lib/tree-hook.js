@@ -665,6 +665,14 @@ export const commands = {
     return mUnhandledErrors;
   },
   // IDs of tabs in the order of the sidebar page
+  // levels of tabs in the sidebar by their ids, or null if they are not rendered yet
+  async sidebarLevels({ windowId }) {
+    const elements = sidebarViewOf(windowId)?.document.querySelectorAll('tab-item[id^="tab-"]');
+    return elements?.length > 0 ?
+      Object.fromEntries(Array.from(elements, element =>
+        [element.getAttribute('id').split('-').pop(), Number(element.getAttribute(Constants.kLEVEL)) || 0])) :
+      null;
+  },
   async sidebarOrder({ windowId }) {
     return Array.from(sidebarViewOf(windowId).document.querySelectorAll('tab-item[id^="tab-"]'),
                       element => Number(element.getAttribute('id').split('-').pop()));

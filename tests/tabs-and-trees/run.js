@@ -11,7 +11,7 @@
 // "TESTS", with comma separated names or regular expressions like:
 //   make test-tabs-and-trees TESTS='/^testMove.+/,testInheritMutedState'
 import path from 'path';
-import { prepareAddon, trackTimers } from '../lib/addon.js';
+import { prepareAddon, trackTimers, delayInitialization } from '../lib/addon.js';
 import { wait, launchFirefox } from '../lib/firefox.js';
 import { runSuites, runWithTimeout } from '../lib/runner.js';
 import { TestContext } from './context.js';
@@ -71,5 +71,6 @@ runSuites({
   prepare:   addon => {
     prepareAddon(addon);
     trackTimers(addon);
+    delayInitialization(addon);
   },
 });

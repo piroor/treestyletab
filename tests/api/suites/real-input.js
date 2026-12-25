@@ -393,7 +393,8 @@ export async function testResizeSubPanelLimitedByWindow(t) {
   const x = Math.round(base.x + center.x);
   const y = Math.round(base.y + center.y);
   await t.device.performActions([{
-    type:       'pointer', id: 'mouse',
+    type:       'pointer',
+    id:         'mouse',
     parameters: { pointerType: 'mouse' },
     actions:    [
       { type: 'pointerMove', duration: 0, x, y },

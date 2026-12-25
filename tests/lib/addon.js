@@ -46,4 +46,10 @@ function trackTimers(destination) {
   }
 }
 
-export { prepareAddon, trackTimers, inject };
+// Lets the sidebar page be initialized slowly.
+function delayInitialization(destination) {
+  fs.copyFileSync(path.join(import.meta.dirname, 'delay-initialization.js'), path.join(destination, 'sidebar/test-delay-initialization.js'));
+  inject(path.join(destination, 'sidebar/sidebar.html'), '<script type="module" src="./index.js"></script>', '<script src="/sidebar/test-delay-initialization.js"></script>\n    $&');
+}
+
+export { prepareAddon, trackTimers, delayInitialization, inject };

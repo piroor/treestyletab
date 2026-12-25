@@ -17,6 +17,7 @@
    * Keep the tree structure and the sidebar operable, when a tree is dragged into or out of a tab group across windows. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
    * Move tabs dragged from the tab bar of Firefox to the sidebar when they can be identified certainly, and keep their states of pinning and tab groups correctly.
    * Show images of themes and the sidebar correctly, regardless of the configuration of the sidebar position.
+   * Show changes of the tree made while the sidebar is initialized slowly, for example with many tabs.
    * Resize the sub panel as much as its header is dragged, even if its height is limited by a small window.
    * Fix various wrong behaviors in right-to-left languages, around positions of contents, images of themes, menus, scrolling, and shortcuts with left and right keys.
    * Move the focus in the direction of the pressed left or right arrow key on buttons of dialogs, on macOS and Linux.

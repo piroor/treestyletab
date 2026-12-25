@@ -1574,8 +1574,6 @@ BackgroundConnection.onMessage.addListener(async message => {
     }; break;
 
     case Constants.kCOMMAND_APPLY_TREE_TRANSACTION: {
-      if (mPromisedInitialized)
-        return;
       if (message.tabIds.some(id => !Tab.get(id))) {
         await Tab.waitUntilTracked(message.tabIds);
       }
