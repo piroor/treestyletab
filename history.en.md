@@ -2,30 +2,15 @@
 
  - trunk/HEAD
  - 4.5.3 (2026.12.26)
-   * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
-   * Move only tabs of the same kind as the grabbed one, when both pinned and unpinned tabs are selected and dragged, like on Firefox.
-   * Move a tab group to the top of unpinned tabs, when it is dropped on a pinned tab, like on Firefox.
-   * Keep the original positions and tree structure without duplicating tabs, and activate the first tab, when multiple closed tabs (like a closed tree or some members of it) are restored together.
-   * Restore closed tabs in the tree of their parent always, even if the parent or neighbor tabs have been moved after they were closed. ([#4014](https://github.com/piroor/treestyletab/issues/4014))
-   * Don't open duplicates of already restored tabs, when one more closed tab is restored after a closed tree with many tabs is restored. ([#4015](https://github.com/piroor/treestyletab/issues/4015))
-   * Keep parent-child relations when some members of a tree are moved, duplicated, grouped, and so on without others: each of them becomes a child of its nearest ancestor among them.
-   * Keep the tree and the order of tabs correctly, without retrying to move tabs endlessly, after multiple tabs or a split view are moved.
-   * Place newly opened or duplicated tabs based on their openers and your configurations, without splitting trees.
-   * Keep the position and the parent of a duplicated tab in the destination, when it is moved to another window.
-   * Continue to work normally even after a tab fails to be opened or is closed in the middle of an operation. An error is now printed on the error console when a tab cannot be opened.
-   * Don't leave an empty tab in the new window, when only inactive tabs are moved or duplicated into a new window.
-   * Move tabs to the dropped position and pin or unpin them based on it, when they are dragged and dropped into, out of, or within the area of pinned tabs.
-   * Keep the pinned state and the tab group of the original tabs, when tabs are copied by dragging with the Ctrl key (the Command key on macOS).
-   * Move tabs and tab groups to the dropped position correctly, when a tab group is dragged or tabs are dropped near a tab group.
+   * Handle drag and drop around pinned tabs and tab groups like Firefox, for example: only tabs of the same kind as the grabbed one are moved when both pinned and unpinned tabs are dragged.
+   * Restore tree structure of closed tabs more correctly. ([#4014](https://github.com/piroor/treestyletab/issues/4014) and [#4015](https://github.com/piroor/treestyletab/issues/4015))
+   * Keep the tree and the order of tabs more correctly when tabs are moved, duplicated, grouped, or opened, for example: members of a tree handled without others become children of their nearest ancestor among them.
+   * Move tabs and tab groups to the dropped position more correctly by drag and drop, for example: tabs dropped into or out of the area of pinned tabs are pinned or unpinned based on the position. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
    * Keep the order of tabs and their tab groups, when a tab group containing trees is moved to another window. (regression at 4.4.10) ([#4012](https://github.com/piroor/treestyletab/issues/4012))
-   * Keep the tree structure and the sidebar operable, when a tree is dragged into or out of a tab group across windows. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
+   * Continue to work normally even after a tab fails to be opened or is closed in the middle of an operation. An error is now printed on the error console when a tab cannot be opened.
    * Search a text dropped on the sidebar always, even if another addon provides its own new tab page. ([#4013](https://github.com/piroor/treestyletab/issues/4013))
-   * Move tabs dragged from the tab bar of Firefox to the sidebar when they can be identified certainly, and keep their states of pinning and tab groups correctly.
-   * Show images of themes and the sidebar correctly, regardless of the configuration of the sidebar position.
-   * Show changes of the tree made while the sidebar is initialized slowly, for example with many tabs.
-   * Resize the sub panel as much as its header is dragged, even if its height is limited by a small window.
-   * Fix various wrong behaviors in right-to-left languages, around positions of contents, images of themes, menus, scrolling, and shortcuts with left and right keys.
-   * Move the focus in the direction of the pressed left or right arrow key on buttons of dialogs, on macOS and Linux.
+   * Show the sidebar more correctly, for example: images of themes are shown regardless of the configuration of the sidebar position.
+   * Fix wrong behaviors around left and right directions, for example: in right-to-left languages, and on buttons of dialogs on macOS and Linux.
    * API: Don't make a broken tree with `move-to-start` and `move-to-end` APIs, when a child tab is given before its parent or separated from it by other tabs. Now such a child is detached from the parent.
    * API: Fix the order of tabs returned by `reopen-in-container`, which was reversed.
    * API: Report each tab as a child of its nearest given ancestor instead of a tab without parent, when `get-tree-structure` is called for tabs without some of their ancestors.
