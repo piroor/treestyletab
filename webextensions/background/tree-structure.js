@@ -878,5 +878,7 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   // Firefox itself activates the initially restored tab with delay,
   // so we need to activate the first tab of the restored tabs again.
   mToBeActivatedRestoredTabId = restoredTabs.find(TabsStore.ensureLivingItem)?.id;
-  wait(100).then(() => onRestoredTabActivated({ tabId: -1 })); // failsafe
+  // failsafe: activateTab() must not be called for the already active tab,
+  // because it waits for the activation which never happens.
+  wait(100).then(() => onRestoredTabActivated({ tabId: Tab.getActiveTab(tab.windowId)?.id }));
 }
