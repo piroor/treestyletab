@@ -70,6 +70,42 @@ async function settle({ quiet = 300, timeout = 5000 } = {}) {
   return false;
 }
 
+// Delayed tasks longer than this are ignored by idle(): failsafes and
+// expirations of TST, which would not run while a test observes it.
+const MAX_TRACKED_DELAY = 1600;
+
+let lastGroupEventAt = 0;
+for (const event of ['onCreated', 'onRemoved', 'onMoved', 'onUpdated']) {
+  browser.tabGroups[event].addListener(() => { lastGroupEventAt = Date.now(); });
+}
+
+// Waits until TST has nothing to do: no delayed task remains, and nothing is
+// changed in the "quiet" period. It is used instead of a fixed time to wait
+// before checking that nothing is broken afterwards.
+async function idle({ quiet = 300, timeout = 10000 } = {}) {
+  const startAt = Date.now();
+  let lastState;
+  let changedAt = startAt;
+  while (true) {
+    const state = JSON.stringify(await getTabs().catch(_error => null));
+    if (state !== lastState) {
+      lastState = state;
+      changedAt = Date.now();
+    }
+    const trackers = browser.extension.getViews().map(view => view.testTimers).filter(tracker => !!tracker);
+    if (trackers.length == 0)
+      throw new Error('delayed tasks are not tracked');
+    const pending = trackers.flatMap(tracker => tracker.pending(MAX_TRACKED_DELAY));
+    const activeAt = Math.max(changedAt, lastEventAt, lastGroupEventAt, ...trackers.map(tracker => tracker.lastFiredAt));
+    if (pending.length == 0 && Date.now() - activeAt >= quiet)
+      return;
+    if (Date.now() - startAt >= timeout)
+      throw new Error(`TST doesn't become idle, pending: ${pending.join(', ') || '(none)'}`);
+    // not to be tracked as a task of TST
+    await new Promise(resolve => window.testTimers.original.setTimeout(resolve, 25));
+  }
+}
+
 async function openRelay() {
   const url = browser.runtime.getURL('/background/test-relay.html');
   await browser.tabs.create({ url, active: false });
@@ -414,6 +450,9 @@ export const commands = {
   },
   async settle(options) {
     return settle(options);
+  },
+  async idle(options) {
+    return idle(options);
   },
   // applies a tree structure to tabs, some of which are closed after the caller
   // got them, like tabs closed while TST is waiting for something

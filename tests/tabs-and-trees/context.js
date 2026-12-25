@@ -267,6 +267,27 @@ class TestContext {
     return this.command('settle', options);
   }
 
+  // Waits until TST has no delayed task and nothing is changed, to check that
+  // the state is not changed afterwards.
+  idle(options) {
+    return this.command('idle', options);
+  }
+
+  // Waits until TST has no delayed task after preparation of tabs, so the
+  // sidebar reflects them. The quiet period can be short, because following
+  // operations are not expected to be affected by later changes.
+  ready() {
+    return this.idle({ quiet: 100 });
+  }
+
+  // Waits until contents of all tabs are loaded.
+  async waitLoaded() {
+    const loading = tabs => tabs.filter(tab => tab.status != 'complete');
+    const tabs = await this.waitFor(() => this.command('tabs', {}), tabs => loading(tabs).length == 0, 5000);
+    assert.deepStrictEqual(loading(tabs).map(tab => tab.url), [], 'tabs must be loaded');
+    await this.ready();
+  }
+
   sleep(ms) {
     return wait(ms);
   }

@@ -23,13 +23,14 @@ export async function setup(t) {
     B
     C
   `);
-  await t.sleep(500);
+  await t.ready();
 }
 
 async function drop(t, params) {
   const result = await t.command('sidebarDragAndDrop', { windowId: t.windowId, ...params });
-  await t.sleep(300);
-  await t.settle();
+  // Also not to miss that the result is broken afterwards, like by the
+  // synchronization of the order of tabs.
+  await t.idle();
   return result;
 }
 
@@ -152,7 +153,7 @@ export async function testDropTreeOnAnotherWindow(t) {
   t.windowId = windowId;
   await openSidebar(t);
   await t.openTabs('X');
-  await t.sleep(500);
+  await t.ready();
   await drop(t, { to: substance(t, 'X'), data });
 
   const find = (tabs, name) => tabs.find(tab => tab.id == t.id(name));
@@ -187,7 +188,7 @@ export async function testDropTreeOnAnotherWindowWithTabGroup(t, { from, discard
   `, { urls: Object.fromEntries(names.map(name => [name, `${t.origin}/?${name}`])), verify: false });
   if (from == 'grouped')
     await group(names);
-  await t.sleep(1000); // wait until they are loaded
+  await t.waitLoaded();
   if (discarded)
     await t.discard('F', 'G');
   const dragFrom = { windowId: source, selector: substance(t, 'D') };
@@ -442,7 +443,7 @@ export async function testDropTabGroupOnBlankArea(t, { sameWindow, tabs, groups,
     await t.api('tabs.update', t.id(activeTab), { active: true });
   if (collapsedGroup)
     await t.api('tabGroups.update', [...groupNames].find(([_id, name]) => name == collapsedGroup)[0], { collapsed: true });
-  await t.sleep(500);
+  await t.ready();
   const dragFrom = { windowId: source, selector: `#group-${movedGroup} tab-item-substance` };
   t.windowId = destination;
   await t.command('recordAPICalls', { method: 'tabGroups.move' });
@@ -580,7 +581,7 @@ export async function testCopyTabToPinOrUnpin(t, { sameWindow, drag, selected, t
     await t.api('tabs.update', t.id(selected), { highlighted: true, active: false });
   const url = (await t.tab(drag)).url;
   const originals = new Map([...t.ids]);
-  await t.sleep(500);
+  await t.ready();
 
   t.windowId = destination;
   const count = (await t.tabs()).length;
@@ -676,7 +677,7 @@ export async function testCopyPinnedTabsWithCopyClosed(t, { sameWindow, single, 
     await t.api('tabs.update', t.id('S'), { highlighted: true, active: false });
   const originals = new Map([...t.ids]);
   t.windowId = destination;
-  await t.sleep(500);
+  await t.ready();
 
   const errorsBefore = (await t.command('dragDropErrors')).length;
   await t.command('closeTabOnAPICall', { method: 'tabs.update', changedKey: 'pinned' });
@@ -687,7 +688,6 @@ export async function testCopyPinnedTabsWithCopyClosed(t, { sameWindow, single, 
     dropEffect: 'copy',
     init:       { ctrlKey: true },
   });
-  await t.sleep(1000);
 
   await assertWindows(t, [
     [destination, expected],
@@ -715,7 +715,7 @@ export async function testCopyTreeWithCopyLost(t, { tree, close = [], fail = [],
   await t.collapse('D'); // to drag the whole tree
   const originals = new Map([...t.ids]);
   t.windowId = destination;
-  await t.sleep(500);
+  await t.ready();
 
   const errorsBefore = (await t.command('dragDropErrors')).length;
   for (const name of close) {
@@ -731,7 +731,6 @@ export async function testCopyTreeWithCopyLost(t, { tree, close = [], fail = [],
     dropEffect: 'copy',
     init:       { ctrlKey: true },
   });
-  await t.sleep(1000);
 
   await assertWindows(t, [
     [destination, expected],
@@ -791,7 +790,7 @@ export async function testDropTreeWithTabLostWhileMoving(t) {
   await t.collapse('D'); // to drag the whole tree
   const originals = new Map([...t.ids]);
   t.windowId = destination;
-  await t.sleep(500);
+  await t.ready();
 
   const errorsBefore = (await t.command('dragDropErrors')).length;
   await t.command('closeTabOnAPICall', { method: 'tabs.move', closeId: t.id('E'), after: true });
@@ -800,7 +799,6 @@ export async function testDropTreeWithTabLostWhileMoving(t) {
     to:       substance(t, 'C'),
     at:       0.9,
   });
-  await t.sleep(1000);
 
   await assertWindows(t, [[destination, 'A B C D F G']], { originals });
   assert.deepStrictEqual((await t.command('dragDropErrors')).slice(errorsBefore), []);
@@ -839,7 +837,6 @@ export async function testDropClosedTabToCreateGroup(t) {
   await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
   await t.command('closeTabOnAPICall', { method: 'tabs.get', firstArg: t.id('C'), closeId: t.id('C') });
   await drop(t, { from: substance(t, 'C'), to: substance(t, 'B'), at: 0.5, init: { shiftKey: true } });
-  await t.sleep(1000); // to detect a group created wrongly
   await assertWindows(t, [[t.windowId, 'A B']]);
 }
 
@@ -858,7 +855,7 @@ export async function testDropTabToCreateGroupWithTargetClosed(t, { method, from
     `);
     t.windowId = destination;
   }
-  await t.sleep(500);
+  await t.ready();
 
   const errorsBefore = (await t.command('dragDropErrors')).length;
   if (method)
@@ -871,7 +868,6 @@ export async function testDropTabToCreateGroupWithTargetClosed(t, { method, from
     at:       0.5,
     init:     { shiftKey: true },
   });
-  await t.sleep(1000); // to detect a group created wrongly
 
   await assertWindows(t, [[destination, expected]]);
   if (fromAnotherWindow)
@@ -892,7 +888,6 @@ export async function testDropTabToCreateGroupWithTargetClosedBeforeGrouping(t) 
   const errorsBefore = (await t.command('dragDropErrors')).length;
   await t.command('closeTabOnAPICall', { method: 'tabs.get', firstArg: t.id('B'), closeId: t.id('B') });
   await drop(t, { from: substance(t, 'C'), to: substance(t, 'B'), at: 0.5, init: { shiftKey: true } });
-  await t.sleep(1000); // to detect a group created wrongly
 
   await assertWindows(t, [[t.windowId, 'A C']]);
   assert.deepStrictEqual((await t.command('dragDropErrors')).slice(errorsBefore), []);
@@ -914,7 +909,7 @@ export async function testDropTreeToPinnedArea(t, { sameWindow, fromOtherProfile
   `, { verify: false });
   await t.collapse('D'); // to drag the whole tree
   const originals = new Map([...t.ids]);
-  await t.sleep(500);
+  await t.ready();
 
   t.windowId = destination;
   const count = (await t.tabs()).length;
@@ -976,7 +971,7 @@ export async function testDropTabsWithOneClosedWhilePinning(t, { pinned, expecte
     await t.collapse('D'); // to drag the whole tree
   else
     await t.api('tabs.highlight', { windowId: source, tabs: [(await t.tab('D')).index, (await t.tab('E')).index] });
-  await t.sleep(500);
+  await t.ready();
 
   await t.command('closeTabOnAPICall', { method: 'tabs.update', firstArg: t.id('E'), closeId: t.id('E'), changedKey: 'pinned' });
   t.windowId = destination;
@@ -1014,7 +1009,7 @@ export async function testDropTabOnBlankAreaNextToGroup(t, { sameWindow, copy, a
   if (activeTab)
     await t.api('tabs.update', t.id(activeTab), { active: true });
   await t.api('tabGroups.update', groupId, { collapsed: true });
-  await t.sleep(500);
+  await t.ready();
   const originals = new Map([...t.ids]);
 
   await drop(t, {
@@ -1023,7 +1018,6 @@ export async function testDropTabOnBlankAreaNextToGroup(t, { sameWindow, copy, a
     at,
     ...(copy ? { dropEffect: 'copy', init: { ctrlKey: true } } : {}),
   });
-  await t.sleep(1000); // to detect a group created wrongly
 
   await assertWindows(t, [
     [destination, expected],
@@ -1068,7 +1062,7 @@ export async function testDropTabToCreateGroupAboveAnotherGroup(t, { copy, expec
     D index=99
   `, { verify: false });
   const originals = new Map([...t.ids]);
-  await t.sleep(500);
+  await t.ready();
 
   await drop(t, {
     from: substance(t, 'D'),
@@ -1077,7 +1071,6 @@ export async function testDropTabToCreateGroupAboveAnotherGroup(t, { copy, expec
     ...(copy ? { dropEffect: 'copy' } : {}),
     init: { shiftKey: true, ctrlKey: copy },
   });
-  await t.sleep(1500); // to detect a group broken after it is created
 
   await assertWindows(t, [[t.windowId, expected]], { originals, groupNames: new Map([[groupId, 'G']]) });
 }
@@ -1095,10 +1088,9 @@ export async function testDropTabGroupOnItsHeader(t) {
       F index=99
   `, { verify: false });
   const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['B', 'C']), createProperties: { windowId: t.windowId } });
-  await t.sleep(500);
+  await t.ready();
   const header = `#group-${groupId} tab-item-substance`;
   await drop(t, { from: header, to: header, at: 0.9 });
-  await t.sleep(1000);
 
   // moved into the middle of a tree, like on the horizontal tab bar
   await t.api('tabGroups.move', groupId, { index: (await t.tab('F')).index - 2 });
@@ -1121,13 +1113,12 @@ export async function testDropTreeIntoTabGroupWithReferenceTabClosed(t, { fromAn
       E index=99
   `, { verify: false });
   await t.collapse('D'); // to drag the whole tree
-  await t.sleep(500);
+  await t.ready();
 
   // closes B while TST is moving or grouping tabs
   await t.command('closeTabOnAPICall', { method: fromAnotherWindow ? 'tabs.move' : 'tabs.group', closeId: t.id('B'), after: true });
   t.windowId = destination;
   await drop(t, { dragFrom: { windowId: source, selector: substance(t, 'D') }, to: substance(t, 'B'), at });
-  await t.sleep(1000);
 
   await assertWindows(t, [[destination, expected]], { groupNames: new Map([[groupId, 'G']]) });
   // Like Firefox, a tab dropped from another window is activated after all.
@@ -1152,7 +1143,7 @@ export async function testDropTreeWithTabClosedWhileDragging(t, { closed, to, at
   `, { verify: false });
   await t.collapse('D'); // to drag the whole tree
   const originals = new Map([...t.ids]);
-  await t.sleep(500);
+  await t.ready();
   const data = await t.command('sidebarDrag', { windowId: t.windowId, selector: substance(t, 'D') });
   // otherwise the whole collapsed tree is closed together
   await t.collapse('D', 'expand-tree');
@@ -1211,7 +1202,7 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
     await group(drag, 'X Y');
     t.windowId = destination;
   }
-  await t.sleep(500);
+  await t.ready();
 
   const header = name => `#group-${groupIds.get(name)} tab-item-substance`;
   // "#" means the header of a group, and "+" means the counter of collapsed members
@@ -1229,9 +1220,6 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
       result.dropPositions.map(position => position.split(':')[0]),
       ['group-collapsed-members-counter']
     );
-  // the result can be same to the initial state
-  await t.sleep(1000);
-
   const getResult = async () => {
     const tabs = await t.tabs();
     // the ID of a group is changed when it is moved across windows
@@ -1369,7 +1357,7 @@ export async function testDropOnCounterAcrossPrivateBrowsing(t, { fromPrivate, d
   const collapsedGroup = fromPrivate ? normalGroup : privateGroup;
   await t.api('tabs.update', t.id(fromPrivate ? 'A' : 'D'), { active: true });
   await t.api('tabGroups.update', collapsedGroup, { collapsed: true });
-  await t.sleep(500);
+  await t.ready();
   const getResult = async () => [
     await describeTabs(t, normalWindow, { groupNames }),
     await describeTabs(t, privateWindow, { groupNames }),
@@ -1384,7 +1372,6 @@ export async function testDropOnCounterAcrossPrivateBrowsing(t, { fromPrivate, d
     },
     to: 'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
   });
-  await t.sleep(1000);
 
   // TST prevents the default action of the event also to refuse a drop
   assert.strictEqual(result.dropEffect, 'none');
@@ -1436,7 +1423,7 @@ export async function testDropTabOnCounter(t, { tabs = 'D\nE\nF\nG\nH\nI', colla
     `);
     t.windowId = destination;
   }
-  await t.sleep(500);
+  await t.ready();
   const originals = new Map([...t.ids]);
 
   const result = await drop(t, {
@@ -1447,7 +1434,6 @@ export async function testDropTabOnCounter(t, { tabs = 'D\nE\nF\nG\nH\nI', colla
   });
   assert.strictEqual(result.dropEffect, copy ? 'copy' : 'move');
   assert.deepStrictEqual(result.dropPositions, ['group-collapsed-members-counter:self']);
-  await t.sleep(1000);
 
   await assertWindows(t, [[destination, expected]], { originals, groupNames });
   assert((await t.api('tabGroups.get', groupId)).collapsed, 'the group must be kept collapsed');
@@ -1496,7 +1482,7 @@ export async function testDropNativeTabOnCounter(t, { at, link = false, known = 
   await t.openTabs('X', { urls: { X: tabUrl(url) }, verify: false });
   await t.api('tabs.update', t.id('X'), { active: true, pinned });
   t.windowId = destination;
-  await t.sleep(1000); // wait until it is loaded
+  await t.waitLoaded();
   const existingIds = new Set((await t.tabs()).map(tab => tab.id));
 
   const dropped = known ? droppedUrl(tabUrl(url)) : url.replace('native', 'unknown');
@@ -1507,7 +1493,6 @@ export async function testDropNativeTabOnCounter(t, { at, link = false, known = 
     ...(link ? { data: { 'text/uri-list': dropped } } : { internalData: { 'text/x-moz-text-internal': dropped } }),
     dropEffect: 'link',
   });
-  await t.sleep(1000);
 
   const getResult = async () => (await t.tabs())
     .filter(tab => !!t.nameOf(tab.id) || !existingIds.has(tab.id))
@@ -1585,7 +1570,7 @@ export async function testDragPinnedAndUnpinnedTabs(t, { grab, to, at = 0.5, act
     `);
     t.windowId = source;
   }
-  await t.sleep(500);
+  await t.ready();
   const originals = new Map([...t.ids]);
 
   await drop(t, {
@@ -1596,7 +1581,6 @@ export async function testDragPinnedAndUnpinnedTabs(t, { grab, to, at = 0.5, act
         substance(t, to),
     at,
   });
-  await t.sleep(1000);
 
   const describe = windowId => describeTabs(t, windowId, { originals, groupNames });
   const describeSelection = async () => {
@@ -1653,7 +1637,7 @@ export async function testDropWithGroupRemoved(t, { drag, to, close, during, exp
     await t.api('tabs.update', t.id('E'), { active: true });
     await t.api('tabGroups.update', groupId, { collapsed: true });
   }
-  await t.sleep(500);
+  await t.ready();
   const originals = new Map([...t.ids]);
 
   await t.command('removeGroupOnDragDrop', { groupId, close, during });
@@ -1664,7 +1648,6 @@ export async function testDropWithGroupRemoved(t, { drag, to, close, during, exp
         substance(t, to),
     at: to == 'E' ? 0.1 : 0.5,
   });
-  await t.sleep(1000);
 
   const getResult = async () => [
     await describeTabs(t, t.windowId, { originals, groupNames }),
@@ -1708,12 +1691,11 @@ export async function testDropTabInOwnGroupUngroupedWhileMoving(t, { to }) {
     F index=99
   `, { verify: false });
   const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['D', 'E', 'F']), createProperties: { windowId: t.windowId } });
-  await t.sleep(500);
+  await t.ready();
   const originals = new Map([...t.ids]);
 
   await t.command('removeGroupOnDragDrop', { groupId, during: 'tabs.move' });
   await drop(t, { from: substance(t, 'D'), to: substance(t, to), at: 0.9 });
-  await t.sleep(1000);
 
   const getResult = async () => [
     await describeTabs(t, t.windowId, { originals }),
@@ -1740,7 +1722,7 @@ export async function testDropGroupOnInconsistentGroup(t, { state, to, at, expec
     groupNames.set(await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } }), name);
   }
   const [groupId, draggedGroupId] = [...groupNames.keys()];
-  await t.sleep(500);
+  await t.ready();
   const originals = new Map([...t.ids]);
 
   await t.command('breakGroupOnDragDrop', { groupId, state });
@@ -1749,7 +1731,6 @@ export async function testDropGroupOnInconsistentGroup(t, { state, to, at, expec
     to:   to == 'header' ? `#group-${groupId} tab-item-substance` : substance(t, to),
     at,
   });
-  await t.sleep(1500);
 
   const getResult = async () => [
     await describeTabs(t, t.windowId, { originals, groupNames }),
@@ -1809,7 +1790,7 @@ export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, copy, p
   await t.openTabs('X', { urls: { X: url }, verify: false });
   await t.api('tabs.update', t.id('X'), { active: true, pinned });
   t.windowId = destination;
-  await t.sleep(1000);
+  await t.waitLoaded(); // a tab dragged from the tab bar is found by its URL
 
   const selectors = {
     blank:      '#tabbar',
@@ -1829,7 +1810,6 @@ export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, copy, p
     at,
     atX,
   });
-  await t.sleep(1000);
 
   const originals = bundled ? new Map([...t.ids].filter(([name]) => !['A', 'B', 'C'].includes(name))) : t.ids;
   await assertWindows(t, [
@@ -1907,7 +1887,7 @@ export async function testDropTabOnPinnedTabInSameWindow(t, { native, drag, sele
   await t.api('tabs.update', t.id(drag), { active: true });
   if (selected)
     await t.api('tabs.update', t.id(selected), { highlighted: true, active: false });
-  await t.sleep(500);
+  await t.ready();
   const originals = new Map([...t.ids].filter(([name]) => !['A', 'B', 'C'].includes(name)));
 
   await t.assertDirection(rtl);
@@ -1919,7 +1899,6 @@ export async function testDropTabOnPinnedTabInSameWindow(t, { native, drag, sele
     to: substance(t, 'P'),
     atX,
   });
-  await t.sleep(1000);
 
   await assertWindows(t, [[windowId, expected]], { originals });
 }
@@ -1960,7 +1939,7 @@ export async function testDropNativeTabWithUnknownPinnedState(t) {
     await t.api('tabs.update', t.id(name), { active: true, pinned });
   }
   t.windowId = destination;
-  await t.sleep(1000);
+  await t.waitLoaded(); // the dragged tab is found by its URL
 
   await drop(t, {
     internalData: { 'text/x-moz-text-internal': url },
@@ -1968,7 +1947,6 @@ export async function testDropNativeTabWithUnknownPinnedState(t) {
     to:           substance(t, 'P'),
     atX:          0.45,
   });
-  await t.sleep(1000);
 
   // Which of them is moved is not specified, but it goes after the pinned tab.
   const tabs = await t.tabs();
@@ -1993,7 +1971,7 @@ export async function testDropLinkOnPinnedTab(t, { atX, rtl, indicator, expected
     assert.deepStrictEqual(dropPositions, [`tab:${indicator}`]);
   const link = await t.waitFor(async () => (await t.tabs()).find(tab => tab.url == 'about:blank?L'), tab => !!tab, 5000);
   t.ids.set('L', link.id);
-  await t.sleep(1000);
+  await t.idle();
   assert.strictEqual((await t.tabs()).length, count + 1);
   await assertWindows(t, [[t.windowId, expected]]);
 }
@@ -2021,7 +1999,7 @@ export async function testDropTabOnPinDropArea(t, { drag, sameWindow, copy, expe
     await t.collapse('D'); // to drag the whole tree
   const originals = new Map([...t.ids]);
   t.windowId = destination;
-  await t.sleep(1000);
+  await t.ready();
   const count = (await t.tabs()).length;
 
   await drop(t, {
@@ -2032,7 +2010,7 @@ export async function testDropTabOnPinDropArea(t, { drag, sameWindow, copy, expe
   });
   if (copy)
     await t.waitFor(() => t.tabs(), tabs => tabs.length > count, 5000);
-  await t.sleep(1000);
+  await t.idle();
 
   await assertWindows(t, [
     [destination, expected],
@@ -2089,7 +2067,7 @@ export async function testDropTabGroupOnPinnedTab(t, { sameWindow, faviconize = 
   if (atTop)
     await t.api('tabGroups.move', groupId, { index: 2 });
   const originals = new Map([...t.ids]);
-  await t.sleep(1000);
+  await t.ready();
 
   t.windowId = destination;
   await drop(t, {
@@ -2098,7 +2076,6 @@ export async function testDropTabGroupOnPinnedTab(t, { sameWindow, faviconize = 
     at,
     atX,
   });
-  await t.sleep(1000);
 
   const group = tree ? 'E@G F^E@G' : 'E@G F@G';
   const others = onlyPinned ? '' :
@@ -2141,7 +2118,7 @@ export async function testDropPinnedTabAbovePinnedTabs(t) {
   const others = (await t.tabs()).filter(tab => !tab.pinned).map(tab => tab.id);
   await t.api('tabs.update', t.id('P'), { active: true });
   await t.api('tabs.remove', others);
-  await t.sleep(500);
+  await t.ready();
 
   await drop(t, { from: substance(t, 'N'), to: '#tabbar', at: -0.02 });
 
@@ -2174,7 +2151,7 @@ export async function testDropNativeTabAcrossPrivateBrowsing(t, { fromPrivate, g
   `, { verify: false });
   const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['D', 'E']), createProperties: { windowId: destination } });
   groupNames.set(groupId, 'G');
-  await t.sleep(1000);
+  await t.ready();
 
   const describe = async () => [
     await describeTabs(t, source, { groupNames }),
@@ -2186,7 +2163,6 @@ export async function testDropNativeTabAcrossPrivateBrowsing(t, { fromPrivate, g
     internalData: { 'text/x-moz-text-internal': url },
     dropEffect:   'link',
   });
-  await t.sleep(1500);
 
   assert.deepStrictEqual(await describe(), before);
 }

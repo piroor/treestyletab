@@ -37,4 +37,13 @@ function prepareAddon(destination) {
   inject(path.join(destination, 'background/index.js'), "import './sync-background.js';", "$&\nimport './test-hook.js';");
 }
 
-export { prepareAddon, inject };
+// Lets the test only module know delayed tasks of the pages.
+function trackTimers(destination) {
+  fs.copyFileSync(path.join(import.meta.dirname, 'track-timers.js'), path.join(destination, 'background/test-track-timers.js'));
+  for (const page of ['background/background.html', 'sidebar/sidebar.html']) {
+    // a classic script runs before modules of the page
+    inject(path.join(destination, page), '<script type="module" src="./index.js"></script>', '<script src="/background/test-track-timers.js"></script>\n    $&');
+  }
+}
+
+export { prepareAddon, trackTimers, inject };

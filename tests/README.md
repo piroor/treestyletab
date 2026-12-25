@@ -180,6 +180,14 @@ export async function testPromoteFirstChild(t) {
 
 See `tabs-and-trees/context.js` for available operations and assertions.
 
+Don't wait for a fixed time. Operations and `assertWindows()` of drag and drop
+tests wait for expected states, but a result can be also broken later, like by
+the synchronization of the order of tabs. `t.idle()` waits until TST has no
+delayed task and nothing is changed for a while, so a check after it detects such
+breakages. It is available only in tests of tabs and trees: the copy of the
+addon loads `lib/track-timers.js` to know delayed tasks of the pages.
+`t.ready()` is its shorter version for preparation of tests.
+
 Optionally (also for tests of APIs):
 
 * `testName.configs`, or `configs` exported by the file: configs applied before
