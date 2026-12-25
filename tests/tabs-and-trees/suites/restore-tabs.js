@@ -128,8 +128,8 @@ testCloseTabWhileRestoringClosedSet.params = {
   'the tab restored by the user':            { closed: 'restored by the user' },
   'a tab restored by TST':                   { closed: 'restored by TST' },
   'a tab closed just after restored by TST': { closed: 'restored by TST, at once' },
-  'a tab closed while its unique id is read': { closed: 'restored by TST, while its unique id is read' },
-  'a tab closed while its unique id is read, in the debug mode': { closed: 'restored by TST, while its unique id is read', debug: true },
+  'a tab closed while its id is read':       { closed: 'restored by TST, while its unique id is read' },
+  'closed while its id is read, debugging':  { closed: 'restored by TST, while its unique id is read', debug: true },
 };
 
 // A closed tree must be restored at the same position with the same structure,
