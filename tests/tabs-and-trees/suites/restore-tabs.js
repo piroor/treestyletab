@@ -73,7 +73,10 @@ export async function testRestoreClosedTreeWithoutDuplication(t) {
 // A tab closed while others of the closed set are restored must not cause an
 // error nor keep the sidebar blocked, and must stay closed. Others keep their
 // order.
-export async function testCloseTabWhileRestoringClosedSet(t, { closed }) {
+export async function testCloseTabWhileRestoringClosedSet(t, { closed, debug = false }) {
+  // In the debug mode, errors of APIs are only reported, so a new unique id is
+  // given to a tab closed while its id is read.
+  await t.configure({ debug });
   await openSidebar(t);
   const names = ['A', 'B', 'C', 'D'];
   await t.openTabs(`
@@ -100,6 +103,7 @@ export async function testCloseTabWhileRestoringClosedSet(t, { closed }) {
     done => done,
     10000
   );
+  assert(closedName, 'a tab must be closed');
   // The closed tab not being reopened cannot be waited for.
   await t.sleep(2000);
   await t.settle();
@@ -124,6 +128,8 @@ testCloseTabWhileRestoringClosedSet.params = {
   'the tab restored by the user':            { closed: 'restored by the user' },
   'a tab restored by TST':                   { closed: 'restored by TST' },
   'a tab closed just after restored by TST': { closed: 'restored by TST, at once' },
+  'a tab closed while its unique id is read': { closed: 'restored by TST, while its unique id is read' },
+  'a tab closed while its unique id is read, in the debug mode': { closed: 'restored by TST, while its unique id is read', debug: true },
 };
 
 // A closed tree must be restored at the same position with the same structure,

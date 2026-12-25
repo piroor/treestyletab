@@ -1683,7 +1683,8 @@ async function restoreTab(closedTab, result) {
 
 // Resolves with an item for each tab to be restored: { url, uniqueId, tab }.
 // "tab" is null if the restored tab is closed again, and undefined if it is not
-// restored (yet). "uniqueId" is undefined if the tab is closed before it is read.
+// restored (yet). "uniqueId" is not reliable if the tab is closed before it is
+// read.
 export async function restoreTabs(count) {
   const toBeRestoredTabSessions = (await browser.sessions.getRecentlyClosed({
     maxResults: browser.sessions.MAX_SESSION_RESULTS

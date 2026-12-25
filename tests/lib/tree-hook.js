@@ -610,26 +610,46 @@ export const commands = {
     mDragDropErrors = [];
     mClosedWhileRestoring = null;
     let count = 0;
-    const close = async id => {
-      mClosedWhileRestoring = (await browser.tabs.get(id)).url.split('?')[1];
-      await closeTab(id);
+    // Restored tabs don't have their URLs for a while, so they are identified
+    // by sessions to be restored.
+    const names = new Map((await browser.sessions.getRecentlyClosed()).map(({ tab }) => [tab?.sessionId, tab?.url.split('?')[1]]));
+    const [lastClosedSessionId] = names.keys();
+    let restoredByUser;
+    const close = async (tabId, sessionId) => {
+      mClosedWhileRestoring = names.get(sessionId);
+      await closeTab(tabId);
     };
     stubAPI('sessions.restore', async (args, { original, restore }) => {
-      if (!args.length) // restored by the test
-        return original();
+      if (!args.length) { // restored by the test
+        restoredByUser = original();
+        return restoredByUser;
+      }
       if (count++ == 0) {
         if (closed == 'restored by the user') {
-          await close((await browser.tabs.query({})).find(tab => /\?[A-D]$/.test(tab.url)).id);
+          await close((await restoredByUser).tab.id, lastClosedSessionId);
+          return original();
+        }
+        if (closed == 'restored by TST, while its unique id is read') {
+          stubAPI('sessions.getTabValue', async ([tabId, key], { original, restore }) => {
+            if (key != Constants.kPERSISTENT_ID)
+              return original();
+            restore();
+            await wait(500); // for TST to start waiting for the id
+            await close(tabId, args[0]);
+            return original();
+          });
           return original();
         }
         const result = await original();
         if (closed == 'restored by TST, at once') // before TST reads its unique id
-          await close(result.tab.id);
+          await close(result.tab.id, args[0]);
         else
-          setTimeout(() => close(result.tab.id), 500);
+          setTimeout(() => close(result.tab.id, args[0]), 500);
         return result;
       }
-      restore();
+      // Unique ids of other tabs must not be read before the one to be closed.
+      if (closed != 'restored by TST, while its unique id is read')
+        restore();
       await wait(2000);
       return original();
     });
