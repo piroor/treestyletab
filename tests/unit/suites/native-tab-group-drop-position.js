@@ -128,6 +128,9 @@ testPositionToMoveGroup.parameters = {
   'below the counter':                                     { tabs: BELOW, collapsed: 'P', drop: ['droppedAfter', '+P'], expected: 'after D' },
   'below the active tab of a collapsed group, from below': { tabs: BELOW, collapsed: 'P', drop: ['droppedAfter', 'B'], into: 'P', expected: 'after D' },
   'below the active tab of a collapsed group, from above': { tabs: ABOVE, collapsed: 'P', drop: ['droppedAfter', 'C'], into: 'P', expected: 'after D' },
+  'above the counter, from above':                         { tabs: ABOVE, collapsed: 'P', drop: ['droppedBefore', '+P'], expected: 'after D' },
+  'below the counter, from above':                         { tabs: ABOVE, collapsed: 'P', drop: ['droppedAfter', '+P'], expected: 'after D' },
+  'above a header below a collapsed group':                { tabs: BELOW, collapsed: 'P', drop: ['droppedBefore', '#H'], into: 'P', expected: 'before #H' },
   'below a collapsed group':                               { tabs: BELOW, collapsed: 'P', drop: ['droppedAfter', '#P'], expected: 'after #P' },
   'below a collapsed tree at the end of a group':          {
     tabs: `
@@ -241,6 +244,8 @@ testPositionToMoveGroup.parameters = {
     [`below the first member, from another window with ${size} indices`, { otherWindow, tabs: DESTINATION, drop: ['droppedAfter', 'B'], into: 'P', expected: 'before B' }],
     [`above the last member, from another window with ${size} indices`,  { otherWindow, tabs: DESTINATION, drop: ['droppedBefore', 'C'], into: 'P', expected: 'before B' }],
     [`below the last member, from another window with ${size} indices`,  { otherWindow, tabs: DESTINATION, drop: ['droppedAfter', 'C'], into: 'P', expected: 'after C' }],
+    [`above the counter, from another window with ${size} indices`,      { otherWindow, tabs: DESTINATION, collapsed: 'P', drop: ['droppedBefore', '+P'], expected: 'after C' }],
+    [`below the counter, from another window with ${size} indices`,      { otherWindow, tabs: DESTINATION, collapsed: 'P', drop: ['droppedAfter', '+P'], expected: 'after C' }],
     [`below a child, from another window with ${size} indices`,          { otherWindow, tabs: DESTINATION, drop: ['droppedAfter', 'E'], expected: 'before D' }],
     [`above a child, from another window with ${size} indices`,          { otherWindow, tabs: DESTINATION, drop: ['droppedBefore', 'F'], expected: 'before D' }],
   ])),

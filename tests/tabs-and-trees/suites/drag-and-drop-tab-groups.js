@@ -596,7 +596,9 @@ const EARLIER_TABS = 'X\nY';
 const LATER_TABS = 'S\nT\nU\nV\nW\nZ\nX\nY';
 
 // Dropping a tab group next to another group must not move it away from the
-// position. Only positions in the middle of a group are avoided.
+// position. Only positions in the middle of a group are avoided. All combinations
+// of positions are tested in unit/suites/native-tab-group-drop-position.js, and
+// here is only one case for each kind of the dropped position.
 export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG\nH\nI', split, groups, collapsedTree, activeTab, collapsedGroup, drag = 'G', sourceTabs = LATER_TABS, to, at, expected }) {
   const destination = t.windowId;
   const groupNames = new Map();
@@ -671,23 +673,13 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
   // a group dropped there is placed just below it like on the tab bar of Firefox.
   const collapsed = { collapsedGroup: 'P' };
   const COUNTER_BELOW = { ...collapsed, tabs: 'D\nE\nF\nG\nH\nI\nJ', groups: { P: 'D E F', H: 'G H', G: 'I J' }, expected: 'A B C D@P E@P F@P I@G J@G G@H H@H' };
-  const COUNTER_ABOVE = { ...collapsed, tabs: 'D\nE\nF\nG\nH\nI\nJ', groups: { G: 'D E', P: 'F G H', H: 'I J' }, expected: 'A B C F@P G@P H@P D@G E@G I@H J@H' };
   const COUNTER_OTHER_WINDOW = { ...collapsed, tabs: 'D\nE\nF\nG\nH', groups: { P: 'D E F', H: 'G H' }, expected: 'A B C D@P E@P F@P X@G Y@G G@H H@H' };
   testDropTabGroupNextToAnotherGroup.params = {
     'above the counter, from below':                                { ...COUNTER_BELOW, activeTab: 'E', to: '+', at: 0.1 },
-    'below the counter, from below':                                { ...COUNTER_BELOW, activeTab: 'E', to: '+', at: 0.9 },
-    'above the counter, from above':                                { ...COUNTER_ABOVE, activeTab: 'G', to: '+', at: 0.1 },
-    'below the counter, from above':                                { ...COUNTER_ABOVE, activeTab: 'G', to: '+', at: 0.9 },
-    'above the counter, from another window':                       { ...COUNTER_OTHER_WINDOW, activeTab: 'E', to: '+', at: 0.1 },
     'below the counter, from another window':                       { ...COUNTER_OTHER_WINDOW, activeTab: 'E', to: '+', at: 0.9 },
-    'below the first active tab of a collapsed group, from below':  { ...COUNTER_BELOW, activeTab: 'D', to: 'D', at: 0.9 },
     'below the middle active tab of a collapsed group, from below': { ...COUNTER_BELOW, activeTab: 'E', to: 'E', at: 0.9 },
-    'below the first active tab of a collapsed group, from above':  { ...COUNTER_ABOVE, activeTab: 'F', to: 'F', at: 0.9 },
-    'below the middle active tab of a collapsed group, from above': { ...COUNTER_ABOVE, activeTab: 'G', to: 'G', at: 0.9 },
     'above its own counter':                                        { ...collapsed, groups: PHG, activeTab: 'D', drag: 'P', to: '+', at: 0.1, expected: unmoved },
-    'below its own counter':                                        { ...collapsed, groups: PHG, activeTab: 'D', drag: 'P', to: '+', at: 0.9, expected: unmoved },
     'above a header, from below':                                   { groups: PHG, to: '#H', at: 0.1, expected: betweenPAndH },
-    'above a header, from above':                                   { groups: GPH, to: '#H', at: 0.1, expected: belowP },
     'above a header below a collapsed group':                       { groups: PHG, collapsedGroup: 'P', to: '#H', at: 0.1, expected: betweenPAndH },
     'above its own header':                                         { groups: PHG, drag: 'H', to: '#H', at: 0.1, expected: unmoved },
     'above a header, from another window':                          {
@@ -716,8 +708,6 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
       expected: 'A B C D@P E@P F@P I@G J@G G@H H@H',
     },
     'below the first tab of a group, from below': { groups: PHG, to: 'D', at: 0.9, expected: aboveP },
-    'above the last tab of a group, from below':  { groups: PHG, to: 'E', at: 0.1, expected: aboveP },
-    'below the first tab of a group, from above': { groups: GPH, to: 'F', at: 0.9, expected: belowP },
     'above the last tab of a group, from above':  { groups: GPH, to: 'G', at: 0.1, expected: belowP },
   };
   const otherWindow = { tabs: 'D\nE\nF\nG', groups: { P: 'D E', H: 'F G' } };
@@ -726,19 +716,14 @@ export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG
   const tree = { tabs: 'D\n  E\n  F\nG', groups: {} };
   const aboveTree = 'A B C X@G Y@G D E^D F^D G';
   const merged = { ...otherWindow, to: '#P', at: 0.5, expected: 'A B C D@P E@P X@P Y@P F@H G@H' };
-  for (const [label, sourceTabs] of [['with smaller indices', EARLIER_TABS], ['with larger indices', LATER_TABS]]) {
-    Object.assign(testDropTabGroupNextToAnotherGroup.params, {
-      [`below the first tab of a group, from another window ${label}`]:            { ...otherWindow, sourceTabs, to: 'D', at: 0.9, expected: aboveDestination },
-      [`above the last tab of a group, from another window ${label}`]:             { ...otherWindow, sourceTabs, to: 'E', at: 0.1, expected: aboveDestination },
-      [`above the first tab of a group, from another window ${label}`]:            { ...otherWindow, sourceTabs, to: 'D', at: 0.1, expected: aboveDestination },
-      [`above the active tab of a collapsed group, from another window ${label}`]: {
-        ...collapsedTarget, sourceTabs, to: 'E', at: 0.1, expected: 'A B C X@G Y@G D@P E@P F@P G@H H@H',
-      },
-      [`below a child of a tree, from another window ${label}`]: { ...tree, sourceTabs, to: 'E', at: 0.9, expected: aboveTree },
-      [`above a child of a tree, from another window ${label}`]: { ...tree, sourceTabs, to: 'F', at: 0.1, expected: aboveTree },
-      [`onto a header, from another window ${label}`]:           { ...merged, sourceTabs },
-    });
-  }
+  Object.assign(testDropTabGroupNextToAnotherGroup.params, {
+    'below the first tab of a group, from another window':            { ...otherWindow, to: 'D', at: 0.9, expected: aboveDestination },
+    'above the active tab of a collapsed group, from another window': { ...collapsedTarget, to: 'E', at: 0.1, expected: 'A B C X@G Y@G D@P E@P F@P G@H H@H' },
+    'below a child of a tree, from another window':                   { ...tree, to: 'E', at: 0.9, expected: aboveTree },
+    // merged without the calculation of the position
+    'onto a header, from another window with smaller indices':        { ...merged, sourceTabs: EARLIER_TABS },
+    'onto a header, from another window with larger indices':         merged,
+  });
   Object.assign(testDropTabGroupNextToAnotherGroup.params, {
     'below a child of a tree, from below': {
       tabs:     'D\n  E\n  F\nG\nH',
