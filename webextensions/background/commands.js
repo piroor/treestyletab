@@ -1005,11 +1005,6 @@ async function moveTabsWithStructure(tabs, params = {}) {
   if (!movedTabs.length)
     return [];
 
-  let movedRoots = params.import ? [] : Tab.collectRootTabs(movedTabs);
-
-  const movedWholeTree = Tree.getWholeTree(movedRoots);
-  log('=> movedTabs: ', () => ['moved', movedTabs.map(dumpTab).join(' / '), 'whole', movedWholeTree.map(dumpTab).join(' / ')]);
-
   if (!params.duplicate) {
     const movedTabsSet = new Set(movedTabs);
     while (movedTabsSet.has(params.insertBefore)) {
@@ -1030,105 +1025,24 @@ async function moveTabsWithStructure(tabs, params = {}) {
   if (isAcrossPrivateBrowsing(movedTabs, destinationWindowId))
     return [];
 
-  // Tabs are placed in the given order, so relations which would break the tree
-  // in that order are not included in the structure. Tabs losing their parent
-  // among moved ones need to be detached from it even if the whole tree is moved.
-  const structure = params.import ? null : TreeBehavior.getTreeStructureFromTabs(movedTabs, { onlyValidInOrder: true });
-  const isBreakingTree = !params.import && movedTabs.some((tab, index) =>
-    structure[index].parent == TreeBehavior.STRUCTURE_NO_PARENT && movedTabs.includes(tab.$TST.parent));
-  if (!params.import &&
-      (movedWholeTree.length != movedTabs.length ||
-       isBreakingTree)) {
-    log('=> partially moved or reordered');
-    if (!params.duplicate) {
-      // Detaching breaks relations of moved tabs via left ones, so the structure
-      // got before that is applied again.
-      await Tree.detachTabsFromTree(movedTabs, {
-        insertBefore: params.insertBefore,
-        insertAfter:  params.insertAfter,
-        partial:      true,
-        broadcast:    params.broadcast,
-      });
-      await Tree.applyTreeStructureToTabs(movedTabs, structure, {
-        broadcast: params.broadcast,
-      });
-      movedRoots = Tab.collectRootTabs(movedTabs);
-      // Left tabs can lose the collapsed ancestor which hid them.
-      for (const tab of movedWholeTree) {
-        if (!movedTabs.includes(tab) &&
-            tab.$TST?.collapsed &&
-            !tab.$TST.ancestors.some(ancestor => ancestor.$TST.subtreeCollapsed))
-          await Tree.collapseExpandTabAndSubtree(tab, {
-            collapsed: false,
-            broadcast: !!params.broadcast,
-          });
-      }
-    }
-  }
-
   if (params.import) {
-    const win = TabsStore.windows.get(destinationWindowId);
-    const initialIndex = params.insertBefore ? params.insertBefore.index :
-      params.insertAfter ? params.insertAfter.index + 1 :
-        win.tabs.size;
-    win.toBeOpenedOrphanTabs += tabs.length;
-    movedTabs = [];
-    let index = 0;
-    const failedIndices = new Set();
-    for (const [position, tab] of tabs.entries()) {
-      let importedTab;
-      const createParams = {
-        url:      tab.url,
-        windowId: destinationWindowId,
-        index:    initialIndex + index,
-        active:   index == 0
-      };
-      try {
-        importedTab = await browser.tabs.create(createParams);
-      }
-      catch(error) {
-        console.log(error);
-      }
-      try {
-        if (!importedTab)
-          importedTab = await browser.tabs.create({
-            ...createParams,
-            url: `about:blank?${tab.url}`
-          });
-      }
-      catch(error) {
-        console.error(`moveTabsWithStructure: failed to import a tab ${tab.url}: ${error}`);
-        win.forgetExpectedTabs(1, ['toBeOpenedOrphanTabs']);
-        failedIndices.add(position);
-        continue;
-      }
-      movedTabs.push(importedTab);
-      index++;
-    }
+    movedTabs = await importTabs(tabs, { ...params, destinationWindowId });
     if (movedTabs.length == 0)
       return [];
-    await wait(100); // wait for all imported tabs are tracked
-    movedTabs = movedTabs.map(tab => Tab.get(tab.id));
-    await params.pinOrUnpinNewTabs?.(movedTabs);
-    await Tree.applyTreeStructureToTabs(movedTabs, TreeBehavior.removeItemsFromTreeStructure(params.structure, position => failedIndices.has(position)), {
-      broadcast: true
-    });
-    movedRoots = Tab.collectRootTabs(movedTabs);
-    for (const tab of movedTabs) {
-      tryRevokeObjectURL(tab.url);
-    }
   }
-  else if (params.duplicate ||
-           windowId != destinationWindowId) {
-    movedTabs = await Tree.moveTabs(movedTabs, {
-      destinationWindowId,
-      duplicate:    params.duplicate,
-      onDuplicated: params.pinOrUnpinNewTabs,
-      insertBefore: params.insertBefore,
-      insertAfter:  params.insertAfter,
-      broadcast:    params.broadcast,
-    });
-    movedRoots = Tab.collectRootTabs(movedTabs);
+  else {
+    if (!params.duplicate)
+      await separateTabsFromTree(movedTabs, params);
+    if (params.duplicate ||
+        windowId != destinationWindowId)
+      movedTabs = await Tree.moveTabs(movedTabs, {
+        destinationWindowId,
+        duplicate:    params.duplicate,
+        onDuplicated: params.pinOrUnpinNewTabs,
+        insertBefore: params.insertBefore,
+        insertAfter:  params.insertAfter,
+        broadcast:    params.broadcast,
+      });
   }
 
   await params.onTabsCreated?.(movedTabs);
@@ -1138,8 +1052,9 @@ async function moveTabsWithStructure(tabs, params = {}) {
     movedTabs = movedTabs.filter(TabsStore.ensureLivingItem);
     if (!movedTabs.length)
       return [];
-    movedRoots = Tab.collectRootTabs(movedTabs);
   }
+
+  const movedRoots = Tab.collectRootTabs(movedTabs);
 
   // Tabs referred to place tabs can be closed while waiting.
   const attachTo = TabsStore.ensureLivingItem(params.attachTo);
@@ -1188,31 +1103,6 @@ async function moveTabsWithStructure(tabs, params = {}) {
   else
     log('=> already placed at expected position');
 
-  /*
-  const treeStructure = getTreeStructureFromTabs(movedTabs);
-
-  const newTabs;
-  const replacedGroupTabs = Tab.doAndGetNewTabs(() => {
-    newTabs = moveTabsInternal(movedTabs, {
-      duplicate:    params.duplicate,
-      insertBefore: params.insertBefore,
-      insertAfter:  params.insertAfter
-    });
-  }, windowId);
-  log('=> opened group tabs: ', replacedGroupTabs);
-  params.draggedTab.ownerDocument.defaultView.setTimeout(() => {
-    if (!TabsStore.ensureLivingItem(tab)) // it was removed while waiting
-      return;
-    log('closing needless group tabs');
-    replacedGroupTabs.reverse().forEach(function(tab) {
-      log(' check: ', tab.label+'('+tab.index+') '+getLoadingURI(tab));
-      if (tab.$TST.isGroupTab &&
-        !tab.$TST.hasChild)
-        removeTab(tab);
-    }, this);
-  }, 0);
-  */
-
   if (shouldExpand) {
     log('=> expand dropped tabs');
     // Collapsed tabs may be moved to the root level,
@@ -1230,6 +1120,97 @@ async function moveTabsWithStructure(tabs, params = {}) {
   log('=> finished');
 
   return movedTabs;
+}
+
+// Detaches moved tabs from their tree with keeping relations among them, if only
+// a part of the tree is moved or their order is changed.
+async function separateTabsFromTree(movedTabs, { insertBefore, insertAfter, broadcast }) {
+  const movedWholeTree = Tree.getWholeTree(Tab.collectRootTabs(movedTabs));
+  log('=> movedTabs: ', () => ['moved', movedTabs.map(dumpTab).join(' / '), 'whole', movedWholeTree.map(dumpTab).join(' / ')]);
+
+  // Tabs are placed in the given order, so relations which would break the tree
+  // in that order are not included in the structure. Tabs losing their parent
+  // among moved ones need to be detached from it even if the whole tree is moved.
+  const structure = TreeBehavior.getTreeStructureFromTabs(movedTabs, { onlyValidInOrder: true });
+  const isBreakingTree = movedTabs.some((tab, index) =>
+    structure[index].parent == TreeBehavior.STRUCTURE_NO_PARENT && movedTabs.includes(tab.$TST.parent));
+  if (movedWholeTree.length == movedTabs.length &&
+      !isBreakingTree)
+    return;
+
+  log('=> partially moved or reordered');
+  // Detaching breaks relations of moved tabs via left ones, so the structure
+  // got before that is applied again.
+  await Tree.detachTabsFromTree(movedTabs, {
+    insertBefore,
+    insertAfter,
+    partial: true,
+    broadcast,
+  });
+  await Tree.applyTreeStructureToTabs(movedTabs, structure, { broadcast });
+  // Left tabs can lose the collapsed ancestor which hid them.
+  for (const tab of movedWholeTree) {
+    if (!movedTabs.includes(tab) &&
+        tab.$TST?.collapsed &&
+        !tab.$TST.ancestors.some(ancestor => ancestor.$TST.subtreeCollapsed))
+      await Tree.collapseExpandTabAndSubtree(tab, {
+        collapsed: false,
+        broadcast: !!broadcast,
+      });
+  }
+}
+
+// Opens tabs of another profile again, with their tree structure.
+async function importTabs(tabs, { destinationWindowId, insertBefore, insertAfter, structure, pinOrUnpinNewTabs }) {
+  const win = TabsStore.windows.get(destinationWindowId);
+  const initialIndex = insertBefore ? insertBefore.index :
+    insertAfter ? insertAfter.index + 1 :
+      win.tabs.size;
+  win.toBeOpenedOrphanTabs += tabs.length;
+  let importedTabs = [];
+  const failedIndices = new Set();
+  for (const [position, tab] of tabs.entries()) {
+    let importedTab;
+    const createParams = {
+      url:      tab.url,
+      windowId: destinationWindowId,
+      index:    initialIndex + importedTabs.length,
+      active:   importedTabs.length == 0
+    };
+    try {
+      importedTab = await browser.tabs.create(createParams);
+    }
+    catch(error) {
+      console.log(error);
+    }
+    try {
+      if (!importedTab)
+        importedTab = await browser.tabs.create({
+          ...createParams,
+          url: `about:blank?${tab.url}`
+        });
+    }
+    catch(error) {
+      console.error(`importTabs: failed to import a tab ${tab.url}: ${error}`);
+      win.forgetExpectedTabs(1, ['toBeOpenedOrphanTabs']);
+      failedIndices.add(position);
+      continue;
+    }
+    importedTabs.push(importedTab);
+  }
+  if (importedTabs.length == 0)
+    return [];
+
+  await wait(100); // wait for all imported tabs are tracked
+  importedTabs = importedTabs.map(tab => Tab.get(tab.id));
+  await pinOrUnpinNewTabs?.(importedTabs);
+  await Tree.applyTreeStructureToTabs(importedTabs, TreeBehavior.removeItemsFromTreeStructure(structure, position => failedIndices.has(position)), {
+    broadcast: true
+  });
+  for (const tab of importedTabs) {
+    tryRevokeObjectURL(tab.url);
+  }
+  return importedTabs;
 }
 
 async function attachTabsWithStructure(tabs, parent, options = {}) {
