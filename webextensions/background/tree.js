@@ -925,7 +925,7 @@ export async function behaveAutoAttachedTab(
           // If it is already updated to the new tab, the tab is placed by Firefox
           // based on the actual last related tab. We just need to place it out
           // of trees of siblings.
-          insertAt:    lastRelatedTab == tab ?
+          insertAt: lastRelatedTab == tab ?
             Constants.kINSERT_NEAREST :
             Constants.kINSERT_NEXT_TO_LAST_RELATED_TAB,
           lastRelatedTab,

@@ -143,7 +143,7 @@ testOpenNextToLastRelatedTabWithTree.params = {
       Z
     `,
     withoutChild: true,
-    expected: `
+    expected:     `
       A
         X
         Y
@@ -158,7 +158,7 @@ testOpenNextToLastRelatedTabWithTree.params = {
       Z
     `,
     moveToTop: true,
-    expected: `
+    expected:  `
       X
       A
         Y
@@ -168,13 +168,13 @@ testOpenNextToLastRelatedTabWithTree.params = {
   },
   'from a pinned tab': {
     pinned: true,
-    tree: `
+    tree:   `
       P pinned
       A
         B
       Z
     `,
-    moveTo: 'A',
+    moveTo:   'A',
     expected: `
       P
       A
