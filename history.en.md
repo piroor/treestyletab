@@ -2,59 +2,26 @@
 
  - trunk/HEAD
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
-   * Fix that a closed tree could be restored with a broken structure, when it was restored together by restoring one of its tabs, and that its first tab was not activated then.
-   * Fix that a failure to open a tab (like in a removed container, or with a URL Firefox does not allow) broke the following operations, like tabs opened next ignoring their openers, or restoration or grouping stopping halfway. Now an error is printed on the error console, and the state is recovered as if opening of the failed tab was never requested.
-   * Fix that Tree Style Tab kept trying to move tabs forever, when their order could not be applied to the tab bar of Firefox (like after a pinned tab was unpinned just after it was moved). Now it gives up after some retries with an error on the error console, and follows the order of the tab bar.
-   * Fix that the rest of closed tabs were not restored in their tree, when one of them was closed while they were being restored together.
-   * Fix that a tab you closed while closed tabs were being restored together was opened again.
-   * Fix that some tabs could stay hidden without any collapsed parent tab, after some members of a collapsed tree were moved without others.
-   * Fix that the tree could stay not fixed up, when a tab was moved by others to the same position where Tree Style Tab had moved it before.
-   * Fix that a split view could be placed at a wrong position and the tree could stay not fixed up later, after Tree Style Tab moved it forward or moved other tabs into it.
-   * Fix that the tree could be broken after multiple tabs were moved together in the window, because the moves were treated as ones by others.
-   * Fix that nothing happened when a tab group was dropped on a pinned tab. Like on Firefox, it is now moved to the top of unpinned tabs.
-   * Fix that preview images on the options page were shown at wrong positions in right-to-left languages.
-   * Fix that trees on group tabs could not be scrolled with the mouse wheel in right-to-left languages.
-   * Fix that images of themes for the other side of the window were used for the sidebar in right-to-left languages.
-   * Fix that images of themes for the other side of the window could be used with the "auto" position of the sidebar, and they were not updated on changes of the position until reloading.
-   * Fix that contents put over tabs by other addons or custom styles could be placed at wrong positions after the position of the sidebar was changed, until the sidebar was reloaded.
-   * Fix that the appearance of the sidebar was broken after "Keep appearance for Regular Side" was chosen in the confirmation about the position of the sidebar.
-   * Fix that the area of the scrollbar, which shows the hidden scrollbar and shifts tabs for it, was at the opposite side of the sidebar in right-to-left languages.
-   * Fix that shortcuts to collapse or expand trees with left and right keys (like Alt+Shift+Left) worked in the opposite direction in right-to-left languages.
-   * Fix that tabs were duplicated when closed tabs were restored together, like by restoring one tab of a closed tree.
-   * Fix that opening of a tab by TST stayed unfinished, when the tab was closed just after it was created.
-   * Fix that a tab opened by others just after TST opened a tab could be placed ignoring its opener, and that the next opened tab could be treated so also after a tab was closed immediately after it was opened.
-   * Fix that opening of tabs by TST could stay unfinished, when tabs were moved again just after another move, and that the order of tabs could be no longer synchronized after a failure.
-   * Fix that the sidebar could stay blocked after closed tabs were restored, like when a new tab was opened at the same time.
-   * Fix that tabs could be no longer reloaded by commands like "Reload Tree", after tabs were closed while being reloaded or waiting for it.
-   * Fix that parent-child relations between tabs could be lost, when some members of a tree were operated without others (like moving, copying or grouping selected tabs). Now each of them becomes a child of its nearest ancestor among them.
-   * Fix that multiple tabs duplicated or reopened in a container were placed in reverse order, when they are configured to be placed as siblings.
-   * Fix that the focus was moved to the opposite direction by left and right arrow keys on buttons of dialogs, on macOS and Linux.
-   * Fix that context menus and submenus were placed at wrong positions around edges of the sidebar in right-to-left languages, like a submenu covering its parent menu.
-   * Fix that the next opened tab could be placed at a wrong position, after a closed parent tab was replaced with a group tab.
-   * Fix that an empty tab was left in the new window, when only inactive tabs were moved or duplicated into a new window.
-   * Fix that openers of tabs opened next were ignored, after tabs failed to be duplicated or moved to another window. Also fix that the tree was not fixed up, when the original tab was moved to the window after it was duplicated there.
-   * Fix that a pinned tab was not moved, when it was dropped onto the middle of another pinned tab with a bundled group tab. It is now moved before or after the pinned tab. Tabs dragged from the tab bar of Firefox to the middle of a pinned tab are also placed by the drop position, like ones dragged in the sidebar.
-   * Fix that tabs newly created in the area of pinned tabs were not pinned: copies of pinned tabs made by dragging with the Ctrl key (the Command key on macOS), which were even left in the source window when dragged from another window, and tabs dragged from another profile.
-   * Fix that a pinned tab was unpinned, when it was dropped above pinned tabs in a window without visible unpinned tabs (a tab of another window was not even moved), or when a pinned tab of another window was dropped into the area to pin tabs.
-   * Fix that a tab was modified without being moved, when it was dragged from the tab bar of Firefox to the sidebar of a window of the other kind (private or not): a tab dropped on a group header was removed from its group, and a pinned tab dropped on a tab in a group was unpinned.
-   * Fix that both pinned and unpinned tabs could be moved together by dragging selected tabs. Now only tabs of the same kind as the grabbed one are dragged and others are unselected, like on Firefox.
-   * Fix that a tab dragged from the tab bar of Firefox to the sidebar was opened as a new tab instead of being moved, when its URL has a port number. Also a tab of another port is no longer moved for a URL without a port number.
-   * Fix that a pinned tab dragged from the tab bar of Firefox was not moved out of the area of pinned tabs, and a tab dragged into the area was not pinned.
-   * Fix that a tab group of another window dropped into the middle of a tab group or a tree could be placed either above or below it.
-   * Fix that a tab group could be moved to a distant position or not moved at all, when it was dropped on the boundary with another tab group (like the top edge of a group header, the bottom edge of the last tab of a group, or the "+N" item of a collapsed group).
-   * Fix that moving a tab group on the tab bar was ignored after the group was dropped on its own header in the sidebar.
-   * Fix that the dropped tab was removed from the tab group created by dropping it onto another tab, when the next tab was in another group.
-   * Fix that tabs dropped on a blank area of the sidebar next to a tab group could be put into the group or a new group, or not moved from another window.
-   * Fix that a tree moved from another window into the area of pinned tabs could keep parent-child relations among the pinned tabs.
-   * Fix that copying tabs by dragging with the Ctrl key (the Command key on macOS) into or out of the area of pinned tabs pinned or unpinned the original tabs.
-   * Fix that copying tabs by dragging with the Ctrl key (the Command key on macOS) into or out of a tab group also moved the original tabs into or out of the group.
-   * Fix that nothing happened when a tab group was dropped on a blank area of the sidebar.
-   * Fix that tabs could be misordered or moved into wrong tab groups, when a tab group containing trees was moved to another window. (regression at 4.4.10) ([#4012](https://github.com/piroor/treestyletab/issues/4012))
-   * Fix that the sidebar of the source window stayed blocked, when a tree was dragged from another window and dropped into a tab group (the tree could also be lost), or a tree in a tab group was dropped out of any group in another window. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
-   * Fix that dropping tabs could do nothing or stop halfway, when one of the related tabs or tab groups was closed or ungrouped while they were being dragged or dropped.
-   * API: Fix that `move-to-start` and `move-to-end` APIs could make a broken tree, when a child tab was given before its parent or separated from it by other tabs. Now such a child is detached from the parent.
+   * Move only tabs of the same kind as the grabbed one, when both pinned and unpinned tabs are selected and dragged, like on Firefox.
+   * Move a tab group to the top of unpinned tabs, when it is dropped on a pinned tab, like on Firefox.
+   * Keep the original tree structure and activate the first tab, when multiple closed tabs (like a closed tree) are restored together.
+   * Keep parent-child relations when some members of a tree are moved, duplicated, grouped, and so on without others: each of them becomes a child of its nearest ancestor among them.
+   * Keep the tree and the order of tabs correctly after multiple tabs or a split view are moved.
+   * Place newly opened or duplicated tabs based on their openers and your configurations.
+   * Continue to work normally even after a tab fails to be opened or is closed in the middle of an operation. An error is now printed on the error console when a tab cannot be opened.
+   * Don't leave an empty tab in the new window, when only inactive tabs are moved or duplicated into a new window.
+   * Move tabs to the dropped position and pin or unpin them based on it, when they are dragged and dropped into, out of, or within the area of pinned tabs.
+   * Keep the pinned state and the tab group of the original tabs, when tabs are copied by dragging with the Ctrl key (the Command key on macOS).
+   * Move tabs and tab groups to the dropped position correctly, when a tab group is dragged or tabs are dropped near a tab group.
+   * Keep the order of tabs and their tab groups, when a tab group containing trees is moved to another window. (regression at 4.4.10) ([#4012](https://github.com/piroor/treestyletab/issues/4012))
+   * Keep the tree structure and the sidebar operable, when a tree is dragged into or out of a tab group across windows. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
+   * Move tabs dragged from the tab bar of Firefox to the sidebar when they can be identified certainly, and keep their states of pinning and tab groups correctly.
+   * Show images of themes and the sidebar correctly, regardless of the configuration of the sidebar position.
+   * Fix various wrong behaviors in right-to-left languages, around positions of contents, images of themes, menus, scrolling, and shortcuts with left and right keys.
+   * Move the focus in the direction of the pressed left or right arrow key on buttons of dialogs, on macOS and Linux.
+   * API: Don't make a broken tree with `move-to-start` and `move-to-end` APIs, when a child tab is given before its parent or separated from it by other tabs. Now such a child is detached from the parent.
    * API: Fix the order of tabs returned by `reopen-in-container`, which was reversed.
-   * API: Fix `get-tree-structure` for tabs given without some of their ancestors: each of them is now reported as a child of its nearest given ancestor, instead of a tab without parent.
+   * API: Report each tab as a child of its nearest given ancestor instead of a tab without parent, when `get-tree-structure` is called for tabs without some of their ancestors.
  - 4.5.2 (2026.12.21)
    * Follow the latest Firefox for the appearance of tabs and related elements with the Nova style.
    * Follow the latest Firefox for the look of the badge on the sound button of pinned tabs (playing, muted and blocked states) and the icon of sticky tabs, with the Proton, Photon and Sidebar styles.
