@@ -458,7 +458,7 @@ export function getTreeStructureFromTabs(tabs, { full, keepParentOfRootTabs, onl
   });
   if (onlyValidInOrder)
     parents = dropRelationsBreakingOrder(parents);
-  return cleanUpTreeStructureArray(parents, STRUCTURE_NO_PARENT).map((parentIndex, index) => {
+  return cleanUpTreeStructureArray(parents).map((parentIndex, index) => {
     if (parentIndex == STRUCTURE_NO_PARENT &&
         keepParentOfRootTabs)
       parentIndex = STRUCTURE_KEEP_PARENT;
@@ -479,24 +479,16 @@ export function getTreeStructureFromTabs(tabs, { full, keepParentOfRootTabs, onl
     return item;
   });
 }
-function cleanUpTreeStructureArray(treeStructure, defaultParent) {
-  let offset = 0;
-  treeStructure = treeStructure
-    .map((position, index) => {
-      return (position == index) ? STRUCTURE_NO_PARENT : position ;
-    })
-    .map((position, index) => {
-      if (position == STRUCTURE_NO_PARENT) {
-        offset = index;
-        return position;
-      }
-      return position - offset;
-    });
-
-  /* The final step, this validates all of values.
-     Smaller than STRUCTURE_NO_PARENT is invalid, so it becomes to STRUCTURE_NO_PARENT. */
-  treeStructure = treeStructure.map(index => {
-    return index < STRUCTURE_NO_PARENT ? defaultParent : index ;
+// Converts positions of parents in the given array to ones in each tree.
+function cleanUpTreeStructureArray(treeStructure) {
+  let offset = 0; // position of the root of the current tree
+  return treeStructure.map((position, index) => {
+    // A parent before the root of the current tree cannot be pointed, so the
+    // item also becomes a root.
+    if (position < offset || position == index) {
+      offset = index;
+      return STRUCTURE_NO_PARENT;
+    }
+    return position - offset;
   });
-  return treeStructure;
 }
