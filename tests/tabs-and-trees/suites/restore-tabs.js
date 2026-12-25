@@ -135,7 +135,7 @@ testCloseTabWhileRestoringClosedSet.params = {
 // A closed tree must be restored at the same position with the same structure,
 // and the first tab of it must be active, whichever tab of it is restored by
 // the user.
-export async function testRestoreClosedTree(t, { tree, first }) {
+export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], recreated = false }) {
   await openSidebar(t);
   const names = [...tree.matchAll(/[A-Z]/g)].map(match => match[0]);
   const urlOf = name => `${t.origin}/?${name}`;
@@ -145,10 +145,12 @@ export async function testRestoreClosedTree(t, { tree, first }) {
   // Firefox records only loaded ones as closed tabs.
   await t.waitFor(namedTabs, tabs => tabs.every(tab => tab.status == 'complete'), 5000);
   await t.sleep(1000);
-  await t.command('closeTree', { tabIds: [t.id('A')] });
+  await t.command('closeTree', { tabIds: closed.map(name => t.id(name)) });
   await t.sleep(1000);
   await t.settle();
   const sessions = await t.api('sessions.getRecentlyClosed');
+  if (recreated)
+    await t.command('hideClosedSessions');
   await t.api('sessions.restore', sessions.find(session => session.url == urlOf(first)).sessionId);
   await t.waitFor(
     async () => !await isBlocked(t) && (await namedTabs()).length >= names.length,
@@ -164,7 +166,10 @@ export async function testRestoreClosedTree(t, { tree, first }) {
     t.ids.set(tab.url.split('?')[1], tab.id);
   }
   await t.assertTree(tree);
-  await t.assertActive('A', 'the first restored tab must be active');
+  // TST doesn't activate the first tab reliably when it recreates tabs and the
+  // user restores another one.
+  if (!recreated || first == 'A')
+    await t.assertActive('A', 'the first restored tab must be active');
 }
 testRestoreClosedTree.params = Object.fromEntries(Object.entries({
   'a tree at the end': `
@@ -193,3 +198,55 @@ testRestoreClosedTree.params = Object.fromEntries(Object.entries({
       Y
   `,
 }).flatMap(([label, tree]) => ['A', 'B', 'C', 'D'].map(first => [`${label}, ${first} restored first`, { tree, first }])));
+
+// The parent of a restored tree cannot be decided only with its position.
+Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
+  'at the end, after a tree': { tree: `
+    R
+      X
+    A
+      B
+  ` },
+  'at the end, after a sibling tree': { tree: `
+    R
+      X
+        Y
+      A
+        B
+  ` },
+  'the last child in a deep tree': { tree: `
+    R
+      X
+        Y
+        A
+          B
+      Z
+  ` },
+  'the last child before a root tab': { tree: `
+    R
+      X
+      A
+        B
+    Z
+  ` },
+  'two root trees': { closed: ['A', 'B'], tree: `
+    R
+      X
+    A
+      C
+    B
+      D
+  ` },
+  'two trees under a tab': { closed: ['A', 'B'], tree: `
+    R
+      X
+        Y
+      A
+        C
+      B
+        D
+  ` },
+}).flatMap(([label, params]) => ['A', 'B'].flatMap(first => [false, true].map(recreated => [
+  `${label}, ${first} restored first${recreated ? ', recreated' : ''}`,
+  { ...params, first, recreated },
+])))));

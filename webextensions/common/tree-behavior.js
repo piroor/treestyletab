@@ -473,6 +473,8 @@ export function getTreeStructureFromTabs(tabs, { full, keepParentOfRootTabs, onl
       item.url    = tab.url;
       item.pinned = tab.pinned;
       item.originalId = tab.id;
+      // nearest first
+      item.ancestors = tab.$TST.ancestors.map(ancestor => ancestor.$TST.uniqueId.id);
     }
     return item;
   });

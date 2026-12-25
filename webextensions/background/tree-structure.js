@@ -844,27 +844,31 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
 
   const rootTabs = restoredTabs.filter((tab, index) => TabsStore.ensureLivingItem(tab) && (structure[index].parent == TreeBehavior.STRUCTURE_KEEP_PARENT || structure[index].parent == TreeBehavior.STRUCTURE_NO_PARENT));
   log(`tryRestoreClosedSetFor: rootTabs, restoredTabs = `, rootTabs, restoredTabs);
-  // Restored tabs are placed together, so all of the root tabs have the same
-  // parent. All of the restored tabs need to be given to calculate it, otherwise
-  // the last descendant of them can be treated as the preceding tab.
+  // The position of restored tabs doesn't decide their parent uniquely, so it is
+  // chosen from their recorded ancestors. To keep trees unsplit, it must be the
+  // preceding tab or one of its ancestors, up to the parent of the following tab.
   const livingTabs = restoredTabs.filter(TabsStore.ensureLivingItem);
-  const referenceTabs = TreeBehavior.calculateReferenceItemsFromInsertionPosition(livingTabs, {
-    context:      Constants.kINSERTION_CONTEXT_MOVED,
-    insertAfter:  livingTabs[0]?.$TST.previousTab,
-    insertBefore: livingTabs[livingTabs.length - 1]?.$TST.nextTab
-  });
-  log(`tryRestoreClosedSetFor: referenceTabs => `, referenceTabs);
-  if (referenceTabs.parent)
-    await TreeTransaction.run(async () => {
-      for (const rootTab of rootTabs) {
-        await Tree.attachTabTo(rootTab, referenceTabs.parent, {
-          dontExpand:  true,
-          insertAfter: referenceTabs.insertAfter,
-          dontMove:    true,
-          broadcast:   true
+  const prevTab = livingTabs[0]?.$TST.previousTab;
+  const lowestParent = livingTabs[livingTabs.length - 1]?.$TST.nextTab?.$TST.parent;
+  const candidates = prevTab ? [prevTab, ...prevTab.$TST.ancestors] : [];
+  if (lowestParent)
+    candidates.splice(candidates.indexOf(lowestParent) + 1);
+  const candidatesById = new Map(candidates.map(candidate => [candidate.$TST.uniqueId.id, candidate]));
+  await TreeTransaction.run(async () => {
+    for (const rootTab of rootTabs) {
+      const { ancestors } = structure[restoredTabs.indexOf(rootTab)];
+      const parent = candidatesById.get(ancestors.find(id => candidatesById.has(id))) || lowestParent;
+      log('tryRestoreClosedSetFor: parent of ', rootTab, parent);
+      if (parent)
+        await Tree.attachTabTo(rootTab, parent, {
+          dontExpand: true,
+          dontMove:   true,
+          broadcast:  true
         });
-      }
-    });
+      else if (rootTab.$TST.parent)
+        await Tree.detachTab(rootTab, { broadcast: true });
+    }
+  });
 
   await Tree.applyTreeStructureToTabs(
     restoredTabs,

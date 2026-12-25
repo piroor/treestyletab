@@ -244,6 +244,16 @@ export const commands = {
       throw new Error('failure for a test');
     });
   },
+  // TST recreates closed tabs when the sessions API does not know all of them.
+  async hideClosedSessions() {
+    stubAPI('sessions.getRecentlyClosed', async (_args, { original, restore }) => {
+      if (!new Error().stack.includes('tree-structure.js'))
+        return original();
+      restore();
+      return [];
+    });
+  },
+
   // Like Firefox skipping moves which cannot be done, without any error.
   async ignoreTabMoves() {
     stubAPI('tabs.move', async () => []);
