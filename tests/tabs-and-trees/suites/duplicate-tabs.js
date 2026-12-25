@@ -11,16 +11,18 @@ const NAMES = ['P', 'Q', 'S', 'A', 'B', 'C'];
 
 // Tabs are listed in the order of the tab bar: "*" is a pinned tab, "'" is a
 // copy, and "<A" is a child of "A".
-export async function testDuplicateSelectedTabs(t, { selected, expected, behavior, collapsed }) {
+export async function testDuplicateSelectedTabs(t, { selected, expected, behavior, insertAt, collapsed, deep }) {
   if (behavior)
     await t.configure({ autoAttachOnDuplicated: t.k[behavior] });
+  if (insertAt)
+    await t.configure({ insertNewChildAt: t.k[insertAt] });
   await t.openTabs(`
     P pinned
     Q pinned
     S pinned
     A
       B
-    C
+    ${deep ? '    ' : ''}C
   `, { verify: false, urls: Object.fromEntries(NAMES.map(name => [name, `${t.origin}/?${name}`])) });
   if (collapsed)
     await t.collapse('A');
@@ -58,8 +60,19 @@ testDuplicateSelectedTabs.params = {
   'a pinned tab and a root':              { selected: ['P', 'C'],      expected: "P* Q* S* A B<A C P' C'" },
   'a parent':                             { selected: ['A'],           expected: "P* Q* S* A B<A A' C" },
   'a parent and a root':                  { selected: ['A', 'C'],      expected: "P* Q* S* A B<A C A' C'" },
-  // copies are siblings of the last selected tab, a child
-  'a tree':                               { selected: ['A', 'B'],      expected: "P* Q* S* A B<A A'<A B'<A C" },
+  // copies keep relations of them, and only roots of them are placed based on the behavior
+  'a tree':                               { selected: ['A', 'B'],      expected: "P* Q* S* A B<A A' B'<A' C" },
+  'a pinned tab and a tree':              { selected: ['P', 'A', 'B'], expected: "P* Q* S* A B<A P' A' B'<A' C" },
+  'a tree and a root':                    { selected: ['A', 'B', 'C'], expected: "P* Q* S* A B<A C A' B'<A' C'" },
+  'a root and its grandchild':            { selected: ['A', 'C'],      expected: "P* Q* S* A B<A C<B A' C'<A'", deep: true },
+  'a subtree':                            { selected: ['B', 'C'],      expected: "P* Q* S* A B<A C<B B'<A C'<B'", deep: true },
+  'a tree as a child':                    { selected: ['A', 'B'],      expected: "P* Q* S* A B<A A'<A B'<A' C", behavior: 'kNEWTAB_OPEN_AS_CHILD' },
+  'a tree as the first child':            { selected: ['A', 'B'],      expected: "P* Q* S* A A'<A B'<A' B<A C", behavior: 'kNEWTAB_OPEN_AS_CHILD_TOP' },
+  'roots as the first children':          { selected: ['A', 'C'],      expected: "P* Q* S* A A'<A C'<A B<A C", behavior: 'kNEWTAB_OPEN_AS_CHILD_TOP' },
+  'a tree as a sibling':                  { selected: ['A', 'B'],      expected: "P* Q* S* A B<A C A' B'<A'", behavior: 'kNEWTAB_OPEN_AS_SIBLING' },
+  'a subtree as a sibling at the top':    { selected: ['B', 'C'],      expected: "P* Q* S* A B'<A C'<B' B<A C<B", deep: true, behavior: 'kNEWTAB_OPEN_AS_SIBLING', insertAt: 'kINSERT_TOP' },
+  'a tree as a child at the top':         { selected: ['A', 'B'],      expected: "P* Q* S* A A'<A B'<A' B<A C", behavior: 'kNEWTAB_OPEN_AS_CHILD', insertAt: 'kINSERT_TOP' },
+  'a tree as orphans':                    { selected: ['A', 'B'],      expected: "P* Q* S* A B<A C A' B'<A'", behavior: 'kNEWTAB_OPEN_AS_ORPHAN' },
   'a child and a root':                   { selected: ['B', 'C'],      expected: "P* Q* S* A B<A C B' C'" },
   'a collapsed parent':                   { selected: ['S', 'A'],      expected: "P* Q* S* A B<A S' A' C", collapsed: true },
   'a parent as children':                 { selected: ['S', 'A'],      expected: "P* Q* S* A B<A S' A' C", behavior: 'kNEWTAB_OPEN_AS_CHILD' },
@@ -67,6 +80,44 @@ testDuplicateSelectedTabs.params = {
   'a single parent as a sibling':         { selected: ['A'],           expected: "P* Q* S* A B<A C A'", behavior: 'kNEWTAB_OPEN_AS_SIBLING' },
   'a single parent without tree control': { selected: ['A'],           expected: "P* Q* S* A B<A A' C", behavior: 'kNEWTAB_DO_NOTHING' },
   'a parent as orphans':                  { selected: ['S', 'A'],      expected: "P* Q* S* A B<A C S' A'", behavior: 'kNEWTAB_OPEN_AS_ORPHAN' },
+};
+
+// Other trees must not be collapsed by duplication of a tree.
+export async function testKeepCollapsedStatesOnDuplicatingTree(t, { behavior }) {
+  if (behavior)
+    await t.configure({ autoAttachOnDuplicated: t.k[behavior] });
+  const names = ['A', 'B', 'X', 'Y'];
+  await t.openTabs(`
+    A
+      B
+    X
+      Y
+  `, { urls: Object.fromEntries(names.map(name => [name, `${t.origin}/?${name}`])) });
+  await t.api('tabs.update', t.id('A'), { active: true });
+  await t.expand('X'); // it can be collapsed by activation of A
+  await t.expand('A');
+  await t.api('tabs.update', t.id('B'), { highlighted: true, active: false });
+  await t.settle();
+
+  const originalIds = new Set(t.idsOf(names));
+  const collapsedStates = async () => Object.fromEntries((await t.tabs())
+    .filter(tab => /\?[AX]$/.test(tab.url))
+    .map(tab => [
+      `${tab.url.split('?')[1]}${originalIds.has(tab.id) ? '' : "'"}`,
+      tab.states.split(' ').includes('subtree-collapsed'),
+    ]));
+  assert.deepStrictEqual(await collapsedStates(), { A: false, X: false });
+
+  await t.send({ type: t.k.kCONTEXT_MENU_CLICK, info: { menuItemId: 'context_duplicateTab' } }, { sanitizedTab: t.id('A') });
+  await t.waitFor(async () => (await t.tabs()).filter(tab => tab.url.includes('?')).length, count => count == 6);
+  await t.settle({ quiet: 1000 });
+
+  assert.deepStrictEqual(await collapsedStates(), { A: false, "A'": false, X: false });
+}
+testKeepCollapsedStatesOnDuplicatingTree.params = {
+  'next sibling': {},
+  'sibling':      { behavior: 'kNEWTAB_OPEN_AS_SIBLING' },
+  'orphan':       { behavior: 'kNEWTAB_OPEN_AS_ORPHAN' },
 };
 
 // A tab moved to another window is tracked again there, but it must not be

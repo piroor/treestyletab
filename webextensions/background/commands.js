@@ -1573,16 +1573,34 @@ export async function duplicateTab(sourceTab, options = {}) {
   const isMultiselected = options.multiselected === false ? false : sourceTab.$TST.multiselected;
   const sourceTabs = isMultiselected ? Tab.getSelectedTabs(sourceTab.windowId) : [sourceTab];
   log('source tabs: ', sourceTabs);
+  const rootSourceTabs = sourceTabs.filter(tab => !tab.$TST.ancestors.some(ancestor => sourceTabs.includes(ancestor)));
   const duplicatedTabs = await Tree.moveTabs(sourceTabs, {
     duplicate:           true,
     destinationWindowId: options.destinationWindowId || sourceTabs[0].windowId,
-    insertAfter:         getTabToPlaceCopiesAfter(sourceTabs[sourceTabs.length - 1])
+    insertAfter:         getTabToPlaceCopiesAfter(rootSourceTabs[rootSourceTabs.length - 1])
   });
+  // Copies are placed one by one as members of the same level, so their order and
+  // relations need to be restored after that.
+  const parentsInCopies = new Map(duplicatedTabs
+    .map(tab => [tab, tab.$TST.parent])
+    .filter(([_tab, parent]) => duplicatedTabs.includes(parent)));
   await Tree.behaveAutoAttachedTabs(duplicatedTabs, {
-    baseTabs:  sourceTabs,
+    baseTabs:  rootSourceTabs,
     behavior:  typeof options.behavior == 'number' ? options.behavior : configs.autoAttachOnDuplicated,
     broadcast: true
   });
+  // Copies can be closed while they are placed.
+  const [firstTab, ...restTabs] = duplicatedTabs.filter(TabsStore.ensureLivingItem);
+  await TabsMove.moveTabsAfter(restTabs, firstTab, {
+    broadcast: true
+  });
+  for (const [tab, parent] of parentsInCopies) {
+    await Tree.attachTabTo(tab, parent, {
+      dontMove:   true,
+      dontExpand: true, // not to collapse other trees
+      broadcast:  true
+    });
+  }
   return duplicatedTabs;
 }
 
