@@ -6,12 +6,50 @@
 
 // Structures of trees, with parents pointed by positions in each tree
 import assert from 'assert';
-import { openWindow } from '../lib/tabs.js';
+import { openWindow, closeAllWindows } from '../lib/tabs.js';
 
 const { getTreeStructureFromTabs, removeItemsFromTreeStructure, STRUCTURE_NO_PARENT, STRUCTURE_KEEP_PARENT } = await import('../../../webextensions/common/tree-behavior.js');
 
 const NONE = STRUCTURE_NO_PARENT;
 const KEEP = STRUCTURE_KEEP_PARENT;
+
+export function tearDown() {
+  closeAllWindows();
+}
+
+const TREES = {
+  branched: `
+    A
+      B
+        C
+      D
+    X
+  `,
+  chain: `
+    A
+      B
+        C
+          D
+    X
+  `,
+};
+
+export function testStructureOfSomeMembers({ tree = 'branched', selected, keepParentOfRootTabs, expected }) {
+  const { tabs } = openWindow(TREES[tree]);
+  const structure = getTreeStructureFromTabs(selected.split(' ').map(name => tabs[name]), { keepParentOfRootTabs });
+  assert.deepStrictEqual(structure.map(item => item.parent), expected);
+}
+testStructureOfSomeMembers.parameters = {
+  'A, C':                              { selected: 'A C', expected: [NONE, 0] },
+  'A, C, D':                           { selected: 'A C D', expected: [NONE, 0, 0] },
+  'B, D':                              { selected: 'B D', expected: [NONE, NONE] },
+  'A, D':                              { selected: 'A D', expected: [NONE, 0] },
+  'all':                               { selected: 'A B C D', expected: [NONE, 0, 1, 0] },
+  'A, D of chain':                     { tree: 'chain', selected: 'A D', expected: [NONE, 0] },
+  // Closed tabs to be restored keep their own parent which is left, instead of
+  // becoming children of a farther ancestor closed together with them.
+  'A, C keeping parents of root tabs': { selected: 'A C', keepParentOfRootTabs: true, expected: [KEEP, KEEP] },
+};
 
 export function testRemoveItemsFromTreeStructure({ structure, removed, expected }) {
   const isRemoved = index => removed.includes(index);

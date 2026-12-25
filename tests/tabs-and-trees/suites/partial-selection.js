@@ -137,8 +137,10 @@ export async function testPartialSelection(t, { operation, tree, selected, expec
 
 // Parents in the structure given to other addons, and in the data of drag and
 // drop passed to other profiles.
-export async function testStructureOfPartialSelection(t, { tree, selected, expected }) {
-  await openTree(t, tree, selected);
+export async function testStructureOfPartialSelection(t) {
+  const selected = ['A', 'D'];
+  const expected = [-1, 0];
+  await openTree(t, 'chain', selected);
   assert.deepStrictEqual(await t.command('structureOf', { tabIds: t.idsOf(selected) }), expected);
   const data = await t.command('sidebarDrag', { windowId: t.windowId, selector: substance(t, selected[0]) });
   const dragged = Object.values(data).map(value => {
@@ -200,24 +202,6 @@ testPartialSelection.params = {
     'B, D':    ['A G<A B<G D<G C<A X'],
   }),
 };
-
-testStructureOfPartialSelection.params = Object.fromEntries(Object.entries({
-  'A, C':          [-1, 0],
-  'A, C, D':       [-1, 0, 0],
-  'B, D':          [-1, -1],
-  'A, D':          [-1, 0],
-  'all':           [-1, 0, 1, 0],
-  'A, D of chain': [-1, 0],
-}).map(([name, expected]) => [name, { ...SELECTIONS[name], expected }]));
-
-// Closed tabs to be restored keep their own parent which is left, instead of
-// becoming children of a farther ancestor closed together with them. -2 means
-// "keep the parent".
-export async function testStructureOfClosedPartOfTree(t) {
-  await openTree(t, 'branched', ['A', 'C']);
-  assert.deepStrictEqual(await t.command('structureOf', { tabIds: t.idsOf(['A', 'C']), keepParentOfRootTabs: true }),
-                         [-2, -2]);
-}
 
 // Tabs left by moving some members of a collapsed tree must not stay hidden
 // without the collapsed parent, and the active tab is kept.
