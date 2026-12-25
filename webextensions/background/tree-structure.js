@@ -768,6 +768,83 @@ async function placeRestoredTabs(restoredTabs, structure) {
   }
 }
 
+// Resolves with restored tabs corresponding to members of the closed set. Items
+// are null for ones failed to be restored or closed again.
+async function restoreClosedSetMembers(closedTabs, { alreadyRestoredTab, alreadyRestoredIndex, countToBeRestored }) {
+  let sessions = await Commands.getClosedTabSessions();
+  if (countToBeRestored <= sessions.length) {
+    sessions = sessions.slice(0, countToBeRestored);
+  }
+  else {
+    // Firefox doesn't remember all members, so others can be unrelated tabs.
+    const urls = closedTabs.toSpliced(alreadyRestoredIndex, 1).map(info => info.url);
+    sessions = sessions.filter(session => {
+      const index = urls.indexOf(session.tab.url);
+      if (index > -1)
+        urls.splice(index, 1);
+      return index > -1;
+    });
+  }
+
+  log(`restoreClosedSetMembers: restore ${sessions.length} tabs with the sessions API`);
+  const results = await Commands.restoreTabs(sessions);
+  const tabsByUniqueId = new Map();
+  for (const { tab } of results) {
+    if (tab)
+      tabsByUniqueId.set(tab.$TST.uniqueId.id, tab);
+  }
+  const closedAgainTabs = results.filter(result => result.tab === null);
+  const missingIndices = [];
+  const restoredTabs = closedTabs.map((info, index) => {
+    if (index == alreadyRestoredIndex)
+      return alreadyRestoredTab;
+    const restoredTab = tabsByUniqueId.get(info.uniqueId);
+    if (restoredTab)
+      return restoredTab;
+    // The user closed it again while others were being restored. Its id cannot
+    // be trusted if it is closed before the id is read, so URLs of closed tabs
+    // are compared also. Tabs of the same URL cannot be told apart.
+    const closedAgainIndex = closedAgainTabs.findIndex(result => result.url == info.url);
+    if (closedAgainIndex > -1)
+      closedAgainTabs.splice(closedAgainIndex, 1);
+    else if (!results.some(result => result.uniqueId == info.uniqueId))
+      missingIndices.push(index);
+    return null;
+  });
+  if (missingIndices.length == 0)
+    return restoredTabs;
+
+  log('restoreClosedSetMembers: recreate missing tabs ', missingIndices);
+  const recreatedTabs = await TabsOpen.openURIsInTabs(
+    missingIndices.map(index => {
+      const { title, url, cookieStoreId } = closedTabs[index];
+      return { title, url, cookieStoreId };
+    }),
+    {
+      windowId:      closedTabs[alreadyRestoredIndex].windowId,
+      isOrphan:      true,
+      inBackground:  true,
+      discarded:     true,
+      fixPositions:  true,
+      allowFailures: true
+    }
+  );
+  for (const [index, tab] of recreatedTabs.entries()) {
+    restoredTabs[missingIndices[index]] = tab;
+  }
+  // They are moved after they are opened instead of specifying their index,
+  // because the tab restored by the user can be moved while this operation.
+  const isRecreated = tab => tab && recreatedTabs.includes(tab);
+  const precedingTabs = restoredTabs.slice(0, alreadyRestoredIndex).filter(isRecreated);
+  if (precedingTabs.length > 0)
+    await TabsMove.moveTabsBefore(precedingTabs, alreadyRestoredTab, { broadcast: true });
+  const followingTabs = restoredTabs.slice(alreadyRestoredIndex + 1).filter(isRecreated);
+  if (followingTabs.length > 0)
+    await TabsMove.moveTabsAfter(followingTabs, alreadyRestoredTab, { broadcast: true });
+  await TabsMove.waitUntilSynchronized(closedTabs[alreadyRestoredIndex].windowId);
+  return restoredTabs;
+}
+
 async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   const lastRecentlyClosedTabs = mRecentlyClosedTabs;
   const lastRecentlyClosedTabsTreeStructure = mRecentlyClosedTabsTreeStructure;
@@ -781,9 +858,9 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
 
   // The tab restored by the user can be closed while restoring others.
   const restoredUniqueId = tab.$TST.uniqueId.id;
-  const alreadRestoredIndex = lastRecentlyClosedTabs.findIndex(info => info.uniqueId == restoredUniqueId && info.windowId == tab.windowId);
+  const alreadyRestoredIndex = lastRecentlyClosedTabs.findIndex(info => info.uniqueId == restoredUniqueId && info.windowId == tab.windowId);
   log('tryRestoreClosedSetFor ', tab, lastRecentlyClosedTabs, lastRecentlyClosedTabsTreeStructure);
-  if (alreadRestoredIndex < 0) {
+  if (alreadyRestoredIndex < 0) {
     log(' => not a member of restorable tab set.');
     return;
   }
@@ -797,97 +874,11 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
     return;
   }
 
-  const sessions = (await browser.sessions.getRecentlyClosed({
-    maxResults: browser.sessions.MAX_SESSION_RESULTS
-  }).catch(ApiTabs.createErrorHandler())).filter(session => session.tab);
-
-  const canRestoreWithSession = toBeRestoredTabsCount <= sessions.length;
-
-  let restoredTabs; // null for ones failed to be recreated, or closed again
-  if (canRestoreWithSession) {
-    log(`tryRestoreClosedSetFor: restore ${toBeRestoredTabsCount} tabs with the sessions API`);
-    const results = await Commands.restoreTabs(toBeRestoredTabsCount);
-    // tabs can be restored in different order, then we need to rearrange them manually
-    const tabsByUniqueId = new Map();
-    for (const { tab } of results) {
-      if (tab)
-        tabsByUniqueId.set(tab.$TST.uniqueId.id, tab);
-    }
-    tabsByUniqueId.set(restoredUniqueId, tab);
-    const closedTabs = results.filter(result => result.tab === null);
-    restoredTabs = await Promise.all(lastRecentlyClosedTabsTreeStructure.map(tabInfo => {
-      const restoredTab = tabsByUniqueId.get(tabInfo.id);
-      if (restoredTab)
-        return restoredTab;
-      // The user closed it again while others were being restored. Its id cannot
-      // be trusted if it is closed before the id is read, so URLs of closed tabs
-      // are compared also. Tabs of the same URL cannot be told apart.
-      const closedIndex = closedTabs.findIndex(result => result.url == tabInfo.url);
-      if (closedIndex > -1)
-        closedTabs.splice(closedIndex, 1);
-      if (closedIndex > -1 ||
-          results.some(result => result.uniqueId == tabInfo.id))
-        return null;
-      log('tryRestoreClosedSetFor: recreate tab for ', tabInfo);
-      return TabsOpen.openURIInTab({
-        title:         tabInfo.title,
-        url:           tabInfo.url,
-        cookieStoreId: tabInfo.cookieStoreId
-      }, {
-        windowId:     tab.windowId,
-        isOrphan:     true,
-        inBackground: true,
-        discarded:    true,
-        fixPositions: true
-      }).catch(TabsOpen.handleFailureToOpenTabs);
-    }));
-  }
-  else {
-    log('tryRestoreClosedSetFor: recreate tabs');
-    const tabOpenOptions = {
-      windowId:      lastRecentlyClosedTabs[0].windowId,
-      isOrphan:      true,
-      inBackground:  true,
-      discarded:     true,
-      fixPositions:  true,
-      allowFailures: true
-    };
-    const beforeTabs = await TabsOpen.openURIsInTabs(
-      lastRecentlyClosedTabs.slice(0, alreadRestoredIndex).map(info => ({
-        title:         info.title,
-        url:           info.url,
-        cookieStoreId: info.cookieStoreId
-      })),
-      tabOpenOptions
-    );
-    const afterTabs = await TabsOpen.openURIsInTabs(
-      lastRecentlyClosedTabs.slice(alreadRestoredIndex + 1).map(info => ({
-        title:         info.title,
-        url:           info.url,
-        cookieStoreId: info.cookieStoreId
-      })),
-      tabOpenOptions
-    );
-    // We need to move tabs after they are opened instead of
-    // specifying the "index" option for TabsOpen.openURIsInTabs(),
-    // because the given restored tab can be moved while this
-    // operation.
-    if (beforeTabs.some(tab => !!tab))
-      await TabsMove.moveTabsBefore(
-        beforeTabs.filter(tab => !!tab),
-        tab,
-        { broadcast: true }
-      );
-    if (afterTabs.some(tab => !!tab))
-      await TabsMove.moveTabsAfter(
-        afterTabs.filter(tab => !!tab),
-        tab,
-        { broadcast: true }
-      );
-    restoredTabs = [...beforeTabs, tab, ...afterTabs];
-    await TabsMove.waitUntilSynchronized(tab.windowId);
-    await TabsInternalOperation.activateTab(restoredTabs.find(TabsStore.ensureLivingItem));
-  }
+  let restoredTabs = await restoreClosedSetMembers(lastRecentlyClosedTabs, {
+    alreadyRestoredTab: tab,
+    alreadyRestoredIndex,
+    countToBeRestored:  toBeRestoredTabsCount,
+  });
 
   await placeRestoredTabs(restoredTabs, lastRecentlyClosedTabsTreeStructure);
 

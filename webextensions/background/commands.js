@@ -1545,18 +1545,23 @@ async function restoreTab(closedTab, result) {
   result.tab = Tab.get(tabId) || null;
 }
 
+// Firefox remembers only a limited number of closed tabs. The last closed one is
+// the first item.
+export async function getClosedTabSessions() {
+  return (await browser.sessions.getRecentlyClosed({
+    maxResults: browser.sessions.MAX_SESSION_RESULTS
+  }).catch(ApiTabs.createErrorHandler())).filter(session => session.tab);
+}
+
 // Resolves with an item for each tab to be restored: { url, uniqueId, tab }.
 // "tab" is null if the restored tab is closed again, and undefined if it is not
 // restored (yet). "uniqueId" is not reliable if the tab is closed before it is
 // read.
-export async function restoreTabs(count) {
-  const toBeRestoredTabSessions = (await browser.sessions.getRecentlyClosed({
-    maxResults: browser.sessions.MAX_SESSION_RESULTS
-  }).catch(ApiTabs.createErrorHandler())).filter(session => session.tab).slice(0, count);
-  log('restoreTabs: toBeRestoredTabSessions = ', toBeRestoredTabSessions);
+export async function restoreTabs(sessions) {
+  log('restoreTabs: sessions = ', sessions);
   const results = [];
   const promisedResults = [];
-  for (const session of toBeRestoredTabSessions.reverse()) {
+  for (const session of sessions.toReversed()) {
     log('restoreTabs: Tabrestoring session = ', session);
     const result = { url: session.tab.url };
     results.push(result);

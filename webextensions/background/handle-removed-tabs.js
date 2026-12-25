@@ -223,7 +223,7 @@ async function tryGrantCloseTab(tab, closeParentBehavior) {
       log(`tryGrantClose: not granted, restore ${shouldRestoreCount} tabs`);
       // this is required to wait until the closing tab is stored to the "recently closed" list
       wait(0).then(async () => {
-        const results = await Commands.restoreTabs(shouldRestoreCount);
+        const results = await Commands.restoreTabs((await Commands.getClosedTabSessions()).slice(0, shouldRestoreCount));
         log('tryGrantClose: restored ', results);
       });
       return false;

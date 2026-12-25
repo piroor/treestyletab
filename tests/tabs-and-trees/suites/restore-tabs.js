@@ -145,9 +145,11 @@ testCloseTabWhileRestoringClosedSet.params = {
 //  * "operations": groups of tabs closed at the same time, instead of "closed"
 //  * "moved": tabs moved after closing others: together with keeping their tree
 //    before the tab "before" or to the end, or alone ("detached") to the end
+//  * "recreated": closed tabs are not remembered by Firefox, except "remembered"
+//    ones
 //  * "stay": tabs expected to be left closed
 //  * "expected": the expected tree, if it is not same to the original one
-export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], close = 'tree', operations, moved, stay = [], collapsed, settings = [], recreated = false, expected = tree }) {
+export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], close = 'tree', operations, moved, stay = [], collapsed, settings = [], recreated = false, remembered = [], expected = tree }) {
   await openSidebar(t);
   await t.configure(Object.assign({}, ...[settings].flat().map(item => typeof item == 'function' ? item(t.k) : item)));
   const names = [...tree.matchAll(/\b[A-Z]\b/g)].map(match => match[0]);
@@ -199,7 +201,7 @@ export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], cl
   await t.settle();
   const sessions = await t.api('sessions.getRecentlyClosed');
   if (recreated)
-    await t.command('hideClosedSessions');
+    await t.command('hideClosedSessions', { except: remembered.map(urlOf) });
   await t.api('sessions.restore', sessions.find(session => session.url == urlOf(first)).sessionId);
   const expectedNames = [...expected.matchAll(/\b[A-Z]\b/g)].map(match => match[0]).filter(name => !stay.includes(name));
   await t.waitFor(
@@ -549,3 +551,61 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
   // a tab restored without others
   [', only one', { first: 'A', close: 'native', tree: params.tree.replace(/ +B\n/, ''), expected: params.expected.replace(/ +B\n/, '') }],
 ].map(([suffix, variation]) => [`${label}${suffix}`, { ...params, ...variation }]))));
+
+// Firefox doesn't remember all closed tabs, if there are too many ones.
+Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
+  'the first tab is not remembered':            { first: 'D', remembered: ['B', 'C'] },
+  'the last tab is not remembered':             { first: 'A', remembered: ['B', 'C'] },
+  'a tab in the middle is not remembered':      { first: 'A', remembered: ['B', 'D'] },
+  'only an unrelated closed tab is remembered': { first: 'A', closed: ['A', 'B', 'C', 'D', 'X'], remembered: ['X'], operations: [['X'], ['A', 'B', 'C', 'D']], stay: ['X'] },
+}).map(([label, params]) => [label, {
+  tree: `
+    X
+    R
+      A
+        B
+        C
+          D
+      Y
+  `,
+  closed:    ['A', 'B', 'C', 'D'],
+  close:     'tabs',
+  recreated: true,
+  ...params,
+}])));
+
+// Firefox remembers only 25 closed tabs. Ones of the restored tree must not be
+// left in the list, otherwise they are duplicated by one more undo.
+export async function testRestoreClosedTreeWithManyTabs(t) {
+  await openSidebar(t);
+  const children = Array.from({ length: 30 }, (_, index) => `C${index}`);
+  const names = ['R', 'A', ...children, 'Z'];
+  const urlOf = name => `${t.origin}/?${name}`;
+  await t.openTabs(['R', 'A', ...children.map(name => `  ${name}`), 'Z'].join('\n'), {
+    verify: false,
+    urls:   Object.fromEntries(names.map(name => [name, urlOf(name)])),
+  });
+  const namedTabs = async () => (await t.tabs()).filter(tab => tab.url.split('?')[1]);
+  await t.waitFor(namedTabs, tabs => tabs.length == names.length && tabs.every(tab => tab.status == 'complete'), 30000);
+  await t.sleep(1000);
+  await t.command('closeTree', { tabIds: [t.id('A')] });
+  await t.waitFor(namedTabs, tabs => tabs.length == 2, 10000);
+  await t.settle({ quiet: 1000 });
+  await t.api('sessions.restore');
+  await t.waitFor(async () => !await isBlocked(t) && (await namedTabs()).length >= names.length, done => done, 30000)
+    .catch(() => {}); // assertions below show what is wrong
+  await t.sleep(2000);
+  await t.settle({ quiet: 1000 });
+  const tabs = await namedTabs();
+  assert.strictEqual(tabs.map(tab => tab.url.split('?')[1]).join(' '), names.join(' '));
+  const nameOf = id => tabs.find(tab => tab.id == id)?.url.split('?')[1];
+  assert.deepStrictEqual(
+    tabs.filter(tab => nameOf(tab.parentId) == 'A').map(tab => nameOf(tab.id)),
+    children
+  );
+  assert.deepStrictEqual(
+    (await t.api('sessions.getRecentlyClosed')).map(session => session.url).filter(url => names.some(name => url == urlOf(name))),
+    [],
+    'no closed tab of the restored tree must be left'
+  );
+}
