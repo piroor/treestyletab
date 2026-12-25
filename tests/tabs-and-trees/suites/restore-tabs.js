@@ -202,10 +202,7 @@ export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], cl
     t.ids.set(tab.url.split('?')[1], tab.id);
   }
   await t.assertTree(expected.split('\n').filter(line => !stay.includes(line.trim())).join('\n'));
-  // TST doesn't activate the first tab reliably when it recreates tabs and the
-  // user restores another one.
-  if (!recreated || first == closed[0])
-    await t.assertActive(closed[0], 'the first restored tab must be active');
+  await t.assertActive(closed[0], 'the first restored tab must be active');
 }
 testRestoreClosedTree.params = Object.fromEntries(Object.entries({
   'a tree at the end': `
@@ -287,7 +284,99 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
   { ...params, first, recreated },
 ])))));
 
-// Only some tabs of a tree are closed.
+// Only some tabs of a tree, or of trees, are closed.
+Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
+  'a parent and a grandchild':          { closed: ['A', 'C'] },
+  'a parent and a grandchild, from it': { closed: ['A', 'C'], first: 'C' },
+  'a parent and a grandchild, recreated': { closed: ['A', 'C'], recreated: true },
+  // Tabs not closed cannot be attached to recreated ones again, because their
+  // relations are not recorded in the set.
+  'a parent and a grandchild, recreated, from it': { closed: ['A', 'C'], first: 'C', recreated: true, expected: `
+    R
+    A
+    B
+      C
+    Z
+  ` },
+  'a parent and a child':               { closed: ['A', 'B'] },
+  'a subtree':                          { closed: ['A', 'B', 'C'] },
+  'a parent and a root tab':            { closed: ['A', 'Z'] },
+  'a parent and a root tab, from it':   { closed: ['A', 'Z'], first: 'Z' },
+  'root tabs apart':                    { closed: ['R', 'Z'] },
+  'root tabs apart, recreated':         { closed: ['R', 'Z'], recreated: true },
+  'a child and a root tab':             { closed: ['B', 'Z'] },
+  'a child and a root tab, recreated':  { closed: ['B', 'Z'], recreated: true },
+  'a child and a root tab, recreated, from it': { closed: ['B', 'Z'], first: 'Z', recreated: true, expected: `
+    R
+    A
+      B
+      C
+    Z
+  ` },
+  'siblings and their parent':          { closed: ['A', 'C'], tree: `
+    R
+      A
+        B
+        C
+  ` },
+  'the ends of a chain':                { closed: ['A', 'D'], tree: `
+    R
+      A
+        B
+          C
+            D
+  ` },
+  'every other tab of a chain':         { closed: ['B', 'D'], tree: `
+    R
+      A
+        B
+          C
+            D
+  ` },
+  'children in two trees':              { closed: ['B', 'D'], tree: `
+    R
+    A
+      B
+    C
+      D
+    Z
+  ` },
+  'subtrees apart':                     { closed: ['A', 'C', 'D', 'E'], tree: `
+    R
+      A
+        B
+          C
+        D
+          E
+  ` },
+  // both trees must be expanded, otherwise closing one closes its descendants
+  'adjacent root trees':                { closed: ['A', 'B'], settings: {
+    autoCollapseExpandSubtreeOnAttach: false,
+    autoCollapseExpandSubtreeOnSelect: false,
+  }, tree: `
+    A
+      C
+    B
+      D
+  ` },
+}).map(([label, params]) => [label, {
+  tree: `
+    R
+    A
+      B
+        C
+    Z
+  `,
+  close: 'tabs',
+  first: params.closed[0],
+  ...params,
+}])));
+
+// Other ways to close tabs.
+const entireTree = k => ({
+  parentTabOperationBehaviorMode:              k.kPARENT_TAB_OPERATION_BEHAVIOR_MODE_CONSISTENT,
+  closeParentBehavior_insideSidebar_expanded:  k.kPARENT_TAB_OPERATION_BEHAVIOR_ENTIRE_TREE,
+});
 const nestedTree = `
     R
     A
@@ -296,11 +385,67 @@ const nestedTree = `
     Z
   `;
 Object.assign(testRestoreClosedTree.params, {
-  'a parent and a grandchild': {
-    tree: nestedTree, close: 'tabs', closed: ['A', 'C'], first: 'A',
-  },
   'a parent and a grandchild, without acceleration': {
     tree: nestedTree, close: 'tabs', closed: ['A', 'C'], first: 'A',
     settings: { acceleratedTabOperations: false },
   },
+  'closed on the tab bar, with the entire tree': {
+    tree: nestedTree, close: 'native', closed: ['A'], first: 'A', settings: entireTree,
+  },
+  'closed on the tab bar, with the entire tree, without acceleration': {
+    tree: nestedTree, close: 'native', closed: ['A'], first: 'A', settings: [entireTree, { acceleratedTabOperations: false }],
+  },
+  'closed with the closebox in the sidebar': {
+    tree: nestedTree, close: 'closebox', closed: ['A', 'C'], first: 'A',
+  },
+  'closed by two operations at the same time': {
+    tree: nestedTree, close: 'tabs', closed: ['B', 'C'], operations: [['Z'], ['B', 'C']], first: 'B',
+    stay: ['Z'],
+  },
+  'a collapsed tree and a root tab': {
+    tree: nestedTree, close: 'tabs', closed: ['A', 'Z'], first: 'A', collapsed: 'A',
+    // Closing a collapsed tree is another closed set of it, recorded last.
+    stay: ['Z'],
+  },
 });
+
+// A tab whose "beforeunload" listener cancels closing must not be left as a
+// closing one, and others closed with it must be restorable.
+export async function testRestoreClosedSetWithCanceledTab(t) {
+  const names = ['R', 'A', 'B', 'C', 'Z'];
+  const tree = `
+    R
+    A
+      B
+        C
+    Z
+  `;
+  const urlOf = name => `${t.origin}/?${name}`;
+  await openSidebar(t);
+  await t.openTabs(tree, { urls: Object.fromEntries(names.map(name => [name, urlOf(name)])) });
+  const namedTabs = async () => (await t.tabs()).filter(tab => tab.url.split('?')[1]);
+  await t.waitFor(namedTabs, tabs => tabs.every(tab => tab.status == 'complete'), 5000);
+  await t.sleep(1000);
+  await t.command('removeTabs', { groups: [t.idsOf(['A', 'B', 'Z'])], keep: [t.id('B')] });
+  await t.sleep(1000);
+  await t.settle();
+  assert.deepStrictEqual(await t.command('closingFlags', { tabId: t.id('B') }), { state: false, internal: false });
+  const sessions = await t.api('sessions.getRecentlyClosed');
+  await t.api('sessions.restore', sessions.find(session => session.url == urlOf('A')).sessionId);
+  await t.waitFor(
+    async () => !await isBlocked(t) && (await namedTabs()).length >= names.length,
+    done => done,
+    10000
+  ).catch(() => {});
+  await t.sleep(2000);
+  await t.settle();
+  const tabs = await namedTabs();
+  assert.strictEqual(tabs.map(tab => tab.url.split('?')[1]).join(' '), names.join(' '));
+  for (const tab of tabs) {
+    t.ids.set(tab.url.split('?')[1], tab.id);
+  }
+  await t.assertTree(tree);
+}
+
+// Items of a recreated set can be attached only with their recorded structure.
+testRestoreClosedTree.params['subtrees apart, recreated'] = { ...testRestoreClosedTree.params['subtrees apart'], recreated: true };

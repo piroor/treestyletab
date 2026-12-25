@@ -23,7 +23,7 @@ import * as TreeBehavior from '/common/tree-behavior.js';
 import * as UserOperationBlocker from '/common/user-operation-blocker.js';
 
 import MetricsData from '/common/MetricsData.js';
-import { Tab } from '/common/TreeItem.js';
+import { Tab, TreeItem } from '/common/TreeItem.js';
 
 import * as Commands from './commands.js';
 import * as TabsMove from './tabs-move.js';
@@ -701,6 +701,47 @@ function onRestoredTabActivated(activeInfo) {
 
 browser.tabs.onActivated.addListener(onRestoredTabActivated);
 
+// Places restored tabs at their recorded positions: they can be restored in a
+// different order, and they can have been apart from each other. Items of the
+// arrays correspond to each other.
+async function placeRestoredTabs(restoredTabs, structure) {
+  const memberIds = new Set(structure.map(item => item.id));
+  let lastTab; // the previous one of restored tabs
+  let rootIndex = 0; // positions of parents are relative to it
+  for (const [index, tab] of restoredTabs.entries()) {
+    const item = structure[index];
+    if (item.parent < 0)
+      rootIndex = index;
+    if (!TabsStore.ensureLivingItem(tab))
+      continue;
+    // The first one has no reference tab, unless its preceding tab is known. It
+    // is needed because a recreated one is placed next to the tab restored by
+    // the user.
+    let referenceTab = lastTab;
+    // A preceding tab not closed with the set tells the position.
+    if (item.previousId && !memberIds.has(item.previousId)) {
+      const previousTab = Tab.getByUniqueId(item.previousId);
+      const parent = item.parent < 0 ? null : restoredTabs[rootIndex + item.parent];
+      if (TabsStore.ensureLivingItem(previousTab) &&
+          previousTab.windowId == tab.windowId &&
+          // not to split the tree of its parent
+          (!parent ||
+           previousTab == parent ||
+           previousTab.$TST.ancestors.includes(parent)))
+        referenceTab = previousTab;
+      else if (!parent && tab.index > lastTab?.index)
+        referenceTab = null; // keep the current position
+    }
+    if (referenceTab && tab.$TST.previousTab != referenceTab)
+      await TabsMove.moveTabAfter(
+        tab,
+        referenceTab,
+        { broadcast: true }
+      );
+    lastTab = tab;
+  }
+}
+
 async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   const lastRecentlyClosedTabs = mRecentlyClosedTabs;
   const lastRecentlyClosedTabsTreeStructure = mRecentlyClosedTabsTreeStructure;
@@ -774,16 +815,6 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
         fixPositions: true
       }).catch(TabsOpen.handleFailureToOpenTabs);
     }));
-    let lastTab;
-    for (const tab of restoredTabs.filter(TabsStore.ensureLivingItem)) {
-      if (lastTab && tab.$TST.previousTab != lastTab)
-        await TabsMove.moveTabAfter(
-          tab,
-          lastTab,
-          { broadcast: true }
-        );
-      lastTab = tab;
-    }
   }
   else {
     log('tryRestoreClosedSetFor: recreate tabs');
@@ -828,8 +859,11 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
         { broadcast: true }
       );
     restoredTabs = [...beforeTabs, tab, ...afterTabs];
+    await TabsMove.waitUntilSynchronized(tab.windowId);
     await TabsInternalOperation.activateTab(restoredTabs.find(TabsStore.ensureLivingItem));
   }
+
+  await placeRestoredTabs(restoredTabs, lastRecentlyClosedTabsTreeStructure);
 
   const structure = TreeBehavior.removeItemsFromTreeStructure(lastRecentlyClosedTabsTreeStructure, index => !restoredTabs[index]);
   restoredTabs = restoredTabs.filter(tab => !!tab);
@@ -839,26 +873,40 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
   // The position of restored tabs doesn't decide their parent uniquely, so it is
   // chosen from their recorded ancestors. To keep trees unsplit, it must be the
   // preceding tab or one of its ancestors, up to the parent of the following tab.
-  const livingTabs = restoredTabs.filter(TabsStore.ensureLivingItem);
-  const prevTab = livingTabs[0]?.$TST.previousTab;
-  const lowestParent = livingTabs[livingTabs.length - 1]?.$TST.nextTab?.$TST.parent;
-  const candidates = prevTab ? [prevTab, ...prevTab.$TST.ancestors] : [];
-  if (lowestParent)
-    candidates.splice(candidates.indexOf(lowestParent) + 1);
-  const candidatesById = new Map(candidates.map(candidate => [candidate.$TST.uniqueId.id, candidate]));
+  // Restored tabs can be apart, so these are decided for each contiguous ones.
+  const groups = [];
+  for (const tab of TreeItem.sort(restoredTabs.filter(TabsStore.ensureLivingItem))) {
+    const group = groups[groups.length - 1];
+    if (group && tab.$TST.previousTab == group[group.length - 1])
+      group.push(tab);
+    else
+      groups.push([tab]);
+  }
   await TreeTransaction.run(async () => {
-    for (const rootTab of rootTabs) {
-      const { ancestors } = structure[restoredTabs.indexOf(rootTab)];
-      const parent = candidatesById.get(ancestors.find(id => candidatesById.has(id))) || lowestParent;
-      log('tryRestoreClosedSetFor: parent of ', rootTab, parent);
-      if (parent)
-        await Tree.attachTabTo(rootTab, parent, {
-          dontExpand: true,
-          dontMove:   true,
-          broadcast:  true
-        });
-      else if (rootTab.$TST.parent)
-        await Tree.detachTab(rootTab, { broadcast: true });
+    for (const group of groups) {
+      const prevTab = group[0].$TST.previousTab;
+      let lowestParent = group[group.length - 1].$TST.nextTab?.$TST.parent;
+      // The following tab can be already a child of a restored one.
+      while (group.includes(lowestParent)) {
+        lowestParent = lowestParent.$TST.parent;
+      }
+      const candidates = prevTab ? [prevTab, ...prevTab.$TST.ancestors] : [];
+      if (lowestParent)
+        candidates.splice(candidates.indexOf(lowestParent) + 1);
+      const candidatesById = new Map(candidates.map(candidate => [candidate.$TST.uniqueId.id, candidate]));
+      for (const rootTab of group.filter(tab => rootTabs.includes(tab))) {
+        const { ancestors } = structure[restoredTabs.indexOf(rootTab)];
+        const parent = candidatesById.get(ancestors.find(id => candidatesById.has(id))) || lowestParent;
+        log('tryRestoreClosedSetFor: parent of ', rootTab, parent);
+        if (parent)
+          await Tree.attachTabTo(rootTab, parent, {
+            dontExpand: true,
+            dontMove:   true,
+            broadcast:  true
+          });
+        else if (rootTab.$TST.parent)
+          await Tree.detachTab(rootTab, { broadcast: true });
+      }
     }
   });
 
@@ -866,6 +914,10 @@ async function tryRestoreClosedSetFor(tab, countToBeRestored) {
     restoredTabs,
     structure
   );
+
+  // Tabs are activated with their positions, so native tabs must be in the same
+  // order.
+  await TabsMove.waitUntilSynchronized(tab.windowId);
 
   // Firefox itself activates the initially restored tab with delay,
   // so we need to activate the first tab of the restored tabs again.

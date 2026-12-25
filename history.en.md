@@ -4,9 +4,9 @@
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
    * Move only tabs of the same kind as the grabbed one, when both pinned and unpinned tabs are selected and dragged, like on Firefox.
    * Move a tab group to the top of unpinned tabs, when it is dropped on a pinned tab, like on Firefox.
-   * Keep the original tree structure and activate the first tab, when multiple closed tabs (like a closed tree) are restored together.
+   * Keep the original positions and tree structure without duplicating tabs, and activate the first tab, when multiple closed tabs (like a closed tree or some members of it) are restored together.
    * Keep parent-child relations when some members of a tree are moved, duplicated, grouped, and so on without others: each of them becomes a child of its nearest ancestor among them.
-   * Keep the tree and the order of tabs correctly after multiple tabs or a split view are moved.
+   * Keep the tree and the order of tabs correctly, without retrying to move tabs endlessly, after multiple tabs or a split view are moved.
    * Place newly opened or duplicated tabs based on their openers and your configurations.
    * Continue to work normally even after a tab fails to be opened or is closed in the middle of an operation. An error is now printed on the error console when a tab cannot be opened.
    * Don't leave an empty tab in the new window, when only inactive tabs are moved or duplicated into a new window.
