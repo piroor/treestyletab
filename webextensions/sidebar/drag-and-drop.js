@@ -51,6 +51,7 @@ import * as TSTAPI from '/common/tst-api.js';
 import { Tab, TabGroup, TreeItem } from '/common/TreeItem.js';
 
 import * as BackgroundConnection from './background-connection.js';
+import { getDropPositionOnItem, kDROP_BEFORE, kDROP_ON_SELF, kDROP_AFTER } from './drop-position.js';
 import * as EventUtils from './event-utils.js';
 import * as Notifications from './notifications.js';
 import * as Scroll from './scroll.js';
@@ -65,9 +66,6 @@ function log(...args) {
 const kTREE_DROP_TYPE   = 'application/x-treestyletab-tree';
 const kTYPE_ADDON_DRAG_DATA = `application/x-treestyletab-drag-data;provider=${browser.runtime.id}&id=`;
 
-const kDROP_BEFORE  = 'before';
-const kDROP_ON_SELF = 'self';
-const kDROP_AFTER   = 'after';
 const kDROP_HEAD    = 'head';
 const kDROP_TAIL    = 'tail';
 const kDROP_IMPOSSIBLE = 'impossible';
@@ -488,50 +486,22 @@ function getDropAction(event, { isPinnedTabDragged } = {}) {
     (info.draggedItem?.type == TreeItem.TYPE_GROUP &&
      targetItem.type != TreeItem.TYPE_GROUP)
   ) ? 2 : 3 ;
-  const targetItemRect       = Scroll.getItemRect(targetItem, { rendered: true });
-  const targetItemCoordinate = onFaviconizedTab ? targetItemRect.left : targetItemRect.top ;
-  const targetItemSize       = onFaviconizedTab ? targetItemRect.width : targetItemRect.height ;
-  let beforeOrAfterDropAreaSize;
-  if (dropAreasCount == 2) {
-    beforeOrAfterDropAreaSize = Math.round(targetItemSize / dropAreasCount);
-  }
-  else { // enlarge the area to drop something on the tab itself
-    beforeOrAfterDropAreaSize = Math.round(targetItemSize / 4);
-  }
-  const eventCoordinate = onFaviconizedTab ? event.clientX : event.clientY;
-  /*
-  log('coordinates: ', {
-    event: eventCoordinate,
-    targetItem: targetItemCoordinate,
-    targetItemActual: configs.debug && (targetItem?.$TST.element?.offsetTop + Size.getScrollBoxRect().top),
-    targetItemSize,
-    area: beforeOrAfterDropAreaSize,
-    before: `< ${targetItemCoordinate + beforeOrAfterDropAreaSize}`,
-    after: `> ${targetItemCoordinate + targetItemSize - beforeOrAfterDropAreaSize}`,
-  });
-  */
-  const shouldInvertArea = onFaviconizedTab && isRTL();
   // Tabs dropped anywhere on the counter of collapsed members are added to the
   // group. It cannot be placed by the position, because it isn't a tab.
   const droppingTabOnCounter = targetItem.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER &&
     (info.dragData?.item ?
       info.dragData.item.type == TreeItem.TYPE_TAB :
       isNativeTabDrag(event.dataTransfer));
-  if (droppingTabOnCounter) {
-    info.dropPosition = kDROP_ON_SELF;
-  }
-  else if (eventCoordinate < targetItemCoordinate + beforeOrAfterDropAreaSize) {
-    info.dropPosition = shouldInvertArea ? kDROP_AFTER : kDROP_BEFORE;
-    info.insertBefore = info.firstTargetableItem;
-  }
-  else if (dropAreasCount == 2 ||
-           eventCoordinate > targetItemCoordinate + targetItemSize - beforeOrAfterDropAreaSize) {
-    info.dropPosition = shouldInvertArea ? kDROP_BEFORE : kDROP_AFTER;
-    info.insertAfter  = info.lastTargetableItem;
-  }
-  else {
-    info.dropPosition = kDROP_ON_SELF;
-  }
+  info.dropPosition = droppingTabOnCounter ?
+    kDROP_ON_SELF :
+    getDropPositionOnItem({
+      clientX:    event.clientX,
+      clientY:    event.clientY,
+      itemRect:   Scroll.getItemRect(targetItem, { rendered: true }),
+      areasCount: dropAreasCount,
+      horizontal: onFaviconizedTab,
+      rtl:        isRTL(),
+    });
 
   switch (info.dropPosition) {
     case kDROP_ON_SELF: {

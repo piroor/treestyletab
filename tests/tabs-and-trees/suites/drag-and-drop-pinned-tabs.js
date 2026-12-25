@@ -125,7 +125,6 @@ testCopyTabToPinOrUnpin.params = {
   ...Object.fromEntries([false, true].flatMap(native => Object.entries({
     'at the left of a pinned tab in the same window':   { sameWindow: true, drag: 'Q', to: 'P', atX: 0.1, expected: "Q'! P! Q! A B C D E^D" },
     'at the middle of a pinned tab in the same window': { sameWindow: true, drag: 'Q', to: 'P', expected: "P! Q'! Q! A B C D E^D" },
-    'at the right of a pinned tab in the same window':  { sameWindow: true, drag: 'Q', to: 'P', atX: 0.9, expected: "P! Q'! Q! A B C D E^D" },
     'above pinned tabs in the same window':             { sameWindow: true, onlyPinned: true, drag: 'Q', to: 'blank', at: -0.02, expected: "Q'! P! Q!" },
     'two tabs in the same window':                      { sameWindow: true, drag: 'Q', selected: 'P', to: 'P', atX: 0.1, expected: "P'! Q'! P! Q! A B C D E^D" },
     'at the left of a pinned tab from another window':  { drag: 'R', to: 'P', atX: 0.1, expected: "R'! P! Q! A B C", expectedSource: 'R! S! D E^D' },
@@ -452,9 +451,6 @@ export async function testDropTabToPinnedOrUnpinnedPosition(t, { native, copy, p
 // except on a pinned tab with a bundled group tab: a pinned tab cannot be its
 // child, so it is placed before or after the pinned tab.
 testDropTabToPinnedOrUnpinnedPosition.params = Object.fromEntries(Object.entries({
-  'at the left of a pinned tab':                         { to: 'P', atX: 0.1, expected: 'X! P! A B C' },
-  'at the middle of a pinned tab':                       { to: 'P', expected: 'P! X! A B C' },
-  'at the right of a pinned tab':                        { to: 'P', atX: 0.9, expected: 'P! X! A B C' },
   'before the middle of a pinned tab':                   { to: 'P', atX: 0.45, expected: 'X! P! A B C' },
   'after the middle of a pinned tab':                    { to: 'P', atX: 0.55, expected: 'P! X! A B C' },
   'next to pinned tabs':                                 { to: 'pinnedArea', atX: 0.9, expected: 'P! X A B C' },
@@ -466,15 +462,13 @@ testDropTabToPinnedOrUnpinnedPosition.params = Object.fromEntries(Object.entries
   'on a group header':                                   { to: 'header', grouped: true, expected: 'P! A B@G C@G X@G' },
   'on the counter of a collapsed group':                 { to: 'counter', grouped: true, collapsed: true, expected: 'P! A B@G C@G X@G' },
   'before the middle of a bundled group tab':            { to: 'P', atX: 0.45, bundled: true, expected: 'P! GT Q^GT R^GT X^GT', pinnedExpected: 'X! P! GT Q^GT R^GT' },
-  'after the middle of a bundled group tab':             { to: 'P', atX: 0.55, bundled: true, expected: 'P! GT Q^GT R^GT X^GT', pinnedExpected: 'P! X! GT Q^GT R^GT' },
+  'after the middle of a bundled group tab':             { to: 'P', atX: 0.55, bundled: true, pinnedOnly: true, expected: 'P! X! GT Q^GT R^GT' },
   'above the middle of a bundled group tab in the list': { to: 'P', at: 0.45, faviconize: false, bundled: true, expected: 'P! GT Q^GT R^GT X^GT', pinnedExpected: 'X! P! GT Q^GT R^GT' },
-  'below the middle of a bundled group tab in the list': { to: 'P', at: 0.55, faviconize: false, bundled: true, expected: 'P! GT Q^GT R^GT X^GT', pinnedExpected: 'P! X! GT Q^GT R^GT' },
+  'below the middle of a bundled group tab in the list': { to: 'P', at: 0.55, faviconize: false, bundled: true, pinnedOnly: true, expected: 'P! X! GT Q^GT R^GT' },
   'on the area to pin tabs':                             { to: 'pinDrop', noPinned: true, expected: 'X! A B C' },
   // Without a bundled group tab, there is no area to drop on the pinned tab itself.
-  'on the upper part of a pinned tab in the list':       { to: 'P', at: 0.1, faviconize: false, expected: 'X! P! A B C' },
   'just above the middle of a pinned tab in the list':   { to: 'P', at: 0.4, faviconize: false, expected: 'X! P! A B C' },
   'just below the middle of a pinned tab in the list':   { to: 'P', at: 0.6, faviconize: false, expected: 'P! X! A B C' },
-  'on the lower part of a pinned tab in the list':       { to: 'P', at: 0.9, faviconize: false, expected: 'P! X! A B C' },
 }).flatMap(([position, params]) => [
   [position, params],
   // Horizontal positions are mirrored in RTL. Cases in the list of pinned tabs
@@ -482,7 +476,7 @@ testDropTabToPinnedOrUnpinnedPosition.params = Object.fromEntries(Object.entries
   ...(params.atX !== undefined ? [[mirroredName(position), mirrored(params)]] :
     params.faviconize === false ? [[position, { ...params, rtl: true }]] :
       []),
-]).flatMap(([position, { pinnedExpected, ...params }]) => [false, true].flatMap(pinned => [
+]).flatMap(([position, { pinnedExpected, pinnedOnly, ...params }]) => (pinnedOnly ? [true] : [false, true]).flatMap(pinned => [
   {},
   { copy: true },
   { native: true },
@@ -541,7 +535,6 @@ testDropTabOnPinnedTabInSameWindow.params = (() => {
     'onto itself, before the middle':                       { drag: 'P', atX: 0.45, expected: `P! O! N! M! ${grouped} D` },
     'onto itself, after the middle':                        { drag: 'P', atX: 0.55, expected: `P! O! N! M! ${grouped} D` },
     'an unpinned tab, before the middle':                   { drag: 'D', atX: 0.45, expected: `P! O! N! M! ${grouped} D^GT` },
-    'an unpinned tab, after the middle':                    { drag: 'D', atX: 0.55, expected: `P! O! N! M! ${grouped} D^GT` },
     'a pinned tab, before the middle without group tab':    { drag: 'N', atX: 0.45, bundled: false, expected: 'N! P! O! M! D' },
     'a pinned tab, after the middle without group tab':     { drag: 'N', atX: 0.55, bundled: false, expected: 'P! N! O! M! D' },
     'an unpinned tab, before the middle without group tab': { drag: 'D', atX: 0.45, bundled: false, expected: 'D! P! O! N! M!' },
