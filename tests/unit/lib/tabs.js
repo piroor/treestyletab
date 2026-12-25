@@ -9,11 +9,11 @@ import './environment.js';
 
 const Constants = await import('../../../webextensions/common/constants.js');
 const TabsStore = await import('../../../webextensions/common/tabs-store.js');
-const { Tab } = await import('../../../webextensions/common/TreeItem.js');
+const { Tab, TabGroup } = await import('../../../webextensions/common/TreeItem.js');
 const { configs } = await import('../../../webextensions/common/common.js');
 await configs.$loaded;
 
-export { Constants, TabsStore, Tab };
+export { Constants, TabsStore, Tab, TabGroup };
 
 let lastId = 0;
 
@@ -27,6 +27,7 @@ export function rawTab({ windowId, index, ...properties }) {
     attention:     false,
     audible:       false,
     discarded:     false,
+    groupId:       -1,
     hidden:        false,
     highlighted:   false,
     incognito:     false,
@@ -43,11 +44,14 @@ export function rawTab({ windowId, index, ...properties }) {
 // Tracks tabs defined as a tree, in a new window. Each line is a tab, and its
 // indent means the level of the tree. A line can have options after the name:
 // "pinned", "hidden", "discarded", "active", "highlighted", "collapsed" (hidden
-// by a collapsed ancestor), "subtree-collapsed", "creating", "title=TEXT" and "url=URL".
+// by a collapsed ancestor), "subtree-collapsed", "creating", "title=TEXT",
+// "url=URL", "group=NAME" (a member of the tab group) and "split=ID" (tabs with the
+// same ID are a split view).
 export function openWindow(definition, { windowId = ++lastId } = {}) {
   const lines = definition.split('\n').filter(line => !!line.trim());
   const baseIndent = Math.min(...lines.map(line => line.match(/^ */)[0].length));
   const tabs = {};
+  const groups = {};
   const ancestors = [];
   lines.forEach((line, index) => {
     const level = (line.match(/^ */)[0].length - baseIndent) / 2;
@@ -68,6 +72,13 @@ export function openWindow(definition, { windowId = ++lastId } = {}) {
         case 'subtree-collapsed':
         case 'creating':
           states.push(key);
+          break;
+        case 'group':
+          groups[value] ||= TabGroup.track({ id: ++lastId, windowId, title: value, color: 'blue', collapsed: false });
+          properties.groupId = groups[value].id;
+          break;
+        case 'split':
+          properties.splitViewId = Number(value);
           break;
         case 'title':
         case 'url':
@@ -98,13 +109,16 @@ export function openWindow(definition, { windowId = ++lastId } = {}) {
   // converts tabs to their names, to compare results easily
   const nameOf = tab => tab ? names.get(tab.id) : tab;
   const namesOf = found => Array.from(found, nameOf).join(' ');
-  return { windowId, tabs, nameOf, namesOf };
+  return { windowId, tabs, groups, nameOf, namesOf };
 }
 
 export function closeAllWindows() {
   for (const win of Array.from(TabsStore.windows.values())) {
     for (const tab of win.tabs.values()) {
       TabsStore.removedTabIds.delete(tab.id);
+    }
+    for (const group of Array.from(win.tabGroups.values())) {
+      TabGroup.untrack(group.id);
     }
     win.destroy();
   }

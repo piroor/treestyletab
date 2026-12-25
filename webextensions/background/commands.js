@@ -31,6 +31,10 @@ import * as UserOperationBlocker from '/common/user-operation-blocker.js';
 
 import { Tab, TabGroup, TreeItem } from '/common/TreeItem.js';
 
+import {
+  getGroupOfPositionItem,
+  getPositionToMoveGroup,
+} from './native-tab-group-drop-position.js';
 import * as NativeTabGroups from './native-tab-groups.js';
 import * as SplitView from './split-view.js';
 import * as TabsGroup from './tabs-group.js';
@@ -935,19 +939,6 @@ async function ensureTabsPinnedState(tabs, pinned) {
   browser.tabs.onUpdated.removeListener(onModified);
 }
 
-// A position to drop items can be given as the header of a group or the counter
-// of its collapsed members instead of a tab.
-function getGroupOfPositionItem(item) {
-  switch (item?.type) {
-    case TreeItem.TYPE_GROUP:
-    case TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER:
-      return TabGroup.get(item.id);
-
-    default:
-      return null;
-  }
-}
-
 // Tabs need to be placed by another tab, even if the position is given as an
 // item of a group.
 function getTabAtPosition(item, getMember) {
@@ -955,16 +946,9 @@ function getTabAtPosition(item, getMember) {
   return group ? getMember(group) : item;
 }
 
-async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefore, droppedAfter, insertBefore: positionBefore, insertAfter: positionAfter, groupId, attachTo, windowId, destinationWindowId }) {
-  log('performNativeTabGroupItemDragDrop ', () => ({ group, groupId, droppedOn, droppedBefore, droppedAfter, positionBefore, positionAfter, attachTo, windowId, destinationWindowId }));
-
-  // A group cannot be pinned, so wherever on pinned tabs it is dropped, it is
-  // same to a drop above them.
-  const pinnedTarget = [droppedOn, droppedBefore, droppedAfter].find(item => item?.pinned);
-  if (pinnedTarget) {
-    droppedOn = droppedBefore = droppedAfter = positionAfter = null;
-    positionBefore = pinnedTarget;
-  }
+async function performNativeTabGroupItemDragDrop(group, params) {
+  log('performNativeTabGroupItemDragDrop ', group, params);
+  const { droppedOn, destinationWindowId } = params;
 
   // All members of the group can be closed before the group is removed.
   if (droppedOn?.type == TreeItem.TYPE_GROUP &&
@@ -982,123 +966,18 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
     return;
   }
 
-  // above its own header, or on its own counter of collapsed members
-  if (getGroupOfPositionItem(droppedBefore)?.id == group.id ||
-      (droppedAfter?.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER && droppedAfter.id == group.id)) {
-    log('performNativeTabGroupItemDragDrop: already placed at the position');
+  const position = getPositionToMoveGroup(group, params);
+  log('performNativeTabGroupItemDragDrop: position = ', position);
+  if (!position)
     return;
-  }
-
-  let insertAfter  = droppedAfter;
-  let insertBefore = droppedBefore;
-  const firstMember = group.$TST.firstMember;
-
-  // A drop on a blank area of the sidebar gives only positions to insert items.
-  if (!droppedOn && !droppedBefore && !droppedAfter) {
-    let reference = positionAfter || positionBefore;
-    let placeAfter = !!positionAfter;
-    // A group cannot be placed among pinned tabs.
-    if (reference?.pinned) {
-      reference = Tab.getFirstUnpinnedTab(destinationWindowId);
-      placeAfter = !reference;
-      reference = reference || Tab.getLastPinnedTab(destinationWindowId);
-    }
-    const neighborGroup = getGroupOfPositionItem(reference) || TabGroup.get(reference?.groupId);
-    if (neighborGroup?.id == group.id) {
-      log('performNativeTabGroupItemDragDrop: already placed at the position');
-      return;
-    }
-    // don't insert the group into another group
-    if (placeAfter)
-      insertAfter = neighborGroup?.$TST.lastMember || reference;
-    else
-      insertBefore = neighborGroup?.$TST.firstMember || reference;
-  }
-
-  if (groupId == -1) {
-    groupId = group.id;
-  }
-
-  // A drop just above a header or just below the end of a group is already out
-  // of the group, so it must not be moved away from the position.
-  // Like Firefox, a drop on either half of the counter of collapsed members
-  // places the group below the group of the counter.
-  const counter = droppedBefore?.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER && droppedBefore;
-  const groupEndingAtDroppedPosition = getGroupEndingAt(counter || droppedAfter);
-  if (groupEndingAtDroppedPosition) {
-    insertAfter = groupEndingAtDroppedPosition.$TST.lastMember;
-  }
-  else if (groupId && droppedBefore?.type != TreeItem.TYPE_GROUP) {
-    // A group is moved to the far side of the target to be avoided. Indices of
-    // different windows cannot be compared, so a group of another window is
-    // placed above the target like on the tab bar of Firefox.
-    const isDraggedGroupAbove = target => group.windowId == target.windowId && firstMember.index < target.index;
-    if (groupId != group.id) {
-      const dropTargetGroup = TabGroup.get(groupId);
-      const dropTargetFirstMember = dropTargetGroup?.$TST.firstMember;
-      if (!dropTargetFirstMember) {
-        log('performNativeTabGroupItemDragDrop: no member in the target group');
-      }
-      else if (isDraggedGroupAbove(dropTargetFirstMember)) {
-        log('performNativeTabGroupItemDragDrop: dropping into another group, move to below the target group');
-        insertAfter = dropTargetGroup.$TST.lastMember;
-        if (insertAfter) {
-          insertBefore = null;
-        }
-      }
-      else {
-        log('performNativeTabGroupItemDragDrop: dropping into another group, move to above the target group');
-        insertBefore = dropTargetFirstMember;
-        if (insertBefore) {
-          insertAfter = null;
-        }
-      }
-    }
-    else if (droppedOn ||
-             droppedBefore?.$TST.parent ||
-             (droppedAfter?.$TST.parent &&
-              droppedAfter.$TST.rootTab == droppedAfter.$TST.unsafeNextTab?.$TST.rootTab)) {
-      const root = (droppedOn || droppedBefore || droppedAfter).$TST.rootTab;
-      if (root) {
-        if (isDraggedGroupAbove(root)) {
-          log('performNativeTabGroupItemDragDrop: dropping into ungrouped tree, move to below the target tree');
-          insertAfter = root.$TST.lastDescendant || root;
-          if (insertAfter) {
-            insertBefore = null;
-          }
-        }
-        else {
-          log('performNativeTabGroupItemDragDrop: dropping into ungrouped tree, move to above the target tree');
-          insertBefore = root;
-          if (insertBefore) {
-            insertAfter = null;
-          }
-        }
-      }
-    }
-  }
-
-  // Items around the position can be closed or removed after the drop.
-  if (!insertAfter && !insertBefore) {
-    log('performNativeTabGroupItemDragDrop: no hint to move specified group');
-    return;
-  }
 
   const { promisedMoved, finish } = NativeTabGroups.waitUntilMoved(group, destinationWindowId);
   try {
-    if (insertAfter) {
-      if (insertAfter.groupId == -1) {
-        insertAfter = insertAfter.$TST.rootTab.$TST.lastDescendant || insertAfter;
-      }
-      log('performNativeTabGroupItemDragDrop: move the group below the specified tab ', insertAfter.id);
-      await NativeTabGroups.moveGroupAfter(group, insertAfter);
+    if (position.insertAfter) {
+      await NativeTabGroups.moveGroupAfter(group, position.insertAfter);
     }
     else {
-      if (insertBefore.groupId == -1) {
-        insertBefore = insertBefore.$TST.rootTab;
-      }
-      log('performNativeTabGroupItemDragDrop: move the group above the specified tab ', insertBefore.id);
-      await NativeTabGroups.moveGroupBefore(group, insertBefore);
+      await NativeTabGroups.moveGroupBefore(group, position.insertBefore);
     }
 
     await Promise.race([
@@ -1114,28 +993,6 @@ async function performNativeTabGroupItemDragDrop(group, { droppedOn, droppedBefo
   finally {
     finish();
   }
-}
-
-// The group ending just below the item, including its tabs hidden in a
-// collapsed tree or a split view.
-function getGroupEndingAt(item) {
-  if (item?.type == TreeItem.TYPE_GROUP_COLLAPSED_MEMBERS_COUNTER)
-    return getGroupOfPositionItem(item);
-
-  if (item?.type != TreeItem.TYPE_TAB || item.groupId == -1)
-    return null;
-
-  // Only the active tab of a collapsed group is visible, and it is followed by
-  // the counter, so nothing of the group can be placed below it.
-  const group = TabGroup.get(item.groupId);
-  if (!group) // it is removed, but the tab is not updated yet
-    return null;
-  if (group.collapsed)
-    return group;
-
-  const lastDescendant = item.$TST.subtreeCollapsed && item.$TST.lastDescendant || item;
-  const lastTab = lastDescendant.$TST.subSplitViewTab || lastDescendant;
-  return lastTab.$TST.nextTab?.groupId == item.groupId ? null : group;
 }
 
 // useful utility for general purpose
