@@ -55,6 +55,20 @@ async function prepare(t) {
 const startTransaction  = (t, child, parent) => t.command('startTreeTransaction', { childId: t.id(child), parentId: t.id(parent) });
 const finishTransaction = (t, params = {}) => t.command('finishTreeTransaction', params);
 
+// Changes must be applied in the order, even if older ones need to wait for tabs.
+export async function testTreeChangeAfterOneWithClosedTab(t) {
+  await t.openTabs(`
+    A
+      B
+    C
+  `);
+  await openSidebar(t, t.windowId);
+  await t.command('attachAfterChangeWithClosedTab', { parentId: t.id('A'), childIds: [t.id('B')], newChildId: t.id('C') });
+  await t.idle();
+  await assertParentInSidebar(t, t.windowId, 'B', 'A', 'the old child must be kept');
+  await assertParentInSidebar(t, t.windowId, 'C', 'A', 'the new child must not be detached by the older change');
+}
+
 // This confirms that other tests can detect changes of the tree in sidebars.
 export async function testTreeChangeInTransaction(t) {
   await prepare(t);

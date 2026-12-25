@@ -579,6 +579,11 @@ const mMovedNewTabResolvers = new Map();
 const mPromisedMovedNewTabs = new Map();
 const mAlreadyMovedNewTabs = new Set();
 
+// Orders of the last changes of the tree applied to each tab
+let mLastTreeTransactionOrder = 0;
+const mChildrenChangedOrders = new WeakMap();
+const mParentChangedOrders   = new WeakMap();
+
 export async function waitUntilNewTabIsMoved(tabId) {
   if (mAlreadyMovedNewTabs.has(tabId))
     return true;
@@ -1574,6 +1579,9 @@ BackgroundConnection.onMessage.addListener(async message => {
     }; break;
 
     case Constants.kCOMMAND_APPLY_TREE_TRANSACTION: {
+      // While waiting for tabs, newer changes can be applied before this. They must
+      // not be reverted.
+      const order = ++mLastTreeTransactionOrder;
       if (message.tabIds.some(id => !Tab.get(id))) {
         await Tab.waitUntilTracked(message.tabIds);
       }
@@ -1581,9 +1589,14 @@ BackgroundConnection.onMessage.addListener(async message => {
       // Set parent-child relationships
       for (const [parentIdStr, childIds] of Object.entries(message.children)) {
         const parent = Tab.get(Number(parentIdStr));
-        if (!parent)
+        if (!parent ||
+            mChildrenChangedOrders.get(parent) > order)
           continue;
+        mChildrenChangedOrders.set(parent, order);
         parent.$TST.children = childIds;  // setter auto-updates parent/child relationships
+        for (const child of parent.$TST.children) {
+          mParentChangedOrders.set(child, order);
+        }
         parent.$TST.invalidateElement(
           TabInvalidationTarget.Twisty |
           TabInvalidationTarget.CloseBox |
@@ -1599,7 +1612,11 @@ BackgroundConnection.onMessage.addListener(async message => {
       // Handle detached tabs
       for (const tabId of (message.detached || [])) {
         const tab = Tab.get(tabId);
-        if (tab) tab.$TST.parent = null;
+        if (!tab ||
+            mParentChangedOrders.get(tab) > order)
+          continue;
+        mParentChangedOrders.set(tab, order);
+        tab.$TST.parent = null;
       }
 
       // Derive levels from tree depth

@@ -675,6 +675,24 @@ export const commands = {
   async unhandledErrors() {
     return mUnhandledErrors;
   },
+  // Notifies a change of the tree to the sidebar with a tab already closed, and
+  // another change just after that.
+  async attachAfterChangeWithClosedTab({ parentId, childIds, newChildId }) {
+    const SidebarConnection = await import('/common/sidebar-connection.js');
+    const { windowId } = Tab.get(parentId);
+    const closedTab = await browser.tabs.create({ windowId, active: false });
+    await browser.tabs.remove(closedTab.id);
+    await wait(500);
+    SidebarConnection.sendMessage({
+      type:     Constants.kCOMMAND_APPLY_TREE_TRANSACTION,
+      windowId,
+      // a tab unknown to the sidebar
+      tabIds:   [parentId, closedTab.id + 100000],
+      children: { [parentId]: childIds },
+      detached: [],
+    });
+    await Tree.attachTabTo(Tab.get(newChildId), Tab.get(parentId), { broadcast: true });
+  },
   // levels of tabs in the sidebar by their ids, or null if they are not rendered yet
   async sidebarLevels({ windowId }) {
     const elements = sidebarViewOf(windowId)?.document.querySelectorAll('tab-item[id^="tab-"]');
