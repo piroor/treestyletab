@@ -545,7 +545,10 @@ async function onNewTabTracked(tab, info) {
     });
     metric.add('TabsUpdate.updateTab proceeded');
 
-    const duplicated = duplicatedInternally || uniqueId.duplicated;
+    // A tab moved from another window is not a new copy, even if it was opened
+    // by duplication. It must stay at the position where it is moved to.
+    const duplicated = info.trigger != 'tabs.onAttached' &&
+      (duplicatedInternally || uniqueId.duplicated);
     const restored   = uniqueId.restored;
     const skipFixupTree = !nextTab;
     log(`onNewTabTracked(${dumpTab(tab)}): `, { duplicated, restored, skipFixupTree });

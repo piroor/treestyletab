@@ -8,6 +8,7 @@
    * Keep parent-child relations when some members of a tree are moved, duplicated, grouped, and so on without others: each of them becomes a child of its nearest ancestor among them.
    * Keep the tree and the order of tabs correctly, without retrying to move tabs endlessly, after multiple tabs or a split view are moved.
    * Place newly opened or duplicated tabs based on their openers and your configurations, without splitting trees.
+   * Keep the position and the parent of a duplicated tab in the destination, when it is moved to another window.
    * Continue to work normally even after a tab fails to be opened or is closed in the middle of an operation. An error is now printed on the error console when a tab cannot be opened.
    * Don't leave an empty tab in the new window, when only inactive tabs are moved or duplicated into a new window.
    * Move tabs to the dropped position and pin or unpin them based on it, when they are dragged and dropped into, out of, or within the area of pinned tabs.
