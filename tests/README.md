@@ -139,7 +139,8 @@ run:
 Otherwise only these tests are run:
 
 * ones not succeeded last time: failed ones, ones not finished, and new ones,
-* ones in changed files of `*/suites/`, and
+* ones in changed files of `*/suites/`, or in ones importing changed files (like
+  helpers shared by them), and
 * about a fifth of other succeeded ones, chosen in rotation.
 
 The rotation is based on the run number of the workflow: tests are divided into
@@ -148,8 +149,11 @@ run. So breakage of a test succeeded before may be detected only some pushes
 later. The number is shared by all branches and not changed by re-running, so it
 is not guaranteed that every test is run within 5 pushes to a branch.
 
-Changes of common files of tests (`context.js`, `lib/` and so on) are not
-detected.
+Changes of common files of tests which are not imported by files of tests
+(`context.js`, `lib/runner.js` and so on) are not detected.
+
+The unit of the record is a file of tests, so split a file when it becomes large,
+and move things shared by those files to a module outside of `suites/`.
 
 The record is the directory specified with the environment variable
 `TEST_RESULTS_DIR`, passed to the next run as an artifact (`test-results`, or

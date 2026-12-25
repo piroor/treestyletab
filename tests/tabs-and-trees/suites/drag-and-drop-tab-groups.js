@@ -1,0 +1,1083 @@
+/*
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+*/
+
+// Tests of dropping on the sidebar, about tab groups.
+//
+// The sidebar page is opened in another window, and drag and drop operations are
+// emulated with synthesized events, because drag sessions cannot be started by
+// emulated mouse operations.
+import assert from 'assert';
+import http from 'http';
+import {
+  assertResult,
+  assertWindows,
+  describeTabs,
+  drop,
+  isOrderBroken,
+  substance,
+} from '../drag-and-drop-helpers.js';
+import { setup as openSidebar } from './sidebar.js';
+
+export { setup, windowParams } from '../drag-and-drop-helpers.js';
+
+// Firefox doesn't notify changes of groups of tabs moved across windows, so the
+// sidebar of the source window could be kept blocked and the tree could be lost.
+// See also https://github.com/piroor/treestyletab/issues/4011
+export async function testDropTreeOnAnotherWindowWithTabGroup(t, { from, discarded }) {
+  const destination = t.windowId;
+  const group = async names => t.api('tabs.group', { tabIds: t.idsOf(names), createProperties: { windowId: t.windowId } });
+  const destinationGroupId = from == 'ungrouped' ? await group(['A', 'B', 'C']) : -1;
+
+  const source = await t.openWindow({});
+  t.windowId = source;
+  await openSidebar(t);
+  const names = ['D', 'E', 'F', 'G'];
+  await t.openTabs(`
+    D
+      E
+        F
+        G
+    H
+  `, { urls: Object.fromEntries(names.map(name => [name, `${t.origin}/?${name}`])), verify: false });
+  if (from == 'grouped')
+    await group(names);
+  await t.waitLoaded();
+  if (discarded)
+    await t.discard('F', 'G');
+  const dragFrom = { windowId: source, selector: substance(t, 'D') };
+
+  t.windowId = destination;
+  await drop(t, { dragFrom, to: substance(t, 'C'), at: 0.1 });
+
+  const getResult = async () => ({
+    tabs: (await t.tabs())
+      .filter(tab => names.some(name => tab.id == t.id(name)))
+      .map(tab => `${t.nameOf(tab.id)}${tab.parentId ? `^${t.nameOf(tab.parentId)}` : ''} in ${tab.groupId}`),
+    moving:  await t.command('internalMovingTabs'),
+    blocked: (await t.command('sidebarDom', { windowId: source, selector: 'html' })).classes.filter(name => name.includes('blocking')),
+  });
+  const expected = {
+    tabs:    ['D', 'E^D', 'F^E', 'G^E'].map(tab => `${tab} in ${destinationGroupId}`),
+    moving:  [],
+    blocked: [],
+  };
+  assert.deepStrictEqual(
+    await t.waitFor(getResult, result => JSON.stringify(result) == JSON.stringify(expected), 5000),
+    expected
+  );
+}
+testDropTreeOnAnotherWindowWithTabGroup.params = {
+  'into a group':              { from: 'ungrouped', discarded: false },
+  'into a group, discarded':   { from: 'ungrouped', discarded: true },
+  'out of a group':            { from: 'grouped', discarded: false },
+  'out of a group, discarded': { from: 'grouped', discarded: true },
+};
+
+// A tab closed while TST is grouping tabs must not stop the drop, nor keep the
+// sidebar blocked.
+export async function testDropTreeIntoTabGroupWithTabClosedWhileGrouping(t) {
+  // TST waits for this long, because tabs are not moved by grouping in this case
+  await t.configure({ nativeTabGroupModificationDetectionTimeoutAfterTabMove: 3000 });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B', 'C']), createProperties: { windowId: t.windowId } });
+  await t.openTabs(`
+    D index=99
+      E index=99
+      F index=99
+  `, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+
+  await drop(t, { from: substance(t, 'D'), to: substance(t, 'C'), at: 0.1 });
+  const tabOf = async name => (await t.tabs()).find(tab => tab.id == t.id(name));
+  await t.waitFor(() => tabOf('F'), tab => tab?.groupId == groupId, 5000);
+  await t.api('tabs.remove', t.id('F'));
+
+  const getResult = async () => ({
+    tree:    [await tabOf('D'), await tabOf('E')].map(tab => tab && `${t.nameOf(tab.parentId) || ''} in ${tab.groupId}`),
+    order:   (await t.tabs()).map(tab => t.nameOf(tab.id)).filter(name => !!name).join(' '),
+    blocked: (await t.command('sidebarDom', { windowId: t.windowId, selector: 'html' })).classes.filter(name => name.includes('blocking')),
+  });
+  const expected = {
+    tree:    [` in ${groupId}`, `D in ${groupId}`],
+    order:   'A B D E C',
+    blocked: [],
+  };
+  assert.deepStrictEqual(
+    await t.waitFor(getResult, result => JSON.stringify(result) == JSON.stringify(expected), 8000),
+    expected
+  );
+}
+
+// Copying tabs into or out of tab groups must not touch the original tabs.
+export async function testCopyTreeWithTabGroup(t, { sameWindow, sourceGroup, destinationGroup, ownGroup, to, at, init, expected, expectedSource }) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  const destination = t.windowId;
+  const groups = new Map();
+  const group = async (name, members) => {
+    groups.set(await t.api('tabs.group', { tabIds: t.idsOf(members), createProperties: { windowId: t.windowId } }), name);
+  };
+  if (destinationGroup)
+    await group('G', ['A', 'B', 'C']);
+
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!sameWindow)
+    await openSidebar(t);
+  await t.openTabs(`
+    D index=99
+      E index=99
+  `, { verify: false });
+  if (sourceGroup)
+    await group('S', ['D', 'E']);
+  if (ownGroup)
+    await t.api('tabs.group', { tabIds: t.idsOf(['D', 'E']), groupId: [...groups.keys()][0] });
+  await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+
+  t.windowId = destination;
+  const target = to == 'G' ?
+    `#group-${[...groups].find(([_id, name]) => name == to)[0]} tab-item-substance` :
+    substance(t, to);
+  const sidebarTabs = (await t.tabs()).length;
+  await drop(t, {
+    dragFrom:   { windowId: source, selector: substance(t, 'D') },
+    to:         target,
+    at,
+    dropEffect: 'copy',
+    init:       { ctrlKey: true, ...init },
+  });
+  await t.waitFor(() => t.tabs(), tabs => tabs.length >= sidebarTabs + 2, 5000);
+  await t.settle();
+
+  await assertWindows(t, [
+    [destination, expected],
+    ...(sameWindow ? [] : [[source, expectedSource]]),
+  ], { originals, groupNames: groups });
+}
+testCopyTreeWithTabGroup.params = {
+  'into a group of another window': {
+    destinationGroup: true,
+    to:               'C',
+    at:               0.1,
+    expected:         "A@G B@G D'@G E'^D'@G C@G",
+    expectedSource:   'D E^D',
+  },
+  'into a group of the same window': {
+    sameWindow:       true,
+    destinationGroup: true,
+    to:               'C',
+    at:               0.1,
+    expected:         "A@G B@G D'@G E'^D'@G C@G D E^D",
+  },
+  'within their own group': {
+    sameWindow:       true,
+    destinationGroup: true,
+    ownGroup:         true,
+    to:               'C',
+    at:               0.1,
+    expected:         "A@G B@G D'@G E'^D'@G C@G D@G E^D@G",
+  },
+  'to create a group in another window': {
+    to:             'C',
+    at:             0.5,
+    init:           { shiftKey: true },
+    expected:       "A B C@N D'@N E'^D'@N",
+    expectedSource: 'D E^D',
+  },
+  'to create a group in the same window': {
+    sameWindow: true,
+    to:         'C',
+    at:         0.5,
+    init:       { shiftKey: true },
+    expected:   "A B C@N D'@N E'^D'@N D E^D",
+  },
+  'from a group to a group header of another window': {
+    sourceGroup:      true,
+    destinationGroup: true,
+    to:               'G',
+    at:               0.5,
+    expected:         "A@G B@G C@G D'@G E'^D'@G",
+    expectedSource:   'D@S E^D@S',
+  },
+  'from a group to a group header of the same window': {
+    sameWindow:       true,
+    sourceGroup:      true,
+    destinationGroup: true,
+    to:               'G',
+    at:               0.5,
+    expected:         "A@G B@G C@G D'@G E'^D'@G D@S E^D@S",
+  },
+  'from a group to out of any group of another window': {
+    sourceGroup:    true,
+    to:             'B',
+    at:             0.1,
+    expected:       "A D' E'^D' B C",
+    expectedSource: 'D@S E^D@S',
+  },
+  'from a group to out of any group of the same window': {
+    sameWindow:  true,
+    sourceGroup: true,
+    to:          'B',
+    at:          0.1,
+    expected:    "A D' E'^D' B C D@S E^D@S",
+  },
+};
+
+// The sidebar gives only positions, not items, on dropping on its blank area.
+export async function testDropTabGroupOnBlankArea(t, { sameWindow, tabs, groups, collapsedTree, collapsedGroup, activeTab, at = 0.9, expected, moveIndexes }) {
+  const destination = t.windowId;
+  const groupNames = new Map();
+  const group = async (name, members) => {
+    const id = await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } });
+    groupNames.set(id, name);
+    return id;
+  };
+  if (tabs)
+    await t.openTabs(tabs, { verify: false });
+  for (const [name, members] of Object.entries(groups || {})) {
+    await group(name, members);
+  }
+  if (collapsedTree)
+    await t.collapse(collapsedTree);
+
+  const source = sameWindow ? destination : await t.openWindow({});
+  t.windowId = source;
+  if (!sameWindow) {
+    await openSidebar(t);
+    await t.openTabs(`
+      X
+      Y
+    `);
+  }
+  const movedGroup = await group('S', sameWindow || 'X Y');
+  // A collapsed group with the active tab is followed by the counter of its
+  // other members.
+  if (activeTab)
+    await t.api('tabs.update', t.id(activeTab), { active: true });
+  if (collapsedGroup)
+    await t.api('tabGroups.update', [...groupNames].find(([_id, name]) => name == collapsedGroup)[0], { collapsed: true });
+  await t.ready();
+  const dragFrom = { windowId: source, selector: `#group-${movedGroup} tab-item-substance` };
+  t.windowId = destination;
+  await t.command('recordAPICalls', { method: 'tabGroups.move' });
+  await drop(t, { dragFrom, to: '#tabbar', at });
+
+  const getResult = async () => {
+    const result = (await t.tabs()).filter(tab => !!t.nameOf(tab.id));
+    const groupId = name => result.find(tab => tab.id == t.id(name)).groupId;
+    // the ID of a group is changed when it is moved across windows
+    if (!sameWindow && result.some(tab => tab.id == t.id('X')))
+      groupNames.set(groupId('X'), 'S');
+    return {
+      tabs:        await describeTabs(t, destination, { groupNames }),
+      orderBroken: await isOrderBroken(t, destination),
+    };
+  };
+  await assertResult(t, getResult, { tabs: expected, orderBroken: false });
+  if (moveIndexes)
+    assert.deepStrictEqual((await t.command('recordedAPICalls', {})).map(([_id, { index }]) => index), moveIndexes);
+}
+testDropTabGroupOnBlankArea.params = {
+  'below a tab': {
+    sameWindow: 'A B',
+    expected:   'C A@S B@S',
+  },
+  'below a collapsed tree': {
+    sameWindow:    'A B',
+    tabs:          'D index=99\n  E index=99',
+    collapsedTree: 'D',
+    expected:      'C D E^D A@S B@S',
+  },
+  'below a group with a collapsed tree': {
+    sameWindow:    'A B',
+    tabs:          'D index=99\n  E index=99',
+    groups:        { T: 'C D E' },
+    collapsedTree: 'D',
+    expected:      'C@T D@T E^D@T A@S B@S',
+  },
+  'below a collapsed group': {
+    sameWindow:     'A B',
+    groups:         { T: 'C' },
+    collapsedGroup: 'T',
+    expected:       'C@T A@S B@S',
+  },
+  'below a collapsed group with the active tab': {
+    sameWindow:     'A B',
+    tabs:           'D index=99',
+    groups:         { T: 'C D' },
+    activeTab:      'C',
+    collapsedGroup: 'T',
+    expected:       'C@T D@T A@S B@S',
+    moveIndexes:    [3],
+  },
+  'below a collapsed group with the active tab of another window': {
+    tabs:           'D index=99',
+    groups:         { T: 'C D' },
+    activeTab:      'C',
+    collapsedGroup: 'T',
+    expected:       'A B C@T D@T X@S Y@S',
+    moveIndexes:    [5],
+  },
+  'below itself collapsed with the active tab': {
+    sameWindow:     'B C',
+    activeTab:      'B',
+    collapsedGroup: 'S',
+    expected:       'A B@S C@S',
+    moveIndexes:    [],
+  },
+  'below itself': {
+    sameWindow: 'B C',
+    expected:   'A B@S C@S',
+  },
+  'above the first tab': {
+    sameWindow: 'B C',
+    at:         -0.01,
+    expected:   'B@S C@S A',
+  },
+  'above a pinned tab': {
+    sameWindow: 'B C',
+    tabs:       'P pinned',
+    at:         -0.01,
+    expected:   'P! B@S C@S A',
+  },
+  'below a tab of another window': {
+    expected: 'A B C X@S Y@S',
+  },
+  'below a group with a collapsed tree of another window': {
+    tabs:          'D index=99\n  E index=99',
+    groups:        { T: 'C D E' },
+    collapsedTree: 'D',
+    expected:      'A B C@T D@T E^D@T X@S Y@S',
+  },
+  'above the first tab of another window': {
+    at:       -0.01,
+    expected: 'X@S Y@S A B C',
+  },
+};
+
+// A copy closed while TST is grouping copies must not stop the drop.
+export async function testCopyTreeIntoTabGroupWithCopyClosed(t, { closeNth, at, expected }) {
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B', 'C']), createProperties: { windowId: t.windowId } });
+  await t.openTabs(`
+    D index=99
+      E index=99
+  `, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+  const originals = new Map([...t.ids]);
+
+  await t.command('closeTabOnAPICall', { method: 'tabs.group', closeNth, after: true });
+  await drop(t, {
+    from:       substance(t, 'D'),
+    to:         substance(t, 'C'),
+    at,
+    dropEffect: 'copy',
+    init:       { ctrlKey: true },
+  });
+
+  await assertWindows(t, [[t.windowId, expected]], { originals, groupNames: new Map([[groupId, 'G']]) });
+}
+testCopyTreeIntoTabGroupWithCopyClosed.params = {
+  'the root':          { closeNth: 0, at: 0.1, expected: "A@G B@G E'@G C@G D E^D" },
+  'a child':           { closeNth: 1, at: 0.1, expected: "A@G B@G D'@G C@G D E^D" },
+  'the root on a tab': { closeNth: 0, at: 0.5, expected: "A@G B@G C@G E'^C@G D E^D" },
+  'a child on a tab':  { closeNth: 1, at: 0.5, expected: "A@G B@G C@G D'^C@G D E^D" },
+};
+
+// No group must be created if the dragged tab is closed before it is moved.
+export async function testDropClosedTabToCreateGroup(t) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  await t.command('closeTabOnAPICall', { method: 'tabs.get', firstArg: t.id('C'), closeId: t.id('C') });
+  await drop(t, { from: substance(t, 'C'), to: substance(t, 'B'), at: 0.5, init: { shiftKey: true } });
+  await assertWindows(t, [[t.windowId, 'A B']]);
+}
+
+// The tab to create a group with can be closed before or while the drop is
+// processed. No group must be created only with the dragged tab.
+export async function testDropTabToCreateGroupWithTargetClosed(t, { method, fromAnotherWindow, expected }) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  const destination = t.windowId;
+  let source = destination;
+  if (fromAnotherWindow) {
+    source = await t.openWindow({});
+    t.windowId = source;
+    await openSidebar(t);
+    await t.openTabs(`
+      D
+    `);
+    t.windowId = destination;
+  }
+  await t.ready();
+
+  const errorsBefore = (await t.command('dragDropErrors')).length;
+  if (method)
+    await t.command('closeTabOnAPICall', { method, closeId: t.id('B') });
+  else
+    await t.command('closeTabBeforeDrop', { tabId: t.id('B') });
+  await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, fromAnotherWindow ? 'D' : 'C') },
+    to:       substance(t, 'B'),
+    at:       0.5,
+    init:     { shiftKey: true },
+  });
+
+  await assertWindows(t, [[destination, expected]]);
+  if (fromAnotherWindow)
+    assert((await t.tab('D')).active, 'the dropped tab must be activated');
+  assert.deepStrictEqual((await t.command('dragDropErrors')).slice(errorsBefore), []);
+}
+testDropTabToCreateGroupWithTargetClosed.params = {
+  'before processing':                     { expected: 'A C' },
+  'before processing from another window': { fromAnotherWindow: true, expected: 'A D C' },
+  'while moving':                          { method: 'tabs.move', fromAnotherWindow: true, expected: 'A D C' },
+  'while grouping':                        { method: 'tabs.group', expected: 'A C' },
+};
+
+// No group must be created if the tab to create it with is closed just before
+// grouping.
+export async function testDropTabToCreateGroupWithTargetClosedBeforeGrouping(t) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  const errorsBefore = (await t.command('dragDropErrors')).length;
+  await t.command('closeTabOnAPICall', { method: 'tabs.get', firstArg: t.id('B'), closeId: t.id('B') });
+  await drop(t, { from: substance(t, 'C'), to: substance(t, 'B'), at: 0.5, init: { shiftKey: true } });
+
+  await assertWindows(t, [[t.windowId, 'A C']]);
+  assert.deepStrictEqual((await t.command('dragDropErrors')).slice(errorsBefore), []);
+}
+
+// The end of the tab list can be the header of a group or the counter of its
+// collapsed members, but tabs dropped on the blank area must not be grouped.
+export async function testDropTabOnBlankAreaNextToGroup(t, { sameWindow, copy, activeTab, at = 0.9, grouped = 'B C', expected, expectedSource }) {
+  const destination = t.windowId;
+  const groupNames = new Map();
+  if (!sameWindow) {
+    const source = await t.openWindow({});
+    t.windowId = source;
+    await openSidebar(t);
+    await t.openTabs(`
+      D
+    `);
+  }
+  const source = t.windowId;
+  const name = sameWindow ? 'A' : 'D';
+  t.windowId = destination;
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(grouped.split(' ')), createProperties: { windowId: destination } });
+  groupNames.set(groupId, 'G');
+  if (activeTab)
+    await t.api('tabs.update', t.id(activeTab), { active: true });
+  await t.api('tabGroups.update', groupId, { collapsed: true });
+  await t.ready();
+  const originals = new Map([...t.ids]);
+
+  await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, name) },
+    to:       '#tabbar',
+    at,
+    ...(copy ? { dropEffect: 'copy', init: { ctrlKey: true } } : {}),
+  });
+
+  await assertWindows(t, [
+    [destination, expected],
+    ...(expectedSource ? [[source, expectedSource]] : []),
+  ], { originals, groupNames });
+}
+testDropTabOnBlankAreaNextToGroup.params = {
+  'below a collapsed group': {
+    sameWindow: true,
+    expected:   'B@G C@G A',
+  },
+  'below a collapsed group with the active tab': {
+    sameWindow: true,
+    activeTab:  'B',
+    expected:   'B@G C@G A',
+  },
+  'below a collapsed group, from another window': {
+    expected: 'A B@G C@G D',
+  },
+  'below a collapsed group, copied from another window': {
+    copy:           true,
+    expected:       "A B@G C@G D'",
+    expectedSource: 'D',
+  },
+  'below a collapsed group with the active tab, from another window': {
+    activeTab: 'B',
+    expected:  'A B@G C@G D',
+  },
+  'above a collapsed group, from another window': {
+    at:       -0.01,
+    grouped:  'A B',
+    expected: 'D A@G B@G C',
+  },
+};
+
+// The tab below the drop target can be in a group, but the new group must be
+// kept.
+export async function testDropTabToCreateGroupAboveAnotherGroup(t, { copy, expected }) {
+  await t.configure({ enlargeDropAreaToCreateNewGroupWithShiftKey: true });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['C']), createProperties: { windowId: t.windowId } });
+  await t.openTabs(`
+    D index=99
+  `, { verify: false });
+  const originals = new Map([...t.ids]);
+  await t.ready();
+
+  await drop(t, {
+    from: substance(t, 'D'),
+    to:   substance(t, 'B'),
+    at:   0.5,
+    ...(copy ? { dropEffect: 'copy' } : {}),
+    init: { shiftKey: true, ctrlKey: copy },
+  });
+
+  await assertWindows(t, [[t.windowId, expected]], { originals, groupNames: new Map([[groupId, 'G']]) });
+}
+testDropTabToCreateGroupAboveAnotherGroup.params = {
+  'moved':  { copy: false, expected: 'A B@N D@N C@G' },
+  'copied': { copy: true, expected: "A B@N D'@N C@G D" },
+};
+
+// Moving a group on its own header must not make TST ignore later moves of the
+// group by others.
+export async function testDropTabGroupOnItsHeader(t) {
+  await t.openTabs(`
+    D index=99
+    E index=99
+      F index=99
+  `, { verify: false });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['B', 'C']), createProperties: { windowId: t.windowId } });
+  await t.ready();
+  const header = `#group-${groupId} tab-item-substance`;
+  await drop(t, { from: header, to: header, at: 0.9 });
+
+  // moved into the middle of a tree, like on the horizontal tab bar
+  await t.api('tabGroups.move', groupId, { index: (await t.tab('F')).index - 2 });
+
+  const getResult = async () => describeTabs(t, t.windowId, { groupNames: new Map([[groupId, 'G']]) });
+  // TST moves it out of the tree.
+  await assertResult(t, getResult, 'A D B@G C@G E F^E');
+}
+
+// A tab to be referred can be closed while TST is grouping dropped tabs.
+export async function testDropTreeIntoTabGroupWithReferenceTabClosed(t, { fromAnotherWindow, at, expected }) {
+  const destination = t.windowId;
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['A', 'B', 'C']), createProperties: { windowId: t.windowId } });
+  const source = fromAnotherWindow ? await t.openWindow({}) : destination;
+  t.windowId = source;
+  if (fromAnotherWindow)
+    await openSidebar(t);
+  await t.openTabs(`
+    D index=99
+      E index=99
+  `, { verify: false });
+  await t.collapse('D'); // to drag the whole tree
+  await t.ready();
+
+  // closes B while TST is moving or grouping tabs
+  await t.command('closeTabOnAPICall', { method: fromAnotherWindow ? 'tabs.move' : 'tabs.group', closeId: t.id('B'), after: true });
+  t.windowId = destination;
+  await drop(t, { dragFrom: { windowId: source, selector: substance(t, 'D') }, to: substance(t, 'B'), at });
+
+  await assertWindows(t, [[destination, expected]], { groupNames: new Map([[groupId, 'G']]) });
+  // Like Firefox, a tab dropped from another window is activated after all.
+  if (fromAnotherWindow)
+    assert((await t.tab('D')).active, 'the dropped tab must be activated');
+}
+testDropTreeIntoTabGroupWithReferenceTabClosed.params = {
+  'the new parent':                    { at: 0.5, expected: 'A@G D@G E^D@G C@G' },
+  'the new parent, from other window': { fromAnotherWindow: true, at: 0.5, expected: 'A@G D@G E^D@G C@G' },
+  'the next tab':                      { at: 0.1, expected: 'A@G D@G E^D@G C@G' },
+};
+
+// Tabs of another window, with the dragged ones at indices smaller or larger
+// than ones of the destination.
+const EARLIER_TABS = 'X\nY';
+
+const LATER_TABS = 'S\nT\nU\nV\nW\nZ\nX\nY';
+
+// Dropping a tab group next to another group must not move it away from the
+// position. Only positions in the middle of a group are avoided.
+export async function testDropTabGroupNextToAnotherGroup(t, { tabs = 'D\nE\nF\nG\nH\nI', split, groups, collapsedTree, activeTab, collapsedGroup, drag = 'G', sourceTabs = LATER_TABS, to, at, expected }) {
+  const destination = t.windowId;
+  const groupNames = new Map();
+  const groupIds = new Map();
+  const group = async (name, members) => {
+    const id = await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } });
+    groupNames.set(id, name);
+    groupIds.set(name, id);
+  };
+  await t.openTabs(tabs.split('\n').map(line => `${line} index=99`).join('\n'), { verify: false });
+  if (split)
+    await t.split(...split.split(' '));
+  for (const [name, members] of Object.entries(groups)) {
+    await group(name, members);
+  }
+  if (collapsedTree)
+    await t.collapse(collapsedTree);
+  if (activeTab)
+    await t.api('tabs.update', t.id(activeTab), { active: true });
+  if (collapsedGroup)
+    await t.api('tabGroups.update', groupIds.get(collapsedGroup), { collapsed: true });
+
+  // the dragged group is in another window, if it is not in this window
+  const source = groupIds.has(drag) ? destination : await t.openWindow({});
+  if (source != destination) {
+    t.windowId = source;
+    await openSidebar(t);
+    await t.openTabs(sourceTabs, { verify: false });
+    await group(drag, 'X Y');
+    t.windowId = destination;
+  }
+  await t.ready();
+
+  const header = name => `#group-${groupIds.get(name)} tab-item-substance`;
+  // "#" means the header of a group, and "+" means the counter of collapsed members
+  const onCounter = to == '+';
+  const result = await drop(t, {
+    dragFrom: { windowId: source, selector: header(drag) },
+    to:       onCounter ? 'tab-item[type="group-collapsed-members-counter"] tab-item-substance' :
+      to.startsWith('#') ? header(to.slice(1)) : substance(t, to),
+    at,
+  });
+  // TST calculates the position of the counter from its group, so the drop
+  // position is not asserted.
+  if (onCounter && drag != collapsedGroup)
+    assert.deepStrictEqual(
+      result.dropPositions.map(position => position.split(':')[0]),
+      ['group-collapsed-members-counter']
+    );
+  const getResult = async () => {
+    const tabs = await t.tabs();
+    // the ID of a group is changed when it is moved across windows
+    const moved = source != destination && tabs.find(tab => tab.id == t.id('X'));
+    if (moved && !groupNames.has(moved.groupId))
+      groupNames.set(moved.groupId, drag);
+    return {
+      tabs:        await describeTabs(t, destination, { groupNames }),
+      orderBroken: await isOrderBroken(t, destination),
+    };
+  };
+  await assertResult(t, getResult, { tabs: expected, orderBroken: false });
+}
+{
+  // "P H G" and "G P H" are orders of groups.
+  const PHG = { P: 'D E', H: 'F G', G: 'H I' };
+  const GPH = { G: 'D E', P: 'F G', H: 'H I' };
+  const unmoved = 'A B C D@P E@P F@H G@H H@G I@G';
+  const betweenPAndH = 'A B C D@P E@P H@G I@G F@H G@H';
+  const aboveP = 'A B C H@G I@G D@P E@P F@H G@H';
+  const belowP = 'A B C F@P G@P D@G E@G H@H I@H';
+  // A collapsed group shows its active tab and the counter of other members, and
+  // a group dropped there is placed just below it like on the tab bar of Firefox.
+  const collapsed = { collapsedGroup: 'P' };
+  const COUNTER_BELOW = { ...collapsed, tabs: 'D\nE\nF\nG\nH\nI\nJ', groups: { P: 'D E F', H: 'G H', G: 'I J' }, expected: 'A B C D@P E@P F@P I@G J@G G@H H@H' };
+  const COUNTER_ABOVE = { ...collapsed, tabs: 'D\nE\nF\nG\nH\nI\nJ', groups: { G: 'D E', P: 'F G H', H: 'I J' }, expected: 'A B C F@P G@P H@P D@G E@G I@H J@H' };
+  const COUNTER_OTHER_WINDOW = { ...collapsed, tabs: 'D\nE\nF\nG\nH', groups: { P: 'D E F', H: 'G H' }, expected: 'A B C D@P E@P F@P X@G Y@G G@H H@H' };
+  testDropTabGroupNextToAnotherGroup.params = {
+    'above the counter, from below':                                { ...COUNTER_BELOW, activeTab: 'E', to: '+', at: 0.1 },
+    'below the counter, from below':                                { ...COUNTER_BELOW, activeTab: 'E', to: '+', at: 0.9 },
+    'above the counter, from above':                                { ...COUNTER_ABOVE, activeTab: 'G', to: '+', at: 0.1 },
+    'below the counter, from above':                                { ...COUNTER_ABOVE, activeTab: 'G', to: '+', at: 0.9 },
+    'above the counter, from another window':                       { ...COUNTER_OTHER_WINDOW, activeTab: 'E', to: '+', at: 0.1 },
+    'below the counter, from another window':                       { ...COUNTER_OTHER_WINDOW, activeTab: 'E', to: '+', at: 0.9 },
+    'below the first active tab of a collapsed group, from below':  { ...COUNTER_BELOW, activeTab: 'D', to: 'D', at: 0.9 },
+    'below the middle active tab of a collapsed group, from below': { ...COUNTER_BELOW, activeTab: 'E', to: 'E', at: 0.9 },
+    'below the first active tab of a collapsed group, from above':  { ...COUNTER_ABOVE, activeTab: 'F', to: 'F', at: 0.9 },
+    'below the middle active tab of a collapsed group, from above': { ...COUNTER_ABOVE, activeTab: 'G', to: 'G', at: 0.9 },
+    'above its own counter':                                        { ...collapsed, groups: PHG, activeTab: 'D', drag: 'P', to: '+', at: 0.1, expected: unmoved },
+    'below its own counter':                                        { ...collapsed, groups: PHG, activeTab: 'D', drag: 'P', to: '+', at: 0.9, expected: unmoved },
+    'above a header, from below':                                   { groups: PHG, to: '#H', at: 0.1, expected: betweenPAndH },
+    'above a header, from above':                                   { groups: GPH, to: '#H', at: 0.1, expected: belowP },
+    'above a header below a collapsed group':                       { groups: PHG, collapsedGroup: 'P', to: '#H', at: 0.1, expected: betweenPAndH },
+    'above its own header':                                         { groups: PHG, drag: 'H', to: '#H', at: 0.1, expected: unmoved },
+    'above a header, from another window':                          {
+      tabs:     'D\nE\nF\nG',
+      groups:   { P: 'D E', H: 'F G' },
+      to:       '#H',
+      at:       0.1,
+      expected: 'A B C D@P E@P X@G Y@G F@H G@H',
+    },
+    'below a header':                               { groups: PHG, to: '#H', at: 0.9, expected: betweenPAndH },
+    'below the last tab of a group':                { groups: PHG, to: 'E', at: 0.9, expected: betweenPAndH },
+    'below a collapsed tree at the end of a group': {
+      tabs:          'D\nE\n  F\nG\nH\nI\nJ',
+      groups:        { P: 'D E F', H: 'G H', G: 'I J' },
+      collapsedTree: 'E',
+      to:            'E',
+      at:            0.9,
+      expected:      'A B C D@P E@P F^E@P I@G J@G G@H H@H',
+    },
+    'below a split view at the end of a group': {
+      tabs:     'D\nE\nF\nG\nH\nI\nJ',
+      split:    'E F',
+      groups:   { P: 'D E F', H: 'G H', G: 'I J' },
+      to:       'E',
+      at:       0.9,
+      expected: 'A B C D@P E@P F@P I@G J@G G@H H@H',
+    },
+    'below the first tab of a group, from below': { groups: PHG, to: 'D', at: 0.9, expected: aboveP },
+    'above the last tab of a group, from below':  { groups: PHG, to: 'E', at: 0.1, expected: aboveP },
+    'below the first tab of a group, from above': { groups: GPH, to: 'F', at: 0.9, expected: belowP },
+    'above the last tab of a group, from above':  { groups: GPH, to: 'G', at: 0.1, expected: belowP },
+  };
+  const otherWindow = { tabs: 'D\nE\nF\nG', groups: { P: 'D E', H: 'F G' } };
+  const aboveDestination = 'A B C X@G Y@G D@P E@P F@H G@H';
+  const collapsedTarget = { tabs: 'D\nE\nF\nG\nH', groups: { P: 'D E F', H: 'G H' }, collapsedGroup: 'P', activeTab: 'E' };
+  const tree = { tabs: 'D\n  E\n  F\nG', groups: {} };
+  const aboveTree = 'A B C X@G Y@G D E^D F^D G';
+  const merged = { ...otherWindow, to: '#P', at: 0.5, expected: 'A B C D@P E@P X@P Y@P F@H G@H' };
+  for (const [label, sourceTabs] of [['with smaller indices', EARLIER_TABS], ['with larger indices', LATER_TABS]]) {
+    Object.assign(testDropTabGroupNextToAnotherGroup.params, {
+      [`below the first tab of a group, from another window ${label}`]:            { ...otherWindow, sourceTabs, to: 'D', at: 0.9, expected: aboveDestination },
+      [`above the last tab of a group, from another window ${label}`]:             { ...otherWindow, sourceTabs, to: 'E', at: 0.1, expected: aboveDestination },
+      [`above the first tab of a group, from another window ${label}`]:            { ...otherWindow, sourceTabs, to: 'D', at: 0.1, expected: aboveDestination },
+      [`above the active tab of a collapsed group, from another window ${label}`]: {
+        ...collapsedTarget, sourceTabs, to: 'E', at: 0.1, expected: 'A B C X@G Y@G D@P E@P F@P G@H H@H',
+      },
+      [`below a child of a tree, from another window ${label}`]: { ...tree, sourceTabs, to: 'E', at: 0.9, expected: aboveTree },
+      [`above a child of a tree, from another window ${label}`]: { ...tree, sourceTabs, to: 'F', at: 0.1, expected: aboveTree },
+      [`onto a header, from another window ${label}`]:           { ...merged, sourceTabs },
+    });
+  }
+  Object.assign(testDropTabGroupNextToAnotherGroup.params, {
+    'below a child of a tree, from below': {
+      tabs:     'D\n  E\n  F\nG\nH',
+      groups:   { G: 'G H' },
+      to:       'E',
+      at:       0.9,
+      expected: 'A B C G@G H@G D E^D F^D',
+    },
+    'above a child of a tree, from above': {
+      tabs:     'D\nE\nF\n  G\n  H',
+      groups:   { G: 'D E' },
+      to:       'H',
+      at:       0.1,
+      expected: 'A B C F G^F H^F D@G E@G',
+    },
+  });
+}
+
+// The counter of collapsed members must not accept a tab nor a tab group dragged
+// across private and normal windows.
+export async function testDropOnCounterAcrossPrivateBrowsing(t, { fromPrivate, dragGroup }) {
+  await t.device.grantPermissions(['internal:privateBrowsingAllowed']);
+  const normalWindow = t.windowId;
+  const privateWindow = await t.openWindow({ incognito: true });
+  t.windowId = privateWindow;
+  await openSidebar(t);
+  await t.openTabs(`
+    D index=99
+    E index=99
+  `, { verify: false });
+  const source = fromPrivate ? privateWindow : normalWindow;
+  const destination = fromPrivate ? normalWindow : privateWindow;
+  const groupNames = new Map();
+  const group = async (name, windowId, members) => {
+    const id = await t.api('tabs.group', { tabIds: t.idsOf(members), createProperties: { windowId } });
+    groupNames.set(id, name);
+    return id;
+  };
+  const normalGroup = await group('N', normalWindow, ['A', 'B']);
+  const privateGroup = await group('P', privateWindow, ['D', 'E']);
+  const draggedGroup = fromPrivate ? privateGroup : normalGroup;
+  const collapsedGroup = fromPrivate ? normalGroup : privateGroup;
+  await t.api('tabs.update', t.id(fromPrivate ? 'A' : 'D'), { active: true });
+  await t.api('tabGroups.update', collapsedGroup, { collapsed: true });
+  await t.ready();
+  const getResult = async () => [
+    await describeTabs(t, normalWindow, { groupNames }),
+    await describeTabs(t, privateWindow, { groupNames }),
+  ];
+  const before = await getResult();
+
+  t.windowId = destination;
+  const result = await drop(t, {
+    dragFrom: {
+      windowId: source,
+      selector: dragGroup ? `#group-${draggedGroup} tab-item-substance` : substance(t, fromPrivate ? 'D' : 'A'),
+    },
+    to: 'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
+  });
+
+  // TST prevents the default action of the event also to refuse a drop
+  assert.strictEqual(result.dropEffect, 'none');
+  assert.deepStrictEqual(result.dropPositions, []);
+  assert.deepStrictEqual(await getResult(), before);
+}
+testDropOnCounterAcrossPrivateBrowsing.params = {
+  'a group from a normal window':  { fromPrivate: false, dragGroup: true },
+  'a group from a private window': { fromPrivate: true, dragGroup: true },
+  'a tab from a normal window':    { fromPrivate: false, dragGroup: false },
+  'a tab from a private window':   { fromPrivate: true, dragGroup: false },
+};
+
+// Tabs dropped anywhere on the counter of collapsed members are added to the end
+// of the group, like dropping them on the header of an expanded group.
+export async function testDropTabOnCounter(t, { tabs = 'D\nE\nF\nG\nH\nI', collapsedTree, highlighted, drag = 'I', at = 0.5, copy, fromAnotherWindow, insertAtTop, expected }) {
+  const destination = t.windowId;
+  const groupNames = new Map();
+  if (insertAtTop)
+    await t.configure({ insertDroppedTabsAt: t.k.kINSERT_TOP });
+  // pinned tabs cannot have an index after unpinned ones
+  await t.openTabs(tabs.split('\n').map(line => line.includes('pinned') ? line : `${line} index=99`).join('\n'), { verify: false });
+  for (const [name, members] of Object.entries({ P: 'D E F', H: 'G H' })) {
+    groupNames.set(await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } }), name);
+  }
+  const groupId = [...groupNames.keys()][0];
+  if (collapsedTree)
+    await t.collapse(collapsedTree);
+  await t.api('tabs.update', t.id('E'), { active: true });
+  await t.api('tabGroups.update', groupId, { collapsed: true });
+  if (highlighted) {
+    // the active tab must be the first one
+    const current = await t.tabs();
+    await t.api('tabs.highlight', {
+      windowId: t.windowId,
+      tabs:     ['E', ...highlighted.split(' ')].map(name => current.find(tab => tab.id == t.id(name)).index),
+      populate: false,
+    });
+  }
+
+  let source = destination;
+  if (fromAnotherWindow) {
+    source = await t.openWindow({});
+    t.windowId = source;
+    await openSidebar(t);
+    await t.openTabs(`
+      X
+      Y
+    `);
+    t.windowId = destination;
+  }
+  await t.ready();
+  const originals = new Map([...t.ids]);
+
+  const result = await drop(t, {
+    dragFrom: { windowId: source, selector: substance(t, drag) },
+    to:       'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
+    at,
+    ...(copy ? { dropEffect: 'copy', init: { ctrlKey: true } } : {}),
+  });
+  assert.strictEqual(result.dropEffect, copy ? 'copy' : 'move');
+  assert.deepStrictEqual(result.dropPositions, ['group-collapsed-members-counter:self']);
+
+  await assertWindows(t, [[destination, expected]], { originals, groupNames });
+  assert((await t.api('tabGroups.get', groupId)).collapsed, 'the group must be kept collapsed');
+}
+{
+  const appended = 'A B C D@P E@P F@P I@P G@H H@H';
+  testDropTabOnCounter.params = {
+    'on the top':                          { at: 0.1, expected: appended },
+    'on the middle':                       { at: 0.5, expected: appended },
+    'on the bottom':                       { at: 0.9, expected: appended },
+    'from above':                          { drag: 'A', expected: 'B C D@P E@P F@P A@P G@H H@H I' },
+    'just after the group':                { drag: 'G', expected: 'A B C D@P E@P F@P G@P H@H I' },
+    'of another group':                    { drag: 'H', expected: 'A B C D@P E@P F@P H@P G@H I' },
+    'the active tab of the group':         { drag: 'E', expected: 'A B C D@P F@P E@P G@H H@H I' },
+    // the active tab of the group is selected together
+    'multiselected':                       { drag: 'A', highlighted: 'A C', expected: 'B D@P F@P A@P C@P E@P G@H H@H I' },
+    'a tree':                              { tabs: 'D\nE\nF\nG\nH\nI\n  J', collapsedTree: 'I', expected: 'A B C D@P E@P F@P I@P J^I@P G@H H@H' },
+    'after the group ending with a child': { tabs: 'D\nE\n  F\nG\nH\nI', expected: 'A B C D@P E@P F^E@P I@P G@H H@H' },
+    'a pinned tab':                        { tabs: 'I pinned\nD\nE\nF\nG\nH', expected: 'A B C D@P E@P F@P I@P G@H H@H' },
+    'to be copied':                        { copy: true, expected: 'A B C D@P E@P F@P I\'@P G@H H@H I' },
+    'from another window':                 { drag: 'X', fromAnotherWindow: true, expected: 'A B C D@P E@P F@P X@P G@H H@H I' },
+    'with tabs to be inserted at the top': { insertAtTop: true, expected: appended },
+  };
+}
+
+// Tabs dragged from the tab bar of Firefox don't have the drag data of TST, only
+// the URL of the tab.
+export async function testDropNativeTabOnCounter(t, { at, link = false, known = true, tabUrl = url => url, droppedUrl = url => url, pinned = false, onHeader = false, expected }) {
+  const destination = t.windowId;
+  // to give a URL with a port
+  const server = http.createServer((request, response) => response.end());
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${server.address().port}/?native`;
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+    G index=99
+  `, { verify: false });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['D', 'E', 'F']), createProperties: { windowId: t.windowId } });
+  await t.api('tabs.update', t.id('E'), { active: true });
+  await t.api('tabGroups.update', groupId, { collapsed: true });
+
+  // Firefox activates a tab on starting to drag it
+  t.windowId = await t.openWindow({});
+  await t.openTabs('X', { urls: { X: tabUrl(url) }, verify: false });
+  await t.api('tabs.update', t.id('X'), { active: true, pinned });
+  t.windowId = destination;
+  await t.waitLoaded();
+  const existingIds = new Set((await t.tabs()).map(tab => tab.id));
+
+  const dropped = known ? droppedUrl(tabUrl(url)) : url.replace('native', 'unknown');
+  await drop(t, {
+    to: onHeader ? `#group-${groupId} tab-item-substance` :
+      'tab-item[type="group-collapsed-members-counter"] tab-item-substance',
+    at,
+    ...(link ? { data: { 'text/uri-list': dropped } } : { internalData: { 'text/x-moz-text-internal': dropped } }),
+    dropEffect: 'link',
+  });
+
+  const getResult = async () => (await t.tabs())
+    .filter(tab => !!t.nameOf(tab.id) || !existingIds.has(tab.id))
+    .map(tab => `${t.nameOf(tab.id) || 'new'}${tab.groupId == -1 ? '' : tab.groupId == groupId ? '@P' : '@N'}`)
+    .join(' ');
+  try {
+    await assertResult(t, getResult, expected);
+  }
+  finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+{
+  const moved = 'A B C D@P E@P F@P X@P G';
+  const opened = 'A B C D@P E@P F@P new@P G';
+  testDropNativeTabOnCounter.params = {
+    'a tab, on the top':           { at: 0.1, expected: moved },
+    'a tab, on the middle':        { at: 0.5, expected: moved },
+    'a tab, on the bottom':        { at: 0.9, expected: moved },
+    // like a tab of another profile
+    'an unknown tab':              { at: 0.5, known: false, expected: opened },
+    // the same URL except the port is not of the tab
+    'another port':                { at: 0.5, droppedUrl: url => url.replace(/:\d+/, ':1'), expected: opened },
+    'without the port':            { at: 0.5, droppedUrl: url => url.replace(/:\d+/, ''), expected: opened },
+    'another fragment':            { at: 0.5, droppedUrl: url => `${url}#x`, expected: moved },
+    'a tab with fragment':         { at: 0.5, tabUrl: url => `${url}#x`, expected: moved },
+    'an about: page':              { at: 0.5, tabUrl: () => 'about:blank?native', expected: moved },
+    'a pinned tab':                { at: 0.5, pinned: true, expected: moved },
+    'a pinned tab, on the header': { at: 0.5, pinned: true, onHeader: true, expected: moved },
+    'a link':                      { at: 0.5, link: true, known: false, expected: opened },
+  };
+}
+
+// The group around the position can be ungrouped or closed just after a drop,
+// or while the drop is processed.
+export async function testDropWithGroupRemoved(t, { drag, to, close, during, expected }) {
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+    G index=99
+    H index=99
+    I index=99
+  `, { verify: false });
+  const groupNames = new Map();
+  for (const [name, members] of Object.entries({ P: 'D E F', R: 'G H' })) {
+    groupNames.set(await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } }), name);
+  }
+  const [groupId, draggedGroupId] = [...groupNames.keys()];
+  if (to == 'counter') {
+    await t.api('tabs.update', t.id('E'), { active: true });
+    await t.api('tabGroups.update', groupId, { collapsed: true });
+  }
+  await t.ready();
+  const originals = new Map([...t.ids]);
+
+  await t.command('removeGroupOnDragDrop', { groupId, close, during });
+  await drop(t, {
+    from: drag == 'group' ? `#group-${draggedGroupId} tab-item-substance` : substance(t, drag),
+    to:   to == 'counter' ? 'tab-item[type="group-collapsed-members-counter"] tab-item-substance' :
+      to == 'header' ? `#group-${groupId} tab-item-substance` :
+        substance(t, to),
+    at: to == 'E' ? 0.1 : 0.5,
+  });
+
+  const getResult = async () => [
+    await describeTabs(t, t.windowId, { originals, groupNames }),
+    await t.command('dragDropErrors'),
+    (await t.command('sidebarDom', { windowId: t.windowId, selector: 'html' })).classes.filter(name => name.includes('blocking')),
+  ];
+  await assertResult(t, getResult, [expected, [], []]);
+}
+{
+  const ungrouped = 'A B C D E F G@R H@R I';
+  const closed = 'A B C G@R H@R I';
+  const appended = { ungrouped: 'A B C D E F I G@R H@R', closed: 'A B C I G@R H@R' };
+  testDropWithGroupRemoved.params = {
+    // placed by the members of the group, or not moved without any hint
+    'a tab on the counter, ungrouped':               { drag: 'I', to: 'counter', expected: appended.ungrouped },
+    'a tab on the counter, closed':                  { drag: 'I', to: 'counter', close: true, expected: appended.closed },
+    'a tab on the header, ungrouped':                { drag: 'I', to: 'header', expected: appended.ungrouped },
+    'a tab on the header, closed':                   { drag: 'I', to: 'header', close: true, expected: appended.closed },
+    'a tab on a member, ungrouped':                  { drag: 'I', to: 'E', expected: 'A B C D I E F G@R H@R' },
+    'a tab on a member, closed':                     { drag: 'I', to: 'E', close: true, expected: closed },
+    'a group on the counter, ungrouped':             { drag: 'group', to: 'counter', expected: ungrouped },
+    'a group on the counter, closed':                { drag: 'group', to: 'counter', close: true, expected: closed },
+    'a group on the header, ungrouped':              { drag: 'group', to: 'header', expected: ungrouped },
+    'a group on the header, closed':                 { drag: 'group', to: 'header', close: true, expected: closed },
+    'a group on a member, ungrouped':                { drag: 'group', to: 'E', expected: 'A B C D G@R H@R E F I' },
+    'a group on a member, closed':                   { drag: 'group', to: 'E', close: true, expected: closed },
+    'a tab on the header, ungrouped while grouping': { drag: 'I', to: 'header', during: 'tabs.group', expected: appended.ungrouped },
+    'a tab on the header, closed while grouping':    { drag: 'I', to: 'header', close: true, during: 'tabs.group', expected: appended.closed },
+    'a tab on a member, ungrouped while moving':     { drag: 'I', to: 'E', during: 'tabs.move', expected: 'A B C D I E F G@R H@R' },
+    'a tab on a member, closed while moving':        { drag: 'I', to: 'E', close: true, during: 'tabs.move', expected: 'A B C G@R H@R' },
+    'a group on the header, closed while moving':    { drag: 'group', to: 'header', close: true, during: 'tabGroups.move', expected: 'A B C I G@R H@R' },
+  };
+}
+
+// A group of a drop position can be ungrouped while dragged tabs of the group are
+// moved in it. The group must not be created again only with them.
+export async function testDropTabInOwnGroupUngroupedWhileMoving(t, { to }) {
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+  `, { verify: false });
+  const groupId = await t.api('tabs.group', { tabIds: t.idsOf(['D', 'E', 'F']), createProperties: { windowId: t.windowId } });
+  await t.ready();
+  const originals = new Map([...t.ids]);
+
+  await t.command('removeGroupOnDragDrop', { groupId, during: 'tabs.move' });
+  await drop(t, { from: substance(t, 'D'), to: substance(t, to), at: 0.9 });
+
+  const getResult = async () => [
+    await describeTabs(t, t.windowId, { originals }),
+    await t.command('dragDropErrors'),
+  ];
+  await assertResult(t, getResult, [to == 'E' ? 'A B C E D F' : 'A B C E F D', []]);
+}
+testDropTabInOwnGroupUngroupedWhileMoving.params = {
+  'below the next member': { to: 'E' },
+  'below the last member': { to: 'F' },
+};
+
+export async function testDropGroupOnInconsistentGroup(t, { state, to, at, expected }) {
+  await t.openTabs(`
+    D index=99
+    E index=99
+    F index=99
+    G index=99
+    H index=99
+    I index=99
+  `, { verify: false });
+  const groupNames = new Map();
+  for (const [name, members] of Object.entries({ P: 'D E F', R: 'G H' })) {
+    groupNames.set(await t.api('tabs.group', { tabIds: t.idsOf(members.split(' ')), createProperties: { windowId: t.windowId } }), name);
+  }
+  const [groupId, draggedGroupId] = [...groupNames.keys()];
+  await t.ready();
+  const originals = new Map([...t.ids]);
+
+  await t.command('breakGroupOnDragDrop', { groupId, state });
+  await drop(t, {
+    from: `#group-${draggedGroupId} tab-item-substance`,
+    to:   to == 'header' ? `#group-${groupId} tab-item-substance` : substance(t, to),
+    at,
+  });
+
+  const getResult = async () => [
+    await describeTabs(t, t.windowId, { originals, groupNames }),
+    await t.command('dragDropErrors'),
+  ];
+  await assertResult(t, getResult, [expected, []]);
+}
+testDropGroupOnInconsistentGroup.params = {
+  'below a member of an untracked group': { state: 'untracked', to: 'E', at: 0.9, expected: 'A B C D E G@R H@R F I' },
+  'above a member of an untracked group': { state: 'untracked', to: 'E', at: 0.1, expected: 'A B C D G@R H@R E F I' },
+  'below a member of an emptied group':   { state: 'emptied', to: 'E', at: 0.9, expected: 'A B C G@R H@R I' },
+  'above a member of an emptied group':   { state: 'emptied', to: 'E', at: 0.1, expected: 'A B C G@R H@R I' },
+  'on the header of an emptied group':    { state: 'emptied', to: 'header', at: 0.5, expected: 'A B C G@R H@R I' },
+};

@@ -47,6 +47,20 @@ function testsIn(suite) {
 
 const hashOf = text => crypto.createHash('sha1').update(text).digest('hex');
 
+// Modules imported like "import ... from './helpers.js'"
+const RELATIVE_IMPORT = /^(?:import\s+(?:[\w*{}\s,]+?\s+from\s+)?|export\s+(?:\*|\{[^}]*\})\s*from\s+)'(\.[^']+)'/gm;
+
+// Contents of a file and ones imported by it, directly or indirectly. Tests are
+// run again also when helpers shared by files of tests are changed.
+function sourcesOf(file, visited = new Set()) {
+  if (visited.has(file))
+    return '';
+  visited.add(file);
+  const source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  return source + Array.from(source.matchAll(RELATIVE_IMPORT),
+                             ([, imported]) => sourcesOf(path.resolve(path.dirname(file), imported), visited)).join('');
+}
+
 async function loadTests(directory) {
   const matchers = (process.env.TESTS || '')
     .split(',')
@@ -62,7 +76,7 @@ async function loadTests(directory) {
     .sort()
     .map(async name => {
       const file = path.join(directory, name);
-      const hash = hashOf(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+      const hash = hashOf(sourcesOf(path.resolve(file)));
       return testsIn(await import(pathToFileURL(file))).map(test => ({ ...test, hash }));
     }));
   return suites
@@ -215,7 +229,7 @@ function isInTurn(name, { interval, turn }) {
 
 // With the environment variable TEST_RESULTS_DIR, succeeded tests are recorded
 // in a file per suite there, and recorded tests are not run again unless the
-// files defining them are changed.
+// files defining them, or ones imported by those files, are changed.
 // With TEST_INTERVAL and TEST_TURN (a serial number of the run) also, recorded
 // ones are run again once per TEST_INTERVAL turns.
 // A test is removed from the record before it is run, so failed or interrupted
