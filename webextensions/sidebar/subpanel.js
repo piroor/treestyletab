@@ -228,6 +228,12 @@ function getDefaultHeight() {
   return Math.floor(window.innerHeight * 0.5);
 }
 
+// The height is limited by the current height of the window.
+function getAppliedHeight() {
+  const maxHeight = window.innerHeight * Math.max(0, Math.min(1, configs.maxSubPanelSizeRatio));
+  return Math.min(maxHeight, mHeight);
+}
+
 async function load(params) {
   params = params || {};
   const url = params.url || 'about:blank';
@@ -256,8 +262,7 @@ function updateLayout() {
     mContainer.classList.toggle('collapsed', mHeight == 0);
     if (!mHeaderSize)
       updateHeaderSize();
-    const maxHeight = window.innerHeight * Math.max(0, Math.min(1, configs.maxSubPanelSizeRatio));
-    const appliedHeight = Math.min(maxHeight, mHeight);
+    const appliedHeight = getAppliedHeight();
     document.documentElement.style.setProperty('--subpanel-content-size', `${appliedHeight}px`);
     document.documentElement.style.setProperty('--subpanel-area-size', `${appliedHeight + mHeaderSize}px`);
 
@@ -328,7 +333,7 @@ mHeader.addEventListener('mousedown', event => {
   event.stopPropagation();
   event.preventDefault();
   mDragStartY = event.clientY;
-  mDragStartHeight = mHeight;
+  mDragStartHeight = getAppliedHeight();
   mHeader.addEventListener('mousemove', onMouseMove);
 });
 

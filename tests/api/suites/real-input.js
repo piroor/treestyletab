@@ -378,6 +378,33 @@ testHeightOfSubPanel.params = {
   fixedHeight:   { key: 'fixedHeight' },
 };
 
+// The height is limited by the height of the window, for example after the window
+// is shrunk. Resizing starts from the height actually shown.
+export async function testResizeSubPanelLimitedByWindow(t) {
+  await t.register({
+    subPanel: { title: 'test panel', url: await t.helper.command('panelURL'), initialHeight: 5000 },
+  });
+  const height = async () => Math.round((await t.dom('#subpanel'))?.height);
+  await t.waitFor(height, height => height > 100, 5000);
+  await t.sleep(500);
+  const before = await height();
+  const { center } = await t.dom('#subpanel-header');
+  const base = await t.device.sidebarPosition();
+  const x = Math.round(base.x + center.x);
+  const y = Math.round(base.y + center.y);
+  await t.device.performActions([{
+    type:       'pointer', id: 'mouse',
+    parameters: { pointerType: 'mouse' },
+    actions:    [
+      { type: 'pointerMove', duration: 0, x, y },
+      { type: 'pointerDown', button: 0 },
+      { type: 'pointerMove', duration: 200, x, y: y + 40 },
+      { type: 'pointerUp', button: 0 },
+    ],
+  }]);
+  assert.strictEqual(await t.waitFor(height, height => height == before - 40, 3000), before - 40);
+}
+
 // ===== switching tabs with the keyboard =====
 
 // Switches tabs with Control+Tab, with the focus in the sidebar. Control is
