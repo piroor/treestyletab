@@ -1528,6 +1528,9 @@ async function onGroupUpdated(group) {
   log('onGroupUpdated ', group);
 
   const trackedGroup = TabGroup.get(group.id);
+  if (!trackedGroup) { // it can be removed while waiting for the initialization
+    return;
+  }
   trackedGroup.$TST.apply(group);
 
   SidebarConnection.sendMessage({
@@ -1544,6 +1547,9 @@ async function onGroupRemoved(group) {
   log('onGroupRemoved ', group);
 
   const trackedGroup = TabGroup.get(group.id);
+  if (!trackedGroup) { // it can be removed before it is tracked by the initialization
+    return;
+  }
   if (trackedGroup.windowId == group.windowId) {
     TabGroup.untrack(group.id);
   }
