@@ -143,9 +143,11 @@ testCloseTabWhileRestoringClosedSet.params = {
 //    given tabs like TST does, "native" closes them like the tab bar of Firefox,
 //    and "closebox" clicks the closebox of multiselected tabs in the sidebar.
 //  * "operations": groups of tabs closed at the same time, instead of "closed"
+//  * "moved": tabs moved after closing others: together with keeping their tree
+//    before the tab "before" or to the end, or alone ("detached") to the end
 //  * "stay": tabs expected to be left closed
 //  * "expected": the expected tree, if it is not same to the original one
-export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], close = 'tree', operations, stay = [], collapsed, settings = [], recreated = false, expected = tree }) {
+export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], close = 'tree', operations, moved, stay = [], collapsed, settings = [], recreated = false, expected = tree }) {
   await openSidebar(t);
   await t.configure(Object.assign({}, ...[settings].flat().map(item => typeof item == 'function' ? item(t.k) : item)));
   const names = [...tree.matchAll(/\b[A-Z]\b/g)].map(match => match[0]);
@@ -183,11 +185,23 @@ export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], cl
   }
   await t.sleep(1000);
   await t.settle();
+  if (moved?.detached) {
+    await t.api('tabs.move', t.id(moved.detached), { index: -1 });
+  }
+  else if (moved) {
+    const tabs = await t.tabs();
+    await t.command('moveTogetherByTST', {
+      tabIds:         t.idsOf(moved.tabs),
+      referenceTabId: moved.before ? t.id(moved.before) : tabs[tabs.length - 1].id,
+      after:          !moved.before,
+    });
+  }
+  await t.settle();
   const sessions = await t.api('sessions.getRecentlyClosed');
   if (recreated)
     await t.command('hideClosedSessions');
   await t.api('sessions.restore', sessions.find(session => session.url == urlOf(first)).sessionId);
-  const expectedNames = names.filter(name => !stay.includes(name));
+  const expectedNames = [...expected.matchAll(/\b[A-Z]\b/g)].map(match => match[0]).filter(name => !stay.includes(name));
   await t.waitFor(
     async () => !await isBlocked(t) && (await namedTabs()).length >= expectedNames.length,
     done => done,
@@ -449,3 +463,89 @@ export async function testRestoreClosedSetWithCanceledTab(t) {
 
 // Items of a recreated set can be attached only with their recorded structure.
 testRestoreClosedTree.params['subtrees apart, recreated'] = { ...testRestoreClosedTree.params['subtrees apart'], recreated: true };
+
+// Neighbors of closed tabs don't tell their positions anymore, if their parent or
+// the neighbors are moved after they are closed.
+Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
+  'the parent moved to the end': {
+    tree: `
+      R
+        A
+          B
+      Z
+      W
+    `,
+    moved:    { tabs: ['R'] },
+    expected: `
+      Z
+      W
+      R
+        A
+          B
+    `,
+  },
+  'the parent moved to the end with siblings': {
+    tree: `
+      X
+      R
+        P
+        A
+          B
+        Q
+      Z
+    `,
+    moved:    { tabs: ['R', 'P', 'Q'] },
+    expected: `
+      X
+      Z
+      R
+        P
+        A
+          B
+        Q
+    `,
+  },
+  'the parent moved to the top with a sibling': {
+    tree: `
+      X
+      R
+        P
+        A
+          B
+      Z
+    `,
+    moved:    { tabs: ['R', 'P'], before: 'X' },
+    expected: `
+      R
+        P
+        A
+          B
+      X
+      Z
+    `,
+  },
+  'the preceding sibling moved out of the tree': {
+    tree: `
+      R
+        P
+        A
+          B
+      Z
+    `,
+    moved:    { detached: 'P' },
+    expected: `
+      R
+        A
+          B
+      Z
+      P
+    `,
+  },
+}).flatMap(([label, params]) => [
+  ['', { first: 'A' }],
+  [', B restored first', { first: 'B' }],
+  [', recreated', { first: 'A', recreated: true }],
+  [', recreated, B restored first', { first: 'B', recreated: true }],
+  // a tab restored without others
+  [', only one', { first: 'A', close: 'native', tree: params.tree.replace(/ +B\n/, ''), expected: params.expected.replace(/ +B\n/, '') }],
+].map(([suffix, variation]) => [`${label}${suffix}`, { ...params, ...variation }]))));

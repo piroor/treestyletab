@@ -5,6 +5,7 @@
    * Move only tabs of the same kind as the grabbed one, when both pinned and unpinned tabs are selected and dragged, like on Firefox.
    * Move a tab group to the top of unpinned tabs, when it is dropped on a pinned tab, like on Firefox.
    * Keep the original positions and tree structure without duplicating tabs, and activate the first tab, when multiple closed tabs (like a closed tree or some members of it) are restored together.
+   * Restore closed tabs in the tree of their parent always, even if the parent or neighbor tabs have been moved after they were closed. ([#4014](https://github.com/piroor/treestyletab/issues/4014))
    * Keep parent-child relations when some members of a tree are moved, duplicated, grouped, and so on without others: each of them becomes a child of its nearest ancestor among them.
    * Keep the tree and the order of tabs correctly, without retrying to move tabs endlessly, after multiple tabs or a split view are moved.
    * Place newly opened or duplicated tabs based on their openers and your configurations, without splitting trees.

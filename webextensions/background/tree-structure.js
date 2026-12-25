@@ -405,6 +405,27 @@ async function collectRestoredTabInfo(tab, options = {}) {
   };
 }
 
+const isInTreeOf = (tab, root) => tab == root || tab.$TST.ancestors.includes(root);
+
+// Neighbors recorded for a tab are outdated, if they or its ancestor are moved
+// after it is closed. They are available only when the tab is placed in the tree
+// of the ancestor with them.
+function isPlacedInTreeOf(ancestor, { tab, insertBefore, insertAfter }, restoredInfoById = new Map()) {
+  const getPreviousTab = tab => tab.hidden ? tab.$TST.unsafePreviousTab : tab.$TST.previousTab;
+  let previousTab = insertAfter || (insertBefore && getPreviousTab(insertBefore));
+  while (previousTab) {
+    if (previousTab != tab) {
+      if (isInTreeOf(previousTab, ancestor))
+        return true;
+      // Tabs restored together are possibly not attached yet.
+      if (!restoredInfoById.get(previousTab.id)?.ancestors.includes(ancestor))
+        return false;
+    }
+    previousTab = getPreviousTab(previousTab);
+  }
+  return false;
+}
+
 async function applyRestoredTabInfo(info, restoredInfoById) {
   const { tab, insertBefore, insertAfter, ancestors, children,
     active, maybeRecycledTab, subtreeCollapsed,
@@ -418,11 +439,11 @@ async function applyRestoredTabInfo(info, restoredInfoById) {
       continue;
     log(' attach to old ancestor: ', tab.id, { child: tab, parent: ancestor });
     await Tree.attachTabTo(tab, ancestor, {
-      insertBefore,
-      insertAfter,
-      dontExpand:  !active,
-      forceExpand: active,
-      broadcast:   true
+      insertBefore: isPlacedInTreeOf(ancestor, { tab, insertBefore }, restoredInfoById) ? insertBefore : null,
+      insertAfter:  isPlacedInTreeOf(ancestor, { tab, insertAfter }, restoredInfoById) ? insertAfter : null,
+      dontExpand:   !active,
+      forceExpand:  active,
+      broadcast:    true
     });
     attached = true;
     break;
@@ -718,19 +739,24 @@ async function placeRestoredTabs(restoredTabs, structure) {
     // is needed because a recreated one is placed next to the tab restored by
     // the user.
     let referenceTab = lastTab;
+    const ancestor = item.parent < 0 ?
+      item.ancestors.map(Tab.getByUniqueId).find(ancestor => ancestor && !ancestor.pinned && ancestor.windowId == tab.windowId) :
+      restoredTabs[rootIndex + item.parent];
     // A preceding tab not closed with the set tells the position.
     if (item.previousId && !memberIds.has(item.previousId)) {
       const previousTab = Tab.getByUniqueId(item.previousId);
-      const parent = item.parent < 0 ? null : restoredTabs[rootIndex + item.parent];
       if (TabsStore.ensureLivingItem(previousTab) &&
           previousTab.windowId == tab.windowId &&
           // not to split the tree of its parent
-          (!parent ||
-           previousTab == parent ||
-           previousTab.$TST.ancestors.includes(parent)))
+          (!ancestor || isInTreeOf(previousTab, ancestor)))
         referenceTab = previousTab;
-      else if (!parent && tab.index > lastTab?.index)
-        referenceTab = null; // keep the current position
+      else if (item.parent < 0 || !ancestor) {
+        // The ancestor or the preceding tab can be moved after the set is closed.
+        if (ancestor && !isPlacedInTreeOf(ancestor, { tab, insertAfter: tab.$TST.previousTab }))
+          await Tree.attachTabTo(tab, ancestor, { dontExpand: true, broadcast: true });
+        if (ancestor || tab.index > lastTab?.index)
+          referenceTab = null; // keep the current position
+      }
     }
     if (referenceTab && tab.$TST.previousTab != referenceTab)
       await TabsMove.moveTabAfter(
