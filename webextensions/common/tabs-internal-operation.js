@@ -189,7 +189,8 @@ export async function removeTabs(tabs, { keepDescendants, keepDescendantsBehavio
   }
 
   const sortedTabs = TreeItem.sort(Array.from(tabs));
-  Tab.onMultipleTabsRemoving.dispatch(sortedTabs, { triggerTab, originalStructure });
+  const closedSet = {}; // to record these tabs as ones to be restored together
+  Tab.onMultipleTabsRemoving.dispatch(sortedTabs, { triggerTab, originalStructure, closedSet });
 
   // Firefox saves a native tab group when all of its members are removed at
   // once. It must not happen for a group to be discarded. Moreover Firefox
@@ -198,21 +199,18 @@ export async function removeTabs(tabs, { keepDescendants, keepDescendantsBehavio
 
   const promisedRemoved = browser.tabs.remove(tabIds).catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
   if (win) {
-    promisedRemoved.then(() => {
+    promisedRemoved.then(async () => {
       // "beforeunload" listeners in tabs blocks the operation and the
       // returned promise is resolved after all "beforeunload" listeners
       // are processed and "browser.tabs.onRemoved()" listeners are
-      // processed for really closed tabs.
+      // notified for really closed tabs, though TST can be still processing them.
       // In other words, there may be some "canceled tab close"s and
       // we need to clear "to-be-closed" flags for such tabs.
       // See also: https://github.com/piroor/treestyletab/issues/2384
-      const canceledTabs = new Set(tabs.filter(tab => tab.$TST && !tab.$TST.destroyed));
+      const canceledTabs = new Set(tabs.filter(tab => tab.$TST && !tab.$TST.destroyed && !TabsStore.promisedRemovalsById.has(tab.id)));
       log(`${canceledTabs.size} tabs may be canceled to close.`);
-      if (canceledTabs.size == 0) {
-        Tab.onMultipleTabsRemoved.dispatch(sortedTabs, { triggerTab, originalStructure });
-        return;
-      }
-      log(`Clearing "to-be-removed" flag for requested ${tabs.length} tabs...`);
+      if (canceledTabs.size > 0)
+        log(`Clearing "to-be-removed" flag for requested ${tabs.length} tabs...`);
       for (const tab of canceledTabs) {
         tab.$TST.removeState(Constants.kTAB_STATE_TO_BE_REMOVED);
         win.internalClosingTabs.delete(tab.id);
@@ -222,7 +220,12 @@ export async function removeTabs(tabs, { keepDescendants, keepDescendantsBehavio
             win.keepDescendantsBehavior = null;
         }
       }
-      Tab.onMultipleTabsRemoved.dispatch(sortedTabs.filter(tab => !canceledTabs.has(tab)), { triggerTab, originalStructure });
+      const closedTabs = sortedTabs.filter(tab => !canceledTabs.has(tab));
+      // Tab.onRemoved of each tab clears the record, so it must be done after
+      // all of them. Callers of this function must not wait for it, because the
+      // process for a closed parent waits for them to close its children.
+      await Promise.allSettled([triggerTab, ...closedTabs].map(tab => TabsStore.promisedRemovalsById.get(tab?.id)));
+      Tab.onMultipleTabsRemoved.dispatch(closedTabs, { triggerTab, closedSet });
     });
   }
   return promisedRemoved;

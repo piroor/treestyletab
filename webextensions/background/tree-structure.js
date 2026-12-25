@@ -643,11 +643,6 @@ browser.windows.onRemoved.addListener(windowId => {
 // Implementation for the "Undo Close Tab*s*" feature
 // https://github.com/piroor/treestyletab/issues/2627
 
-const mPendingRecentlyClosedTabsInfo = {
-  tabs:      [],
-  structure: []
-};
-
 Tab.onRemoved.addListener((_tab, _info) => {
   const currentlyRestorable = mRecentlyClosedTabs.length > 1;
 
@@ -658,11 +653,11 @@ Tab.onRemoved.addListener((_tab, _info) => {
     Tab.onChangeMultipleTabsRestorability.dispatch(false);
 });
 
-Tab.onMultipleTabsRemoving.addListener((tabs, { triggerTab, originalStructure } = {}) => {
+Tab.onMultipleTabsRemoving.addListener((tabs, { triggerTab, originalStructure, closedSet } = {}) => {
   if (triggerTab)
     tabs = [triggerTab, ...tabs];
   tabs = tabs.filter(tab => !tab.$TST.temporary);
-  mPendingRecentlyClosedTabsInfo.tabs = tabs.map(tab => ({
+  closedSet.tabs = tabs.map(tab => ({
     originalId:    tab.id,
     uniqueId:      tab.$TST.uniqueId.id,
     windowId:      tab.windowId,
@@ -670,31 +665,28 @@ Tab.onMultipleTabsRemoving.addListener((tabs, { triggerTab, originalStructure } 
     url:           tab.url,
     cookieStoreId: tab.cookieStoreId
   }));
-  mPendingRecentlyClosedTabsInfo.structure = originalStructure || TreeBehavior.getTreeStructureFromTabs(tabs, {
+  closedSet.structure = originalStructure || TreeBehavior.getTreeStructureFromTabs(tabs, {
     full:                 true,
     keepParentOfRootTabs: true
   });
-  log('mPendingRecentlyClosedTabsInfo.tabs = ', mPendingRecentlyClosedTabsInfo.tabs);
-  log('mPendingRecentlyClosedTabsInfo.structure = ', mPendingRecentlyClosedTabsInfo.structure);
+  log('closedSet = ', closedSet);
 });
 
-Tab.onMultipleTabsRemoved.addListener((tabs, { triggerTab } = {}) => {
+Tab.onMultipleTabsRemoved.addListener((tabs, { triggerTab, closedSet } = {}) => {
   log('multiple tabs are removed');
   const currentlyRestorable = mRecentlyClosedTabs.length > 1;
 
   if (triggerTab)
     tabs = [triggerTab, ...tabs];
   const tabIds = new Set(tabs.map(tab => tab.id));
-  mRecentlyClosedTabs = mPendingRecentlyClosedTabsInfo.tabs.filter(info => tabIds.has(info.originalId));
-  mRecentlyClosedTabsTreeStructure = mPendingRecentlyClosedTabsInfo.structure.filter(structure => tabIds.has(structure.originalId));
+  mRecentlyClosedTabs = closedSet.tabs.filter(info => tabIds.has(info.originalId));
+  // Some of them can be canceled to close, so positions of parents must be updated.
+  mRecentlyClosedTabsTreeStructure = TreeBehavior.removeItemsFromTreeStructure(closedSet.structure, index => !tabIds.has(closedSet.structure[index].originalId));
   log('  structure: ', mRecentlyClosedTabsTreeStructure);
 
   const newlyRestorable = mRecentlyClosedTabs.length > 1;
   if (currentlyRestorable != newlyRestorable)
     Tab.onChangeMultipleTabsRestorability.dispatch(newlyRestorable);
-
-  mPendingRecentlyClosedTabsInfo.tabs = [];
-  mPendingRecentlyClosedTabsInfo.structure = [];
 });
 
 let mToBeActivatedRestoredTabId = null;

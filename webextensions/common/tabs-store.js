@@ -361,6 +361,9 @@ export const livingTabsInWindow      = new Map();
 export const controllableTabsInWindow = new Map();
 export const removingTabsInWindow    = new Map();
 export const removedTabIds = new Set();
+// Promises of processes for removed tabs not finished yet, by their ids. A tab
+// with it is really removed, though it can be still living.
+export const promisedRemovalsById = new Map();
 export const visibleTabsInWindow     = new Map();
 export const expandedTabsInWindow    = new Map();
 export const selectedTabsInWindow    = new Map();

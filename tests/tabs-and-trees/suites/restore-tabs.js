@@ -136,44 +136,76 @@ testCloseTabWhileRestoringClosedSet.params = {
   'closed while its id is read, debugging':  { closed: 'restored by TST, while its unique id is read', debug: true },
 };
 
-// A closed tree must be restored at the same position with the same structure,
-// and the first tab of it must be active, whichever tab of it is restored by
-// the user.
-export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], recreated = false }) {
+// Closed tabs must be restored at the same positions with the same structure,
+// and the first tab of them must be active, whichever tab of them is restored by
+// the user. "closed" tabs are listed in their order.
+//  * "close": "tree" closes trees like the context menu, "tabs" closes only the
+//    given tabs like TST does, "native" closes them like the tab bar of Firefox,
+//    and "closebox" clicks the closebox of multiselected tabs in the sidebar.
+//  * "operations": groups of tabs closed at the same time, instead of "closed"
+//  * "stay": tabs expected to be left closed
+//  * "expected": the expected tree, if it is not same to the original one
+export async function testRestoreClosedTree(t, { tree, first, closed = ['A'], close = 'tree', operations, stay = [], collapsed, settings = [], recreated = false, expected = tree }) {
   await openSidebar(t);
-  const names = [...tree.matchAll(/[A-Z]/g)].map(match => match[0]);
+  await t.configure(Object.assign({}, ...[settings].flat().map(item => typeof item == 'function' ? item(t.k) : item)));
+  const names = [...tree.matchAll(/\b[A-Z]\b/g)].map(match => match[0]);
   const urlOf = name => `${t.origin}/?${name}`;
   await t.openTabs(tree, { urls: Object.fromEntries(names.map(name => [name, urlOf(name)])) });
+  if (collapsed)
+    await t.collapse(collapsed);
   const namedTabs = async () => (await t.tabs()).filter(tab => tab.url.split('?')[1]);
   const orderOf = tabs => tabs.map(tab => tab.url.split('?')[1]).join(' ');
   // Firefox records only loaded ones as closed tabs.
   await t.waitFor(namedTabs, tabs => tabs.every(tab => tab.status == 'complete'), 5000);
   await t.sleep(1000);
-  await t.command('closeTree', { tabIds: closed.map(name => t.id(name)) });
+  switch (close) {
+    case 'tree':
+      await t.command('closeTree', { tabIds: closed.map(name => t.id(name)) });
+      break;
+    case 'tabs':
+      await t.command('removeTabs', { groups: (operations || [closed]).map(group => t.idsOf(group)) });
+      break;
+    case 'native':
+      await t.api('tabs.remove', t.idsOf(closed));
+      break;
+    case 'closebox': // the active tab is always selected
+      await t.activate(closed[0]);
+      for (const name of closed.slice(1)) {
+        await t.api('tabs.update', t.id(name), { highlighted: true, active: false });
+      }
+      await t.sleep(500);
+      await t.command('sidebarDom', {
+        windowId: t.windowId,
+        selector: `#tab-${t.id(closed[0])} tab-closebox`,
+        events:   ['mousedown', 'mouseup', 'click'].map(type => ({ type, init: {} })),
+      });
+      break;
+  }
   await t.sleep(1000);
   await t.settle();
   const sessions = await t.api('sessions.getRecentlyClosed');
   if (recreated)
     await t.command('hideClosedSessions');
   await t.api('sessions.restore', sessions.find(session => session.url == urlOf(first)).sessionId);
+  const expectedNames = names.filter(name => !stay.includes(name));
   await t.waitFor(
-    async () => !await isBlocked(t) && (await namedTabs()).length >= names.length,
+    async () => !await isBlocked(t) && (await namedTabs()).length >= expectedNames.length,
     done => done,
     10000
-  );
+  ).catch(() => {}); // assertions below show what is wrong
   // The first tab is activated again with delay.
   await t.sleep(2000);
   await t.settle();
   const tabs = await namedTabs();
-  assert.strictEqual(orderOf(tabs), names.join(' '));
+  assert.strictEqual(orderOf(tabs), expectedNames.join(' '));
   for (const tab of tabs) {
     t.ids.set(tab.url.split('?')[1], tab.id);
   }
-  await t.assertTree(tree);
+  await t.assertTree(expected.split('\n').filter(line => !stay.includes(line.trim())).join('\n'));
   // TST doesn't activate the first tab reliably when it recreates tabs and the
   // user restores another one.
-  if (!recreated || first == 'A')
-    await t.assertActive('A', 'the first restored tab must be active');
+  if (!recreated || first == closed[0])
+    await t.assertActive(closed[0], 'the first restored tab must be active');
 }
 testRestoreClosedTree.params = Object.fromEntries(Object.entries({
   'a tree at the end': `
@@ -254,3 +286,21 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
   `${label}, ${first} restored first${recreated ? ', recreated' : ''}`,
   { ...params, first, recreated },
 ])))));
+
+// Only some tabs of a tree are closed.
+const nestedTree = `
+    R
+    A
+      B
+        C
+    Z
+  `;
+Object.assign(testRestoreClosedTree.params, {
+  'a parent and a grandchild': {
+    tree: nestedTree, close: 'tabs', closed: ['A', 'C'], first: 'A',
+  },
+  'a parent and a grandchild, without acceleration': {
+    tree: nestedTree, close: 'tabs', closed: ['A', 'C'], first: 'A',
+    settings: { acceleratedTabOperations: false },
+  },
+});

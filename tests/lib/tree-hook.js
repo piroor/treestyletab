@@ -236,6 +236,27 @@ export const commands = {
     const Commands = await import('./commands.js');
     await Commands.closeTree(tabIds.map(id => Tab.get(id)));
   },
+  // Closes each group of tabs like TST does, without waiting for preceding
+  // ones. Tabs of "keep" are not closed, like by their "beforeunload" listeners.
+  async removeTabs({ groups, keep = [] }) {
+    const TabsInternalOperation = await import('/common/tabs-internal-operation.js');
+    if (keep.length > 0)
+      stubAPI('tabs.remove', async (args, { original, restore }) => {
+        restore();
+        args[0] = [].concat(args[0]).filter(id => !keep.includes(id));
+        return original();
+      });
+    await Promise.all(groups.map(ids => TabsInternalOperation.removeTabs(ids.map(id => Tab.get(id)))));
+  },
+  // whether TST still treats the tab as going to be closed
+  async closingFlags({ tabId }) {
+    const TabsStore = await import('/common/tabs-store.js');
+    const tab = Tab.get(tabId);
+    return {
+      state:    tab.$TST.states.has(Constants.kTAB_STATE_TO_BE_REMOVED),
+      internal: TabsStore.windows.get(tab.windowId).internalClosingTabs.has(tabId),
+    };
+  },
   // same as the "reloadTree" shortcut
   async reloadTree({ tabIds }) {
     const Commands = await import('./commands.js');

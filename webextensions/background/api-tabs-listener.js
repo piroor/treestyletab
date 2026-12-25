@@ -881,7 +881,16 @@ function checkRecycledTab(windowId) {
 
 const mTreeInfoForTabsMovingAcrossWindows = new Map();
 
-async function onRemoved(tabId, removeInfo) {
+function onRemoved(tabId, removeInfo) {
+  // This must be registered synchronously, because the removal needs to be
+  // known as soon as it is notified.
+  const promisedProcessed = processRemovedTab(tabId, removeInfo)
+    .finally(() => TabsStore.promisedRemovalsById.delete(tabId));
+  TabsStore.promisedRemovalsById.set(tabId, promisedProcessed);
+  return promisedProcessed;
+}
+
+async function processRemovedTab(tabId, removeInfo) {
   Tree.markTabIdAsUnattachable(tabId);
 
   if (mPromisedStarted)
