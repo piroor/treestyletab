@@ -639,6 +639,17 @@ export const commands = {
     await wait(3000);
     await browser.bookmarks.removeTree(folder.id);
   },
+  // Gives information of tabs to the tracking of new tabs with delay, so it is
+  // already outdated if TST changes tabs while waiting.
+  async delayInformationOfNewTabs() {
+    stubAPI('tabs.get', async (_args, { original }) => {
+      const delayed = new Error().stack.includes('api-tabs-listener.js');
+      const tab = await original();
+      if (delayed)
+        await wait(500);
+      return tab;
+    });
+  },
   // to make TST recreate closed tabs by itself
   async hideRecentlyClosed() {
     stubAPI('sessions.getRecentlyClosed', async (_args, { restore }) => {

@@ -812,15 +812,19 @@ async function onNewTabTracked(tab, info) {
     // Thus we need to re-apply `updatedOpenerTabId` as the `openerTabId` of
     // the tab again, to keep the tree structure managed by TST.
     // See also: https://github.com/piroor/treestyletab/issues/2388
+    // It can be inactive already here, if other tabs are duplicated together.
     if ('openerTabId' in changedProps) {
       log(`openerTabId of ${tab.id} is changed while creating: ${tab.openerTabId} (changed by someone) => ${changedProps.openerTabId} (original) `, stack());
       if (duplicated &&
-          tab.active &&
           changedProps.openerTabId == initialOpenerTabId &&
           changedProps.openerTabId != updatedOpenerTabId) {
-        log(`restore original openerTabId of ${tab.id} for duplicated active tab: ${updatedOpenerTabId}`);
+        log(`restore original openerTabId of ${tab.id} for duplicated tab: ${updatedOpenerTabId}`);
         delete changedProps.openerTabId;
-        browser.tabs.update(tab.id, { openerTabId: updatedOpenerTabId });
+        browser.tabs.update(tab.id, {
+          openerTabId: updatedOpenerTabId == Constants.kPARENT_ID_CLEARED_BY_TST ?
+            browser.tabs.TAB_ID_NONE :
+            updatedOpenerTabId,
+        }).catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
       }
       metric.add('changed openerTabId handled');
     }

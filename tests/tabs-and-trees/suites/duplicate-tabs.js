@@ -11,7 +11,7 @@ const NAMES = ['P', 'Q', 'S', 'A', 'B', 'C'];
 
 // Tabs are listed in the order of the tab bar: "*" is a pinned tab, "'" is a
 // copy, and "<A" is a child of "A".
-export async function testDuplicateSelectedTabs(t, { selected, expected, behavior, insertAt, collapsed, deep }) {
+export async function testDuplicateSelectedTabs(t, { selected, expected, behavior, insertAt, collapsed, deep, delayed }) {
   if (behavior)
     await t.configure({ autoAttachOnDuplicated: t.k[behavior] });
   if (insertAt)
@@ -32,6 +32,8 @@ export async function testDuplicateSelectedTabs(t, { selected, expected, behavio
     await t.api('tabs.update', t.id(name), { highlighted: true, active: false });
   await t.settle();
 
+  if (delayed)
+    await t.command('delayInformationOfNewTabs');
   await t.send({ type: t.k.kCONTEXT_MENU_CLICK, info: { menuItemId: 'context_duplicateTab' } }, { sanitizedTab: t.id(selected[0]) });
   const tabsCount = NAMES.length + selected.length;
   const tabs = await t.waitFor(
@@ -79,6 +81,10 @@ testDuplicateSelectedTabs.params = {
   'a single parent as a child':           { selected: ['A'],           expected: "P* Q* S* A B<A A'<A C", behavior: 'kNEWTAB_OPEN_AS_CHILD' },
   'a single parent as a sibling':         { selected: ['A'],           expected: "P* Q* S* A B<A C A'", behavior: 'kNEWTAB_OPEN_AS_SIBLING' },
   'a single parent without tree control': { selected: ['A'],           expected: "P* Q* S* A B<A A' C", behavior: 'kNEWTAB_DO_NOTHING' },
+  'a tree without tree control':          { selected: ['A', 'B'],      expected: "P* Q* S* A B<A A' B'<A' C", behavior: 'kNEWTAB_DO_NOTHING' },
+  // the information given by Firefox still has the opener cleared by TST
+  'a tree with delayed information':      { selected: ['A', 'B'],      expected: "P* Q* S* A B<A A' B'<A' C", behavior: 'kNEWTAB_DO_NOTHING', delayed: true },
+  'a tree as siblings with delayed information': { selected: ['A', 'B'], expected: "P* Q* S* A B<A C A' B'<A'", behavior: 'kNEWTAB_OPEN_AS_SIBLING', delayed: true },
   'a parent as orphans':                  { selected: ['S', 'A'],      expected: "P* Q* S* A B<A C S' A'", behavior: 'kNEWTAB_OPEN_AS_ORPHAN' },
 };
 
