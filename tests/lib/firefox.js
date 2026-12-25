@@ -380,6 +380,32 @@ async function launchFirefox({ name, workDirectory, headless = true, prefs = {} 
       const win = Services.wm.getMostRecentWindow('navigator:browser');
       win.gBrowser.addTrustedTab('moz-extension://' + WebExtensionPolicy.getByID(id).mozExtensionHostname + path);
       done(null);`, ADDON_ID, path),
+    // Emulates another addon with "chrome_url_overrides.newtab".
+    overrideNewTabPage: url => runScript(`const [url, done] = arguments;
+      const { AboutNewTab } = ChromeUtils.importESModule('resource:///modules/AboutNewTab.sys.mjs');
+      AboutNewTab.newTabURL = url;
+      done(null);`, url),
+    resetNewTabPage: () => runScript(`const [done] = arguments;
+      const { AboutNewTab } = ChromeUtils.importESModule('resource:///modules/AboutNewTab.sys.mjs');
+      AboutNewTab.resetNewTabURL();
+      done(null);`),
+    // Adds a search engine and makes it the default one. "url" must include
+    // "{searchTerms}".
+    addDefaultSearchEngine: (name, url) => runScript(`const [name, url, done] = arguments;
+      (async () => {
+        const service = Services.search ||
+          ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs').SearchService;
+        await service.init();
+        const engine = await service.addUserEngine({ name, url });
+        await service.setDefault(engine, 0);
+      })().then(() => done(null), error => done(String(error)));`, name, url),
+    // The original default engine becomes the default again.
+    removeSearchEngine: name => runScript(`const [name, done] = arguments;
+      (async () => {
+        const service = Services.search ||
+          ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs').SearchService;
+        await service.removeEngine(service.getEngineByName(name), 0);
+      })().then(() => done(null), error => done(String(error)));`, name),
     hideSidebars: () => runScript(`const [done] = arguments;
       for (const win of Services.wm.getEnumerator('navigator:browser')) {
         win.SidebarController.hide();

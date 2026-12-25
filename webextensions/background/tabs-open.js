@@ -272,8 +272,12 @@ export async function openURIsInTabs(uris, { windowId, insertBefore, insertAfter
         if (SEARCH_PREFIX_MATCHER.test(uri)) {
           const query = uri.replace(SEARCH_PREFIX_MATCHER, '');
           if (browser.search &&
-              typeof browser.search.search == 'function')
+              typeof browser.search.search == 'function') {
             searchQuery = query;
+            // The new tab page provided by another addon can be loaded after the
+            // search is started, and it cancels the search.
+            params.url = 'about:blank';
+          }
           else
             params.url = configs.defaultSearchEngine.replace(/%s/gi, query);
         }

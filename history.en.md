@@ -16,6 +16,7 @@
    * Move tabs and tab groups to the dropped position correctly, when a tab group is dragged or tabs are dropped near a tab group.
    * Keep the order of tabs and their tab groups, when a tab group containing trees is moved to another window. (regression at 4.4.10) ([#4012](https://github.com/piroor/treestyletab/issues/4012))
    * Keep the tree structure and the sidebar operable, when a tree is dragged into or out of a tab group across windows. ([#4011](https://github.com/piroor/treestyletab/issues/4011))
+   * Search a text dropped on the sidebar always, even if another addon provides its own new tab page. ([#4013](https://github.com/piroor/treestyletab/issues/4013))
    * Move tabs dragged from the tab bar of Firefox to the sidebar when they can be identified certainly, and keep their states of pinning and tab groups correctly.
    * Show images of themes and the sidebar correctly, regardless of the configuration of the sidebar position.
    * Show changes of the tree made while the sidebar is initialized slowly, for example with many tabs.
