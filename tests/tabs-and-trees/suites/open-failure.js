@@ -44,7 +44,7 @@ async function assertRecovered(t, { errors = 1 } = {}) {
 const urls = async t => (await t.tabs()).map(tab => tab.url.split('?')[1] || t.nameOf(tab.id) || tab.url);
 
 // "debug" is kept between tests, so it must be reverted.
-async function withDebug(t, debug, task) {
+export async function withDebug(t, debug, task) {
   await t.configure({ debug });
   try {
     await task();

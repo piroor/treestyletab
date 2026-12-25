@@ -6,6 +6,7 @@
 
 // Restoring closed tabs.
 import assert from 'assert';
+import { withDebug } from './open-failure.js';
 import { setup as openSidebar } from './sidebar.js';
 
 // whether the window is still treated as restoring tabs
@@ -70,13 +71,7 @@ export async function testRestoreClosedTreeWithoutDuplication(t) {
   await t.assertActive('A', 'the first restored tab must be active');
 }
 
-// A tab closed while others of the closed set are restored must not cause an
-// error nor keep the sidebar blocked, and must stay closed. Others keep their
-// order.
-export async function testCloseTabWhileRestoringClosedSet(t, { closed, debug = false }) {
-  // In the debug mode, errors of APIs are only reported, so a new unique id is
-  // given to a tab closed while its id is read.
-  await t.configure({ debug });
+async function closeTabWhileRestoringClosedSet(t, closed) {
   await openSidebar(t);
   const names = ['A', 'B', 'C', 'D'];
   await t.openTabs(`
@@ -123,6 +118,15 @@ export async function testCloseTabWhileRestoringClosedSet(t, { closed, debug = f
     Object.fromEntries(tabs.map(tab => [nameOf(tab.id), expectedParentOf(nameOf(tab.id))])),
     `closed: ${closedName}`
   );
+}
+
+// A tab closed while others of the closed set are restored must not cause an
+// error nor keep the sidebar blocked, and must stay closed. Others keep their
+// order.
+export async function testCloseTabWhileRestoringClosedSet(t, { closed, debug = false }) {
+  // In the debug mode, errors of APIs are only reported, so a new unique id is
+  // given to a tab closed while its id is read.
+  await withDebug(t, debug, () => closeTabWhileRestoringClosedSet(t, closed));
 }
 testCloseTabWhileRestoringClosedSet.params = {
   'the tab restored by the user':            { closed: 'restored by the user' },
