@@ -229,15 +229,15 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
         B
     Z
   ` },
-  'two root trees': { closed: ['A', 'B'], tree: `
+  'two root trees': { tree: `
     R
       X
     A
       C
     B
       D
-  ` },
-  'two trees under a tab': { closed: ['A', 'B'], tree: `
+  `, closed: ['A', 'B'] },
+  'two trees under a tab': { tree: `
     R
       X
         Y
@@ -245,7 +245,7 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
         C
       B
         D
-  ` },
+  `, closed: ['A', 'B'] },
 }).flatMap(([label, params]) => ['A', 'B'].flatMap(first => [false, true].map(recreated => [
   `${label}, ${first} restored first${recreated ? ', recreated' : ''}`,
   { ...params, first, recreated },
