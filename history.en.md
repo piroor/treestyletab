@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+ - 4.5.3 (2026.12.26)
    * Add tabs to the end of a collapsed tab group, when they are dropped on its "+N" item.
    * Move only tabs of the same kind as the grabbed one, when both pinned and unpinned tabs are selected and dragged, like on Firefox.
    * Move a tab group to the top of unpinned tabs, when it is dropped on a pinned tab, like on Firefox.
