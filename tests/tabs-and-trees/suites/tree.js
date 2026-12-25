@@ -88,6 +88,104 @@ const pinnedTest = ([insertChildAt, autoAttach, insertFromPinnedAt], { order, gr
 
 const NEXT = 'NEXT_TO_LAST_RELATED_TAB';
 
+// The last related tab can have children, or can be moved into another tree.
+export async function testOpenNextToLastRelatedTabWithTree(t, { pinned, tree, moveTo, moveToTop, withoutChild, expected }) {
+  await t.sleep(t.timings.tabBunchesDetectionDelayOnNewWindow);
+  await t.configure({
+    autoAttachOnOpenedWithOwner: t.k.kNEWTAB_OPEN_AS_CHILD_NEXT_TO_LAST_RELATED_TAB,
+    insertNewTabFromPinnedTabAt: t.k.kINSERT_NEXT_TO_LAST_RELATED_TAB,
+    autoGroupNewTabsFromPinned:  false,
+    autoGroupNewTabs:            false,
+  });
+  await t.openTabs(tree, { verify: false });
+  const opener = pinned ? 'P' : 'A';
+  await t.activate(opener);
+  const open = async name => {
+    await t.open(name, { openerTabId: t.id(opener), active: false, url: `about:blank?${name}` });
+    await t.settle();
+  };
+  await open('X');
+  if (moveTo) {
+    await t.send({ type: 'treestyletab:api:attach', parent: t.id(moveTo), child: t.id('X'), insertAfter: t.id(moveTo) });
+    await t.settle();
+  }
+  else if (moveToTop) {
+    await t.send({ type: 'treestyletab:api:detach', tab: t.id('X') });
+    await t.send({ type: 'treestyletab:api:move-to-start', tab: t.id('X') });
+    await t.settle();
+  }
+  else if (!withoutChild) {
+    await t.openTabs(`
+      X1 opener=X index=${(await t.tab('X')).index + 1}
+    `, { verify: false });
+  }
+  await open('Y');
+  await t.assertTree(expected);
+}
+testOpenNextToLastRelatedTabWithTree.params = {
+  'from a parent': {
+    tree: `
+      A
+      Z
+    `,
+    expected: `
+      A
+        X
+          X1
+        Y
+      Z
+    `,
+  },
+  'from a parent with an unrelated child': {
+    tree: `
+      A
+        B
+      Z
+    `,
+    withoutChild: true,
+    expected: `
+      A
+        X
+        Y
+        B
+      Z
+    `,
+  },
+  'from a parent after the last related tab is moved above it': {
+    tree: `
+      A
+        B
+      Z
+    `,
+    moveToTop: true,
+    expected: `
+      X
+      A
+        Y
+        B
+      Z
+    `,
+  },
+  'from a pinned tab': {
+    pinned: true,
+    tree: `
+      P pinned
+      A
+        B
+      Z
+    `,
+    moveTo: 'A',
+    expected: `
+      P
+      A
+        X
+        B
+      Y
+      Z
+    `,
+  },
+};
+
 export async function testInheritMutedState(t) {
   await t.configure({ spreadMutedStateOnlyToSoundPlayingTabs: false });
   await t.openTabs(`

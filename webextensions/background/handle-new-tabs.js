@@ -364,7 +364,10 @@ async function handleTabsFromPinnedOpener(tab, opener, { activeTab } = {}) {
       if (lastRelatedTab) {
         log(`handleTabsFromPinnedOpener: place after last related tab ${dumpTab(lastRelatedTab)}`);
         tab.$TST.temporaryMetadata.set('alreadyMovedAsOpenedFromPinnedOpener', true);
-        return TabsMove.moveTabAfter(tab, lastRelatedTab.$TST.lastDescendant || lastRelatedTab, {
+        // The last related tab can be moved into another tree, and the new root tab
+        // must not split the tree.
+        const lastRelatedRoot = lastRelatedTab.$TST.rootTab;
+        return TabsMove.moveTabAfter(tab, lastRelatedRoot.$TST.lastDescendant || lastRelatedRoot, {
           delayedMove: true,
           broadcast:   true
         });

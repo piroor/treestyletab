@@ -918,16 +918,16 @@ export async function behaveAutoAttachedTab(
       const lastRelatedTab = baseTab.$TST.lastRelatedTab;
       if (lastRelatedTab) {
         log(` place after last related tab ${dumpTab(lastRelatedTab)}`);
-        await TabsMove.moveTabAfter(tab, lastRelatedTab.$TST.lastDescendant || lastRelatedTab, {
-          delayedMove: true,
-          broadcast:   true
-        });
-        const { parent, insertAfter } = TreeBehavior.sanitizeReferenceTabsForSplitView({
-          parent:      baseTab,
-          insertAfter: lastRelatedTab,
+        const { parent } = TreeBehavior.sanitizeReferenceTabsForSplitView({
+          parent: baseTab,
         });
         return attachTabTo(tab, parent, {
-          insertAfter,
+          // If it is already updated to the new tab, the tab is placed by Firefox
+          // based on the actual last related tab. We just need to place it out
+          // of trees of siblings.
+          insertAt:    lastRelatedTab == tab ?
+            Constants.kINSERT_NEAREST :
+            Constants.kINSERT_NEXT_TO_LAST_RELATED_TAB,
           lastRelatedTab,
           forceExpand: true,
           delayedMove: true,
