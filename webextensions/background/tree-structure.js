@@ -740,7 +740,7 @@ async function placeRestoredTabs(restoredTabs, structure) {
     // the user.
     let referenceTab = lastTab;
     const ancestor = item.parent < 0 ?
-      item.ancestors.map(Tab.getByUniqueId).find(ancestor => ancestor && !ancestor.pinned && ancestor.windowId == tab.windowId) :
+      item.ancestors.map(Tab.getByUniqueId).find(ancestor => ancestor && !ancestor.pinned && ancestor.hidden == tab.hidden && ancestor.windowId == tab.windowId) :
       restoredTabs[rootIndex + item.parent];
     // A preceding tab not closed with the set tells the position.
     if (item.previousId && !memberIds.has(item.previousId)) {
@@ -771,7 +771,8 @@ async function placeRestoredTabs(restoredTabs, structure) {
 // Resolves with restored tabs corresponding to members of the closed set. Items
 // are null for ones failed to be restored or closed again.
 async function restoreClosedSetMembers(closedTabs, { alreadyRestoredTab, alreadyRestoredIndex, countToBeRestored }) {
-  let sessions = await Commands.getClosedTabSessions();
+  // The list of closed tabs is shared by all windows.
+  let sessions = (await Commands.getClosedTabSessions()).filter(session => session.tab.windowId == alreadyRestoredTab.windowId);
   if (countToBeRestored <= sessions.length) {
     sessions = sessions.slice(0, countToBeRestored);
   }

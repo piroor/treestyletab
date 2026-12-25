@@ -574,6 +574,40 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
   ...params,
 }])));
 
+// A closed tab of another window can have the same URL as a member which is not
+// remembered by Firefox.
+export async function testDontRestoreTabOfAnotherWindowWithClosedTree(t) {
+  await openSidebar(t);
+  const urls = Object.fromEntries(['A', 'B', 'C', 'Z', 'Y'].map(name => [name, `${t.origin}/?${name}`]));
+  const orderOf = async windowId => (await t.tabs(windowId)).map(tab => tab.url.split('?')[1]).filter(name => !!name).join(' ');
+  const windowId = t.windowId;
+  await t.openTabs(`
+    A
+      B
+      C
+    Z
+  `, { urls });
+  const anotherWindowId = await t.openWindow({});
+  t.windowId = anotherWindowId;
+  await t.openTabs(`
+    X
+    Y
+  `, { verify: false, urls: { ...urls, X: urls.B } });
+  await t.sleep(2000); // Firefox records only loaded ones as closed tabs.
+  await t.api('tabs.remove', t.id('X'));
+  await t.sleep(1000);
+  await t.command('closeTree', { tabIds: [t.id('A')] });
+  await t.sleep(1000);
+  await t.settle();
+  const sessions = await t.api('sessions.getRecentlyClosed');
+  await t.command('hideClosedSessions', { exceptWindowId: anotherWindowId });
+  await t.api('sessions.restore', sessions.find(session => session.url == urls.A).sessionId);
+  await t.waitFor(() => orderOf(windowId), order => order == 'A B C Z', 10000).catch(() => {});
+  await t.sleep(2000);
+  await t.settle();
+  assert.deepStrictEqual([await orderOf(windowId), await orderOf(anotherWindowId)], ['A B C Z', 'Y']);
+}
+
 // Firefox remembers only 25 closed tabs. Ones of the restored tree must not be
 // left in the list, otherwise they are duplicated by one more undo.
 export async function testRestoreClosedTreeWithManyTabs(t) {

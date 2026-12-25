@@ -302,12 +302,12 @@ export const commands = {
     });
   },
   // TST recreates closed tabs when the sessions API does not know all of them.
-  async hideClosedSessions({ except = [] } = {}) {
+  async hideClosedSessions({ except = [], exceptWindowId } = {}) {
     stubAPI('sessions.getRecentlyClosed', async (_args, { original, restore }) => {
       if (!new Error().stack.includes('tree-structure.js'))
         return original();
       restore();
-      return (await original()).filter(session => except.includes(session.tab?.url));
+      return (await original()).filter(session => except.includes(session.tab?.url) || session.tab?.windowId == exceptWindowId);
     });
   },
 
