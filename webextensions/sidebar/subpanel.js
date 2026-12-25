@@ -47,6 +47,7 @@ mSubPanel.setAttribute('src', 'about:blank');
 let mHeight = 0;
 let mDragStartY = 0;
 let mDragStartHeight = 0;
+let mHeightBeforeDragging = 0;
 let mProviderId = null;
 
 updateLayout();
@@ -334,6 +335,7 @@ mHeader.addEventListener('mousedown', event => {
   event.preventDefault();
   mDragStartY = event.clientY;
   mDragStartHeight = getAppliedHeight();
+  mHeightBeforeDragging = mHeight;
   mHeader.addEventListener('mousemove', onMouseMove);
 });
 
@@ -345,8 +347,7 @@ mHeader.addEventListener('mouseup', event => {
   event.preventDefault();
   if (!isResizable())
     return;
-  mHeight = mDragStartHeight - (event.clientY - mDragStartY);
-  updateLayout();
+  resizeByDragging(event);
   saveLastHeight();
 });
 
@@ -371,13 +372,20 @@ window.addEventListener('resize', _event => {
   updateLayout();
 });
 
+// Dragging starts from the height actually shown, but the original height must
+// not be lost only by a click.
+function resizeByDragging(event) {
+  const moved = event.clientY - mDragStartY;
+  mHeight = moved == 0 ? mHeightBeforeDragging : mDragStartHeight - moved;
+  updateLayout();
+}
+
 function onMouseMove(event) {
   event.stopPropagation();
   event.preventDefault();
   if (!isResizable())
     return;
-  mHeight = mDragStartHeight - (event.clientY - mDragStartY);
-  updateLayout();
+  resizeByDragging(event);
 }
 
 

@@ -379,8 +379,9 @@ testHeightOfSubPanel.params = {
 };
 
 // The height is limited by the height of the window, for example after the window
-// is shrunk. Resizing starts from the height actually shown.
-export async function testResizeSubPanelLimitedByWindow(t) {
+// is shrunk. Resizing starts from the height actually shown, but the original
+// height is kept if the pointer isn't moved.
+export async function testResizeSubPanelLimitedByWindow(t, { moved }) {
   await t.register({
     subPanel: { title: 'test panel', url: await t.helper.command('panelURL'), initialHeight: 5000 },
   });
@@ -399,12 +400,23 @@ export async function testResizeSubPanelLimitedByWindow(t) {
     actions:    [
       { type: 'pointerMove', duration: 0, x, y },
       { type: 'pointerDown', button: 0 },
-      { type: 'pointerMove', duration: 200, x, y: y + 40 },
+      { type: 'pointerMove', duration: 200, x, y: y + moved },
       { type: 'pointerUp', button: 0 },
     ],
   }]);
-  assert.strictEqual(await t.waitFor(height, height => height == before - 40, 3000), before - 40);
+  assert.strictEqual(await t.waitFor(height, height => height == before - moved, 3000), before - moved);
+  // the height is saved when the button is released
+  const savedHeight = await t.waitFor(
+    async () => Math.round(await t.command('getConfig', { key: 'lastSubPanelHeight' })),
+    height => height > 0,
+    3000
+  );
+  assert.strictEqual(savedHeight, moved ? before - moved : 5000);
 }
+testResizeSubPanelLimitedByWindow.params = {
+  'dragged': { moved: 40 },
+  'clicked': { moved: 0 },
+};
 
 // ===== switching tabs with the keyboard =====
 
