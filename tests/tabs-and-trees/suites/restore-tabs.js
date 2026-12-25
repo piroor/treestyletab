@@ -286,54 +286,54 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
 
 // Only some tabs of a tree, or of trees, are closed.
 Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
-  'a parent and a grandchild':          { closed: ['A', 'C'] },
-  'a parent and a grandchild, from it': { closed: ['A', 'C'], first: 'C' },
-  'a parent and a grandchild, recreated': { closed: ['A', 'C'], recreated: true },
+  'a parent and a grandchild':                     { closed: ['A', 'C'] },
+  'a parent and a grandchild, from it':            { closed: ['A', 'C'], first: 'C' },
+  'a parent and a grandchild, recreated':          { closed: ['A', 'C'], recreated: true },
   // Tabs not closed cannot be attached to recreated ones again, because their
   // relations are not recorded in the set.
-  'a parent and a grandchild, recreated, from it': { closed: ['A', 'C'], first: 'C', recreated: true, expected: `
+  'a parent and a grandchild, recreated, from it': { closed:    ['A', 'C'], first:     'C', recreated: true, expected:  `
     R
     A
     B
       C
     Z
   ` },
-  'a parent and a child':               { closed: ['A', 'B'] },
-  'a subtree':                          { closed: ['A', 'B', 'C'] },
-  'a parent and a root tab':            { closed: ['A', 'Z'] },
-  'a parent and a root tab, from it':   { closed: ['A', 'Z'], first: 'Z' },
-  'root tabs apart':                    { closed: ['R', 'Z'] },
-  'root tabs apart, recreated':         { closed: ['R', 'Z'], recreated: true },
-  'a child and a root tab':             { closed: ['B', 'Z'] },
-  'a child and a root tab, recreated':  { closed: ['B', 'Z'], recreated: true },
-  'a child and a root tab, recreated, from it': { closed: ['B', 'Z'], first: 'Z', recreated: true, expected: `
+  'a parent and a child':                       { closed: ['A', 'B'] },
+  'a subtree':                                  { closed: ['A', 'B', 'C'] },
+  'a parent and a root tab':                    { closed: ['A', 'Z'] },
+  'a parent and a root tab, from it':           { closed: ['A', 'Z'], first: 'Z' },
+  'root tabs apart':                            { closed: ['R', 'Z'] },
+  'root tabs apart, recreated':                 { closed: ['R', 'Z'], recreated: true },
+  'a child and a root tab':                     { closed: ['B', 'Z'] },
+  'a child and a root tab, recreated':          { closed: ['B', 'Z'], recreated: true },
+  'a child and a root tab, recreated, from it': { closed:    ['B', 'Z'], first:     'Z', recreated: true, expected:  `
     R
     A
       B
       C
     Z
   ` },
-  'siblings and their parent':          { closed: ['A', 'C'], tree: `
+  'siblings and their parent': { closed: ['A', 'C'], tree:   `
     R
       A
         B
         C
   ` },
-  'the ends of a chain':                { closed: ['A', 'D'], tree: `
+  'the ends of a chain': { closed: ['A', 'D'], tree:   `
     R
       A
         B
           C
             D
   ` },
-  'every other tab of a chain':         { closed: ['B', 'D'], tree: `
+  'every other tab of a chain': { closed: ['B', 'D'], tree:   `
     R
       A
         B
           C
             D
   ` },
-  'children in two trees':              { closed: ['B', 'D'], tree: `
+  'children in two trees': { closed: ['B', 'D'], tree:   `
     R
     A
       B
@@ -341,7 +341,7 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
       D
     Z
   ` },
-  'subtrees apart':                     { closed: ['A', 'C', 'D', 'E'], tree: `
+  'subtrees apart': { closed: ['A', 'C', 'D', 'E'], tree:   `
     R
       A
         B
@@ -350,7 +350,7 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
           E
   ` },
   // both trees must be expanded, otherwise closing one closes its descendants
-  'adjacent root trees':                { closed: ['A', 'B'], settings: {
+  'adjacent root trees': { closed:   ['A', 'B'], settings: {
     autoCollapseExpandSubtreeOnAttach: false,
     autoCollapseExpandSubtreeOnSelect: false,
   }, tree: `
@@ -374,8 +374,8 @@ Object.assign(testRestoreClosedTree.params, Object.fromEntries(Object.entries({
 
 // Other ways to close tabs.
 const entireTree = k => ({
-  parentTabOperationBehaviorMode:              k.kPARENT_TAB_OPERATION_BEHAVIOR_MODE_CONSISTENT,
-  closeParentBehavior_insideSidebar_expanded:  k.kPARENT_TAB_OPERATION_BEHAVIOR_ENTIRE_TREE,
+  parentTabOperationBehaviorMode:             k.kPARENT_TAB_OPERATION_BEHAVIOR_MODE_CONSISTENT,
+  closeParentBehavior_insideSidebar_expanded: k.kPARENT_TAB_OPERATION_BEHAVIOR_ENTIRE_TREE,
 });
 const nestedTree = `
     R
@@ -386,7 +386,7 @@ const nestedTree = `
   `;
 Object.assign(testRestoreClosedTree.params, {
   'a parent and a grandchild, without acceleration': {
-    tree: nestedTree, close: 'tabs', closed: ['A', 'C'], first: 'A',
+    tree:     nestedTree, close:    'tabs', closed:   ['A', 'C'], first:    'A',
     settings: { acceleratedTabOperations: false },
   },
   'closed on the tab bar, with the entire tree': {
@@ -399,13 +399,13 @@ Object.assign(testRestoreClosedTree.params, {
     tree: nestedTree, close: 'closebox', closed: ['A', 'C'], first: 'A',
   },
   'closed by two operations at the same time': {
-    tree: nestedTree, close: 'tabs', closed: ['B', 'C'], operations: [['Z'], ['B', 'C']], first: 'B',
-    stay: ['Z'],
+    tree:       nestedTree, close:      'tabs', closed:     ['B', 'C'], operations: [['Z'], ['B', 'C']], first:      'B',
+    stay:       ['Z'],
   },
   'a collapsed tree and a root tab': {
-    tree: nestedTree, close: 'tabs', closed: ['A', 'Z'], first: 'A', collapsed: 'A',
+    tree:      nestedTree, close:     'tabs', closed:    ['A', 'Z'], first:     'A', collapsed: 'A',
     // Closing a collapsed tree is another closed set of it, recorded last.
-    stay: ['Z'],
+    stay:      ['Z'],
   },
 });
 
