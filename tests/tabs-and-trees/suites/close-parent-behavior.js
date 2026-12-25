@@ -6,6 +6,10 @@
 
 // Behaviors on closing or moving parent tabs. Each combination of the situation
 // (sidebar state, collapsed state, operation) is an individual test.
+//
+// Which behavior is chosen by the mode and the situation is tested without
+// Firefox (unit/suites/parent-behavior.js), so tests here are for the custom
+// mode, which uses all of the inputs of the choice.
 import assert from 'assert';
 
 export const configs = k => ({
@@ -316,135 +320,23 @@ testPermanentlyConsistentBehaviors.params = {
   CUSTOM:     { mode: 'CUSTOM' },
 };
 
-// Suffixes of following tests just mean the first parameter.
-// Behaviors are rotated for better coverage.
-
-export async function testConsistentMode_entireTree(t, params) {
-  await configureMode(t, 'CONSISTENT', {
-    closeParentBehavior_insideSidebar_expanded: 'ENTIRE_TREE',
-  });
-  await runCase(t, params);
-}
-testConsistentMode_entireTree.params = cases({
-  close: [entireTreeClosed, entireTreeClosed, entireTreeClosed, entireTreeClosed, entireTreeClosed, entireTreeClosed],
-  move:  [entireTreeMoved, entireTreeMoved, entireTreeMoved, entireTreeMoved],
-});
-
-export async function testConsistentMode_firstChild(t, params) {
-  await configureMode(t, 'CONSISTENT', {
-    closeParentBehavior_insideSidebar_expanded: 'PROMOTE_FIRST_CHILD',
-  });
-  await runCase(t, params);
-}
-testConsistentMode_firstChild.params = cases({
-  close: [entireTreeClosed, firstChildPromoted, entireTreeClosed, firstChildPromoted, entireTreeClosed, firstChildPromoted],
-  move:  [entireTreeMoved, entireTreeMoved, entireTreeMoved, entireTreeMoved],
-});
-
-export async function testConsistentMode_allChildren(t, params) {
-  await configureMode(t, 'CONSISTENT', {
-    closeParentBehavior_insideSidebar_expanded: 'PROMOTE_ALL_CHILDREN',
-  });
-  await runCase(t, params);
-}
-testConsistentMode_allChildren.params = cases({
-  close: [entireTreeClosed, allChildrenPromoted, entireTreeClosed, allChildrenPromoted, entireTreeClosed, allChildrenPromoted],
-  move:  [entireTreeMoved, entireTreeMoved, entireTreeMoved, entireTreeMoved],
-});
-
-export async function testConsistentMode_intelligently(t, params) {
+// The behavior depends on whether the closed tab has a parent, so results are
+// checked with real trees also, for each way to close tabs.
+export async function testIntelligentPromotion(t, params) {
   await configureMode(t, 'CONSISTENT', {
     closeParentBehavior_insideSidebar_expanded: 'PROMOTE_INTELLIGENTLY',
   });
   await runCase(t, params);
 }
-testConsistentMode_intelligently.params = cases({
-  close: [entireTreeClosed, promotedIntelligently, entireTreeClosed, promotedIntelligently, entireTreeClosed, promotedIntelligently],
-  move:  [entireTreeMoved, entireTreeMoved, entireTreeMoved, entireTreeMoved],
-});
+testIntelligentPromotion.params = Object.fromEntries(CLOSE_SITUATIONS
+  .filter(([_place, collapsed]) => !collapsed)
+  .map(([place, collapsed, operate, sidebar]) => [
+    `close ${place}`,
+    { operate, collapsed, sidebar, expected: promotedIntelligently },
+  ]));
 
-export async function testConsistentMode_detach(t, params) {
-  await configureMode(t, 'CONSISTENT', {
-    closeParentBehavior_insideSidebar_expanded: 'DETACH_ALL_CHILDREN',
-  });
-  await runCase(t, params);
-}
-testConsistentMode_detach.params = cases({
-  close: [entireTreeClosed, allChildrenDetached, entireTreeClosed, allChildrenDetached, entireTreeClosed, allChildrenDetached],
-  move:  [entireTreeMoved, entireTreeMoved, entireTreeMoved, entireTreeMoved],
-});
-
-export async function testConsistentMode_group(t, params) {
-  await configureMode(t, 'CONSISTENT', {
-    closeParentBehavior_insideSidebar_expanded: 'REPLACE_WITH_GROUP_TAB',
-  });
-  await runCase(t, params);
-}
-testConsistentMode_group.params = cases({
-  close: [entireTreeClosed, replacedWithGroup, entireTreeClosed, replacedWithGroup, entireTreeClosed, replacedWithGroup],
-  move:  [entireTreeMoved, entireTreeMoved, entireTreeMoved, entireTreeMoved],
-});
-
-export async function testParallelMode_entireTree(t, params) {
-  await configureMode(t, 'PARALLEL', {
-    closeParentBehavior_insideSidebar_expanded:  'ENTIRE_TREE',
-    closeParentBehavior_outsideSidebar_expanded: 'PROMOTE_FIRST_CHILD',
-    moveParentBehavior_outsideSidebar_expanded:  'PROMOTE_ALL_CHILDREN',
-  });
-  await runCase(t, params);
-}
-testParallelMode_entireTree.params = cases({
-  close: [entireTreeClosed, entireTreeClosed, firstChildPromoted, firstChildPromoted, firstChildPromoted, firstChildPromoted],
-  move:  [allChildrenPromoted, allChildrenPromoted, allChildrenPromoted, allChildrenPromoted],
-});
-
-export async function testParallelMode_firstChild(t, params) {
-  await configureMode(t, 'PARALLEL', {
-    closeParentBehavior_insideSidebar_expanded:  'PROMOTE_FIRST_CHILD',
-    closeParentBehavior_outsideSidebar_expanded: 'PROMOTE_ALL_CHILDREN',
-    moveParentBehavior_outsideSidebar_expanded:  'REPLACE_WITH_GROUP_TAB',
-  });
-  await runCase(t, params);
-}
-testParallelMode_firstChild.params = cases({
-  close: [entireTreeClosed, firstChildPromoted, allChildrenPromoted, allChildrenPromoted, allChildrenPromoted, allChildrenPromoted],
-  move:  [replacedWithGroup, replacedWithGroup, replacedWithGroup, replacedWithGroup],
-});
-
-export async function testParallelMode_allChildren(t, params) {
-  await configureMode(t, 'PARALLEL', {
-    closeParentBehavior_insideSidebar_expanded:  'PROMOTE_ALL_CHILDREN',
-    closeParentBehavior_outsideSidebar_expanded: 'DETACH_ALL_CHILDREN',
-    moveParentBehavior_outsideSidebar_expanded:  'ENTIRE_TREE',
-  });
-  await runCase(t, params);
-}
-testParallelMode_allChildren.params = cases({
-  close: [entireTreeClosed, allChildrenPromoted, allChildrenDetached, allChildrenDetached, allChildrenDetached, allChildrenDetached],
-  move:  [entireTreeMoved, entireTreeMoved, entireTreeMoved, entireTreeMoved],
-});
-
-export async function testParallelMode_detach(t, params) {
-  await configureMode(t, 'PARALLEL', {
-    closeParentBehavior_insideSidebar_expanded:  'DETACH_ALL_CHILDREN',
-    closeParentBehavior_outsideSidebar_expanded: 'PROMOTE_FIRST_CHILD',
-  });
-  await runCase(t, params);
-}
-testParallelMode_detach.params = cases({
-  close: [entireTreeClosed, allChildrenDetached, firstChildPromoted, firstChildPromoted, firstChildPromoted, firstChildPromoted],
-});
-
-export async function testParallelMode_group(t, params) {
-  await configureMode(t, 'PARALLEL', {
-    closeParentBehavior_insideSidebar_expanded:  'REPLACE_WITH_GROUP_TAB',
-    closeParentBehavior_outsideSidebar_expanded: 'ENTIRE_TREE',
-  });
-  await runCase(t, params);
-}
-testParallelMode_group.params = cases({
-  close: [entireTreeClosed, replacedWithGroup, entireTreeClosed, entireTreeClosed, entireTreeClosed, entireTreeClosed],
-});
+// Suffixes of following tests just mean the first parameter. Behaviors are
+// rotated, so each behavior is checked in each situation once.
 
 export async function testCustomMode_entireTree(t, params) {
   await configureMode(t, 'CUSTOM', {
