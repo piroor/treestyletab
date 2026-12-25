@@ -42,8 +42,8 @@ export function rawTab({ windowId, index, ...properties }) {
 
 // Tracks tabs defined as a tree, in a new window. Each line is a tab, and its
 // indent means the level of the tree. A line can have options after the name:
-// "pinned", "hidden", "discarded", "active", "collapsed" (hidden by a collapsed
-// ancestor), "subtree-collapsed", "creating", "title=TEXT" and "url=URL".
+// "pinned", "hidden", "discarded", "active", "highlighted", "collapsed" (hidden
+// by a collapsed ancestor), "subtree-collapsed", "creating", "title=TEXT" and "url=URL".
 export function openWindow(definition, { windowId = ++lastId } = {}) {
   const lines = definition.split('\n').filter(line => !!line.trim());
   const baseIndent = Math.min(...lines.map(line => line.match(/^ */)[0].length));
@@ -61,6 +61,7 @@ export function openWindow(definition, { windowId = ++lastId } = {}) {
         case 'hidden':
         case 'discarded':
         case 'active':
+        case 'highlighted':
           properties[key] = true;
           break;
         case 'collapsed':

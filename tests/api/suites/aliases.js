@@ -4,7 +4,8 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 */
 
-// aliases to specify tabs
+// Aliases to specify tabs. These check that aliases given via the API are
+// resolved with the states of Firefox. Each alias is tested by unit tests.
 import assert from 'assert';
 import { TREE, nameFirstTab } from '../helpers.js';
 
@@ -19,68 +20,30 @@ const resolve = async (t, alias, params = {}) => {
   return Array.isArray(result) ? t.names(result) : result && t.nameOf(result.id);
 };
 
-// [base tab, alias, expected tab]
-const CASES = [
-  ['B', 'current', 'B'],
-  ['B', 'active', 'B'],
-  ['C', 'parent', 'B'],
-  ['A', 'parent', null],
-  ['C', 'root', 'A'],
-  ['B', 'next', 'C'],
-  ['G', 'next', null],
-  ['G', 'nextCyclic', 'Z'],
-  ['B', 'previous', 'A'],
-  ['B', 'prev', 'A'],
-  ['Z', 'previous', null],
-  ['Z', 'previousCyclic', 'G'],
-  ['Z', 'prevCyclic', 'G'],
-  ['B', 'nextSibling', 'D'],
-  ['D', 'nextSibling', null],
-  ['D', 'nextSiblingCyclic', 'B'],
-  ['D', 'previousSibling', 'B'],
-  ['D', 'prevSibling', 'B'],
-  ['B', 'previousSibling', null],
-  ['B', 'previousSiblingCyclic', 'D'],
-  ['B', 'prevSiblingCyclic', 'D'],
-  ['A', 'lastDescendant', 'D'],
-];
-
 export async function testAliasOfActiveTab(t, { base, alias, expected }) {
   await t.activate(base);
   assert.strictEqual(await resolve(t, alias), expected);
 }
-testAliasOfActiveTab.params = Object.fromEntries(CASES.map(([base, alias, expected]) =>
-  [`${alias} of ${base}`, { base, alias, expected }]));
+testAliasOfActiveTab.params = {
+  'parent of C': { base: 'C', alias: 'parent', expected: 'B' },
+  'parent of A': { base: 'A', alias: 'parent', expected: null },
+};
 
-export async function testAliasOfSpecifiedTab(t, { base, alias, expected }) {
+export async function testAliasOfSpecifiedTab(t) {
   await t.activate('E');
-  assert.strictEqual(await resolve(t, `${alias}-of-${t.id(base)}`), expected);
+  assert.strictEqual(await resolve(t, `parent-of-${t.id('C')}`), 'B');
 }
-testAliasOfSpecifiedTab.params = Object.fromEntries(CASES
-  .filter(([_base, alias]) => !['current', 'active'].includes(alias))
-  .map(([base, alias, expected]) => [`${alias}-of-${base}`, { base, alias, expected }]));
 
 // B is collapsed, so C is invisible
-const VISIBLE_CASES = [
-  ['B', 'nextVisible', 'D'],
-  ['G', 'nextVisible', null],
-  ['G', 'nextVisibleCyclic', 'Z'],
-  ['D', 'previousVisible', 'B'],
-  ['D', 'prevVisible', 'B'],
-  ['Z', 'previousVisible', null],
-  ['Z', 'previousVisibleCyclic', 'G'],
-  ['Z', 'prevVisibleCyclic', 'G'],
-];
-
-export async function testVisibleAlias(t, { base, alias, expected, specified }) {
+export async function testVisibleAlias(t, { alias, expected, specified }) {
   await t.operate('collapse-tree', { tab: t.id('B') });
-  await t.activate(specified ? 'E' : base);
-  assert.strictEqual(await resolve(t, specified ? `${alias}-of-${t.id(base)}` : alias), expected);
+  await t.activate(specified ? 'E' : 'B');
+  assert.strictEqual(await resolve(t, specified ? `${alias}-of-${t.id('D')}` : alias), expected);
 }
-testVisibleAlias.params = Object.fromEntries(VISIBLE_CASES.flatMap(([base, alias, expected]) => [
-  [`${alias} of ${base}`, { base, alias, expected }],
-  [`${alias}-of-${base}`, { base, alias, expected, specified: true }],
-]));
+testVisibleAlias.params = {
+  'nextVisible of B':     { alias: 'nextVisible', expected: 'D' },
+  'previousVisible-of-D': { alias: 'previousVisible', expected: 'B', specified: true },
+};
 
 export async function testAllAndNormalVisibles(t) {
   await t.update('Z', { pinned: true });
@@ -92,17 +55,13 @@ export async function testAllAndNormalVisibles(t) {
   assert.deepStrictEqual(await resolve(t, 'allVisibles', { window: t.windowId }), ['Z', 'A', 'B', 'D', 'E', 'F']);
 }
 
-export async function testHighlighted(t, { alias }) {
+export async function testHighlighted(t) {
   await t.activate('B');
   await t.api('tabs.update', t.id('E'), { highlighted: true, active: false });
   await t.settle();
-  const result = await t.request('get-light-tree', { tabs: [alias] });
+  const result = await t.request('get-light-tree', { tabs: ['highlighted'] });
   assert.deepStrictEqual(t.names(result), ['B', 'E']);
 }
-testHighlighted.params = {
-  highlighted:   { alias: 'highlighted' },
-  multiselected: { alias: 'multiselected' },
-};
 
 export async function testSenderTab(t) {
   const { tabId, value, error } = await t.helper.command('sendFromTab', {
@@ -119,13 +78,9 @@ export async function testAliasesInArray(t) {
   assert.deepStrictEqual(t.names(result), ['A', 'B', 'G']);
 }
 
-export async function testStatesFilter(t, { param, expected }) {
+export async function testStatesFilter(t) {
   await t.operate('collapse-tree', { tab: t.id('B') });
-  const result = await t.request('get-light-tree', { tab: t.id('C'), [param]: ['collapsed'] });
-  const another = await t.request('get-light-tree', { tab: t.id('D'), [param]: ['collapsed'] });
-  assert.deepStrictEqual([!!result, !!another], expected);
+  const result = await t.request('get-light-tree', { tab: t.id('C'), states: ['collapsed'] });
+  const another = await t.request('get-light-tree', { tab: t.id('D'), states: ['collapsed'] });
+  assert.deepStrictEqual([!!result, !!another], [true, false]);
 }
-testStatesFilter.params = {
-  states:    { param: 'states', expected: [true, false] },
-  statesNot: { param: 'statesNot', expected: [false, true] },
-};
