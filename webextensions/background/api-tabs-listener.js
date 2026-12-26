@@ -1292,7 +1292,6 @@ async function onAttachedInternal(tabId, attachInfo, onTracked) {
       tab.$TST.onSplitViewModified();
     }
 
-    TabsInternalOperation.clearOldActiveStateInWindow(attachInfo.newWindowId);
     const info = {
       ...attachInfo,
       ...mTreeInfoForTabsMovingAcrossWindows.get(tabId)
@@ -1454,6 +1453,14 @@ async function onDetached(tabId, detachInfo) {
       }).catch(_error => {});
     }
     catch(_error) {
+    }
+
+    // The active tab of a window is not always active in the destination window.
+    // If it is active there also, tabs.onActivated is notified.
+    if (oldTab.active) {
+      TabsStore.activeTabsInWindow.get(detachInfo.oldWindowId)?.delete(oldTab);
+      oldTab.$TST.removeState(Constants.kTAB_STATE_ACTIVE);
+      oldTab.active = false;
     }
 
     TabsStore.rememberRemovedTabId(oldTab.id);

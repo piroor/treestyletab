@@ -532,6 +532,28 @@ testActiveTabAfterMovedToNewWindow.params = {
   'tab not exposed to the API for now': { moved: 'A', active: 'B', selected: 'C', failToGet: true },
 };
 
+// The only tab of a window is always active there, but it is not activated in the
+// destination window.
+export async function testActiveTabAfterOnlyTabOfAnotherWindowMoved(t) {
+  await t.openTabs(`
+    A
+    B active
+    C
+  `);
+  const source = await t.openWindow({ url: 'about:blank?X' });
+  t.ids.set('X', (await t.tabs(source))[0].id);
+  await t.idle();
+  await t.api('tabs.move', t.id('X'), { windowId: t.windowId, index: -1 });
+  await t.idle();
+  assert.deepStrictEqual(await activeTabNames(t), ['B']);
+
+  await t.api('tabs.remove', t.id('X'));
+  await t.idle();
+  await t.send({ type: 'treestyletab:api:focus', tab: t.id('C') });
+  await t.settle();
+  await t.assertActive('C');
+}
+
 // A tab activated while the moved tab is processed must be kept as the active tab.
 export async function testActivateAnotherTabJustAfterMovedTab(t) {
   await t.openTabs(`
