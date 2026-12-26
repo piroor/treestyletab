@@ -345,6 +345,33 @@ async function launchFirefox({ name, workDirectory, headless = true, prefs = {} 
       catch(error) {
         done(String(error));
       }`, operation, tabIds, ADDON_ID),
+    // There is no WebExtensions API to control mini windows. "operation" is one of
+    // "open", "close" (the close button), "closeWindow" (Ctrl-Shift-W and others)
+    // and "restore" (the button to put the tab back).
+    miniWindow: (operation, tabId) => runScript(`const [operation, id, done] = arguments;
+      try {
+        const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+        const tab = ExtensionParent.apiManager.global.tabTracker.getTab(id);
+        if (operation == 'open') {
+          const { MiniWindowManager } = ChromeUtils.importESModule('moz-src:///browser/components/miniwindow/MiniWindowManager.sys.mjs');
+          MiniWindowManager.popTabs([tab], 'tab_context_menu').then(() => done(null), error => done(String(error)));
+          return;
+        }
+        const doc = tab.ownerDocument;
+        if (!doc.documentElement.hasAttribute('mini-window'))
+          return done('not in a mini window');
+        const command = doc.getElementById({
+          close:       'mini-window-close-button',
+          closeWindow: 'cmd_closeWindow',
+          restore:     'mini-window-restore-button',
+        }[operation]);
+        // the window of the script must not be closed before it finishes
+        Services.tm.dispatchToMainThread(() => command.doCommand());
+        done(null);
+      }
+      catch(error) {
+        done(String(error));
+      }`, operation, tabId),
     runInPage,
     ...tst,
     call,

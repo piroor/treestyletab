@@ -554,6 +554,56 @@ export async function testActiveTabAfterOnlyTabOfAnotherWindowMoved(t) {
   await t.assertActive('C');
 }
 
+// The tab is returned to the original window with a new ID and without any event,
+// when the mini window is closed as a window.
+export async function testMiniWindow(t, { operation, returned }) {
+  await t.openTabs(`
+    A
+      B
+        C
+      D
+    E active
+  `);
+  const oldIds = new Set((await t.tabs()).map(tab => tab.id));
+  oldIds.delete(t.id('B'));
+  await t.device.miniWindow('open', t.id('B'));
+  await t.idle();
+  await t.device.miniWindow(operation, t.id('B'));
+  await t.settle({ quiet: 1000 });
+  await t.idle();
+
+  const newTab = (await t.tabs()).find(tab => !oldIds.has(tab.id));
+  assert.strictEqual(!!newTab, returned);
+  if (newTab) {
+    t.ids.set('B', newTab.id);
+    await t.assertTree(`
+      A
+        B
+        C
+        D
+      E
+    `);
+  }
+  else {
+    await t.assertTree(`
+      A
+        C
+        D
+      E
+    `);
+  }
+  for (const name of ['D', 'A']) {
+    await t.send({ type: 'treestyletab:api:focus', tab: t.id(name) });
+    await t.settle();
+    await t.assertActive(name);
+  }
+}
+testMiniWindow.params = {
+  'closed by the button': { operation: 'close', returned: false },
+  'closed as a window':   { operation: 'closeWindow', returned: true },
+  'put back':             { operation: 'restore', returned: true },
+};
+
 // A tab activated while the moved tab is processed must be kept as the active tab.
 export async function testActivateAnotherTabJustAfterMovedTab(t) {
   await t.openTabs(`
