@@ -554,8 +554,9 @@ export async function testActiveTabAfterOnlyTabOfAnotherWindowMoved(t) {
   await t.assertActive('C');
 }
 
-// The tab is returned to the original window with a new ID and without any event,
-// when the mini window is closed as a window.
+// When the mini window is closed as a window, a blank tab is opened in the original
+// window without any event.
+// See also: https://bugzilla.mozilla.org/show_bug.cgi?id=2110499
 export async function testMiniWindow(t, { operation, returned }) {
   await t.openTabs(`
     A

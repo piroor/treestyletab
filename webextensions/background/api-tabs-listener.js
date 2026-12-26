@@ -1519,16 +1519,18 @@ async function onWindowRemoved(windowId) {
     onCompleted();
   }
 
-  trackTabsReturnedFromClosedWindow().catch(ApiTabs.createErrorSuppressor());
+  trackUnnotifiedTabs().catch(ApiTabs.createErrorSuppressor());
 }
 
-// When a mini window of Firefox is closed as a window (not by its close button), its
-// tab is returned to the original window with a new ID, but no event is notified for
-// the tab. Without tracking it, indexes of following tabs are different from actual
-// ones and wrong tabs are activated.
-// See also: https://github.com/piroor/treestyletab/issues/3997
-async function trackTabsReturnedFromClosedWindow() {
-  await wait(100); // the tab is returned after the window is closed
+// When a mini window of Firefox is closed as a window (not by its close button), a
+// blank tab is opened in the original window, but no event is notified for the tab.
+// Without tracking it, indexes of following tabs are different from actual ones and
+// wrong tabs are activated.
+// See also:
+//   https://github.com/piroor/treestyletab/issues/3997
+//   https://bugzilla.mozilla.org/show_bug.cgi?id=2110499
+async function trackUnnotifiedTabs() {
+  await wait(100); // the tab is opened after the window is closed
   await Promise.all(Array.from(TabsStore.windows.values(), async win => {
     // A tab is found only when there are more tabs than tracked ones. This is much
     // cheaper than getting all tabs, and enough for most cases.
@@ -1543,7 +1545,7 @@ async function trackTabsReturnedFromClosedWindow() {
       if (Tab.isTracked(tab.id) ||
           !TabsStore.windows.has(win.id))
         continue;
-      log('trackTabsReturnedFromClosedWindow: ', tab);
+      log('trackUnnotifiedTabs: ', tab);
       win.bypassTabControlCount++; // it is already at the correct position
       onNewTabTracked(tab, { trigger: 'windows.onRemoved' });
     }
