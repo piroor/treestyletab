@@ -500,6 +500,66 @@ export async function testMoveOriginalTabAfterDuplicatedToAnotherWindow(t) {
   );
 }
 
+const activeTabNames = async (t, windowId) => (await t.tabs(windowId))
+  .filter(tab => tab.states.split(' ').includes('active'))
+  .map(tab => t.nameOf(tab.id));
+
+// The moved tab is activated in the new window, and it must not be treated as the
+// active tab of the old window. Otherwise tabs in the old window become
+// unselectable after the moved tab is closed.
+export async function testActiveTabAfterMovedToNewWindow(t, { moved, active, selected, failToGet }) {
+  await t.openTabs(`
+    A
+    B active
+    C
+  `);
+  if (failToGet) // like a tab in a window not exposed to the API yet
+    await t.command('failAPICall', { method: 'tabs.get', calledFrom: 'api-tabs-listener.js', message: 'unknown', times: 2 });
+  const newWindowId = await t.openWindow({ tabId: t.id(moved) });
+  await t.idle();
+  assert.deepStrictEqual(await activeTabNames(t, newWindowId), [moved]);
+  assert.deepStrictEqual(await activeTabNames(t), [active]);
+
+  await t.api('tabs.remove', t.id(moved));
+  await t.idle();
+  await t.send({ type: 'treestyletab:api:focus', tab: t.id(selected) });
+  await t.settle();
+  await t.assertActive(selected);
+}
+testActiveTabAfterMovedToNewWindow.params = {
+  'active tab':                         { moved: 'B', active: 'C', selected: 'A' },
+  'inactive tab':                       { moved: 'A', active: 'B', selected: 'C' },
+  'tab not exposed to the API for now': { moved: 'A', active: 'B', selected: 'C', failToGet: true },
+};
+
+// A tab activated while the moved tab is processed must be kept as the active tab.
+export async function testActivateAnotherTabJustAfterMovedTab(t) {
+  await t.openTabs(`
+    A
+    B active
+    C
+  `);
+  const source = await t.openWindow({ url: 'about:blank?X' });
+  t.ids.set('X', (await t.tabs(source))[0].id);
+  await t.api('tabs.create', { windowId: source, url: 'about:blank?Y', active: false });
+  await t.idle();
+  await t.command('delayInformationOfNewTabs');
+  await t.command('apis', {
+    calls: [
+      { method: 'tabs.move', args: [t.id('X'), { windowId: t.windowId, index: -1 }] },
+      { method: 'tabs.update', args: [t.id('X'), { active: true }] },
+      { method: 'tabs.update', args: [t.id('C'), { active: true }] },
+    ],
+  });
+  await t.settle({ quiet: 2000, timeout: 10000 });
+
+  await t.api('tabs.remove', t.id('X'));
+  await t.idle();
+  await t.send({ type: 'treestyletab:api:focus', tab: t.id('A') });
+  await t.settle();
+  await t.assertActive('A');
+}
+
 // Only the given tabs must be in the new window even if none of them is active.
 export async function testOpenNewWindowFromInactiveTabs(t, { duplicate, fail = [], urls }) {
   const source = t.windowId;
