@@ -1,6 +1,7 @@
 # History
 
  - trunk/HEAD
+   * Allow tabs to be selected in the sidebar even after a tab moved to another window (including the mini window of Firefox) is closed. ([#3997](https://github.com/piroor/treestyletab/issues/3997), [#4016](https://github.com/piroor/treestyletab/pull/4016) by [abhiramasonny](https://github.com/abhiramasonny), thanks!)
  - 4.5.3 (2026.12.26)
    * Handle drag and drop around pinned tabs and tab groups like Firefox, for example: only tabs of the same kind as the grabbed one are moved when both pinned and unpinned tabs are dragged.
    * Restore tree structure of closed tabs more correctly. ([#4014](https://github.com/piroor/treestyletab/issues/4014) and [#4015](https://github.com/piroor/treestyletab/issues/4015))

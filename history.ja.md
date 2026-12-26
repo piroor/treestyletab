@@ -1,6 +1,7 @@
 # 更新履歴
 
  - trunk/HEAD
+   * 別のウィンドウ（Firefoxのミニウィンドウを含む）へ移動したタブが閉じられた後も、サイドバーでタブを選択できるようにした（[#3997](https://github.com/piroor/treestyletab/issues/3997)、[#4016](https://github.com/piroor/treestyletab/pull/4016) by [abhiramasonny](https://github.com/abhiramasonny), thanks!）
  - 4.5.3 (2026.12.26)
    * ピン留めタブとそうでないタブを一緒にドラッグした時は掴んだタブと同じ種類のタブだけを移動するなど、ピン留めタブやタブグループの周りでのドラッグ＆ドロップの動作をFirefoxに合わせた
    * 閉じたタブを開き直した時にツリー構造をより正しく復元するようにした（[#4014](https://github.com/piroor/treestyletab/issues/4014)、[#4015](https://github.com/piroor/treestyletab/issues/4015)）
