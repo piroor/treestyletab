@@ -137,6 +137,11 @@ function warnTabDestroyedWhileWaiting(tabId, tab) {
 }
 
 
+// Tabs moved across windows at once are processed concurrently, but a child must be
+// processed after its opener (parent) to be attached to it correctly.
+// See also https://github.com/piroor/treestyletab/issues/4001
+const mPromisedAttachedTabs = new Map();
+
 async function onActivated(activeInfo) {
   if (mPromisedStarted)
     await mPromisedStarted;
@@ -160,6 +165,23 @@ async function onActivated(activeInfo) {
 
     if (!Tab.isTracked(activeInfo.tabId))
       await Tab.waitUntilTracked(activeInfo.tabId);
+
+    // A tab moved across windows is treated as a tab in the old window until
+    // tabs.onAttached is processed. If it is activated before that, it wrongly
+    // becomes the active tab of the old window.
+    // See also: https://github.com/piroor/treestyletab/issues/3997
+    const promisedAttached = mPromisedAttachedTabs.get(activeInfo.tabId);
+    if (promisedAttached) {
+      await promisedAttached;
+      // another tab can be activated while waiting
+      const tab = await browser.tabs.get(activeInfo.tabId).catch(_error => null);
+      if (tab &&
+          (!tab.active ||
+           tab.windowId != activeInfo.windowId)) {
+        onCompleted();
+        return;
+      }
+    }
 
     const newActiveTab = Tab.get(activeInfo.tabId);
     if (!newActiveTab ||
@@ -1171,11 +1193,6 @@ async function onMoved(tabId, moveInfo) {
   }
 }
 
-// Tabs moved across windows at once are processed concurrently, but a child must be
-// processed after its opener (parent) to be attached to it correctly.
-// See also https://github.com/piroor/treestyletab/issues/4001
-const mPromisedAttachedTabs = new Map();
-
 async function onAttached(tabId, attachInfo) {
   let onProcessed;
   const promisedProcessed = new Promise(resolve => { onProcessed = resolve; });
@@ -1206,27 +1223,21 @@ async function onAttachedInternal(tabId, attachInfo, onTracked) {
     let tab = Tab.get(tabId);
     if (tab)
       await ensureSessionTabValueStored(tab);
-    let attachedTab = await browser.tabs.get(tabId).catch(ApiTabs.createErrorHandler(ApiTabs.handleMissingTabError));
-    if (!attachedTab) {
-      // We sometimes fail to get window and tab via API if it is opened
-      // as a popup window but not exposed to API yet. So for safety
-      // we should retry for a while.
-      // See also: https://github.com/piroor/treestyletab/issues/3311
+    let attachedTab = await browser.tabs.get(tabId).catch(_error => null);
+    // We sometimes fail to get window and tab via API if it is opened
+    // as a popup window but not exposed to API yet. So for safety
+    // we should retry for a while.
+    // See also: https://github.com/piroor/treestyletab/issues/3311
+    for (let retryCount = 0; !attachedTab && retryCount <= 10; retryCount++) {
+      await wait(retryCount * 10);
       const newWindow = await browser.windows.get(attachInfo.newWindowId, { populate: true }).catch(_error => null);
       attachedTab = newWindow?.tabs.find(tab => tab.id == tabId);
-      if (!newWindow || !attachedTab) {
-        if (!('$TST_retryCount' in attachInfo))
-          attachInfo.$TST_retryCount = 0;
-        if (attachInfo.$TST_retryCount < 10) {
-          attachInfo.$TST_retryCount++;
-          setTimeout(() => onAttached(tabId, attachInfo), 0); // because window.requestAnimationFrame is decelerated for an invisible document.
-          onCompleted();
-          return;
-        }
-        console.log(`tabs.onAttached: the tab ${tabId} or the window ${attachInfo.newWindowId} is already closed. `);
-        onCompleted();
-        return;
-      }
+      tab = Tab.get(tabId); // it can be closed or tracked while waiting
+    }
+    if (!attachedTab) {
+      console.log(`tabs.onAttached: the tab ${tabId} or the window ${attachInfo.newWindowId} is already closed. `);
+      onCompleted();
+      return;
     }
 
     // A tab not tracked yet is tracked here as a tab in the destination window,
