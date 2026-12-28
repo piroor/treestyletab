@@ -188,6 +188,9 @@ label input[type="checkbox"] ~ img {
 .has-preview-image[data-value="4"] .preview-image {
   background-image: url("as-next-sibling.png");
 }
+.has-preview-image[data-value="8"] .preview-image {
+  background-image: url("as-next-root.svg");
+}
 
 
 
