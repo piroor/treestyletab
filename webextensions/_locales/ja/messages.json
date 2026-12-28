@@ -983,6 +983,10 @@
   "config_requestPermissions_fallbackToToolbarButton_message": { "message": "ブラウザーのバグのため、権限をこの画面から要求することができません。ツールバー上の「ツリー型タブ」ボタンをクリックして権限を承認して下さい。" },
 
   "config_all_caption": { "message": "すべての設定" },
+  "config_all_reset": { "message": "リセット" },
+  "config_all_resetAll": { "message": "すべてリセット" },
+  "config_all_export": { "message": "エクスポート" },
+  "config_all_import": { "message": "インポート" },
 
   "config_terms_delimiter": { "message": "\u200b" },
 

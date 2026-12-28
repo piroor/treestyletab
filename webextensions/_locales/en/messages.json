@@ -987,6 +987,10 @@
   "config_requestPermissions_fallbackToToolbarButton_message": { "message": "Due to the browser's bug, you cannot request permission from this screen. Please click the \"Tree Style Tab\" toolbar button to grant permissions." },
 
   "config_all_caption": { "message": "All Configs" },
+  "config_all_reset": { "message": "Reset" },
+  "config_all_resetAll": { "message": "Reset All" },
+  "config_all_export": { "message": "Export" },
+  "config_all_import": { "message": "Import" },
 
   "config_terms_delimiter": { "message": " " },
 

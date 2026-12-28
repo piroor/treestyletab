@@ -26,6 +26,18 @@
   "command_focusPrevious": {
     "message": "聚焦到前一个标签页（展开标签树）"
   },
+  "command_tabMoveStart": {
+    "message": "将当前标签页移到顶部"
+  },
+  "command_treeMoveStart": {
+    "message": "将当前标签树移到顶部"
+  },
+  "command_tabMoveEnd": {
+    "message": "将当前标签页移到底部"
+  },
+  "command_treeMoveEnd": {
+    "message": "将当前标签树移到底部"
+  },
   "command_focusPreviousSilently": {
     "message": "聚焦到前一个标签页（不展开标签树）"
   },
@@ -38,17 +50,35 @@
   "command_focusParent": {
     "message": "聚焦到父标签页"
   },
+  "command_focusParentOrCollapse": {
+    "message": "折叠标签树或聚焦到父标签页"
+  },
   "command_focusFirstChild": {
-    "message": "聚焦到子标签页首项"
+    "message": "聚焦到第一个子标签页"
+  },
+  "command_focusFirstChildOrExpand": {
+    "message": "展开标签树或聚焦到第一个子标签页"
   },
   "command_focusLastChild": {
-    "message": "聚焦到子标签页末项"
+    "message": "聚焦到最后一个子标签页"
   },
   "command_focusPreviousSibling": {
-    "message": "聚焦到左邻同级标签页"
+    "message": "聚焦到上一个同级标签页"
   },
   "command_focusNextSibling": {
-    "message": "聚焦到右邻同级标签页"
+    "message": "聚焦到下一个同级标签页"
+  },
+  "command_simulateUpOnTree": {
+    "message": "在标签树中模拟按下 ↑ 键"
+  },
+  "command_simulateDownOnTree": {
+    "message": "在标签树中模拟按下 ↓ 键"
+  },
+  "command_simulateLeftOnTree": {
+    "message": "在标签树中模拟按下 ← 键"
+  },
+  "command_simulateRightOnTree": {
+    "message": "在标签树中模拟按下 → 键"
   },
   "command_tabbarUp": {
     "message": "将标签页向上按行滚动"
@@ -57,7 +87,7 @@
     "message": "将标签页向上滚动一页"
   },
   "command_tabbarHome": {
-    "message": "将标签页滚到到顶部"
+    "message": "将标签页滚动到顶部"
   },
   "command_tabbarDown": {
     "message": "将标签页向下按行滚动"
@@ -170,9 +200,12 @@
   },
   "tabbar_newTabButton_label":   { "message": "新建标签页" },
   "tabbar_newTabButton_tooltip": {
-    "message": "打开新建标签页"
+    "message": "新建标签页"
   },
   "tabbar_newTabButton_tooltip_container": { "message": "\n长按可新建身份标签页" },
+  "tabbar_newTabButton_tooltip_newtabaction": {
+    "message": "\n长按可新建与当前标签页相关的标签页"
+  },
   "tabbar_newTabAction_tooltip": {
     "message": "将新建标签页打开为…"
   },
@@ -189,10 +222,10 @@
     "message": "子标签页"
   },
   "tabbar_newTabAction_childTop_command": {
-    "message": "子标签页首项"
+    "message": "第一个子标签页"
   },
   "tabbar_newTabAction_childEnd_command": {
-    "message": "子标签页末项"
+    "message": "最后一个子标签页"
   },
   "tabbar_newTabAction_sibling_label": {
     "message": "同级标签页(&S)"
@@ -201,10 +234,10 @@
     "message": "同级标签页"
   },
   "tabbar_newTabAction_nextSibling_label": {
-    "message": "右邻同级标签页(&N)"
+    "message": "下一个同级标签页(&N)"
   },
   "tabbar_newTabAction_nextSibling_command": {
-    "message": "右邻同级标签页"
+    "message": "下一个同级标签页"
   },
   "tabbar_newTabWithContextualIdentity_tooltip": {
     "message": "新建身份标签页"
@@ -232,6 +265,12 @@
     }},
   "editContextualIdentityDialog_accept":               { "message": "保存" },
 
+  "manageContainers_title": {
+    "message": "管理身份"
+  },
+  "manageContainers_dragHandle_tooltip": {
+    "message": "拖动以调整顺序"
+  },
   "manageContainers_editButton_tooltip":      { "message": "设置" },
   "manageContainers_deleteButton_tooltip":    { "message": "删除" },
 
@@ -416,7 +455,7 @@
     }
   },
   "warnOnCloseTabs_notification_message": {
-    "message": "如果不想，点击此处以取消该操作。否则剩余标签页会在 $TIMEOUT$ 秒后被关闭。",
+    "message": "如需取消，请点击此处。\n否则，剩余的标签页将在 $TIMEOUT$ 秒后关闭。",
     "placeholders": {
       "TIMEOUT": {
         "content": "$1",
@@ -425,7 +464,7 @@
     }
   },
   "warnOnCloseTabs_notification_message_linux": {
-    "message": "如果不想，点击此按钮以取消该操作。否则剩余标签页会在 $TIMEOUT$ 秒后被关闭。",
+    "message": "如需取消，请点击此按钮。\n否则，剩余的标签页将在 $TIMEOUT$ 秒后关闭。",
     "placeholders": {
       "TIMEOUT": {
         "content": "$1",
@@ -478,6 +517,21 @@
   "bookmarkDialog_parentId_accessKey": {
     "message": "l"
   },
+  "bookmarkDialog_showAllFolders_label": {
+    "message": "选择…"
+  },
+  "bookmarkDialog_showAllFolders_tooltip": {
+    "message": "显示所有书签文件夹"
+  },
+  "bookmarkDialog_newFolder": {
+    "message": "新建文件夹"
+  },
+  "bookmarkDialog_newFolder_accessKey": {
+    "message": "o"
+  },
+  "bookmarkDialog_newFolder_defaultTitle": {
+    "message": "新建文件夹"
+  },
   "bookmarkDialog_saveContainerRedirectKey": {
     "message": "为身份书签项保存身份信息"
   },
@@ -495,6 +549,18 @@
   },
   "bookmarkFolderChooser_useThisFolder": {
     "message": "使用这个文件夹"
+  },
+  "shareQRCode_message": {
+    "message": "可通过右键菜单复制或保存二维码。"
+  },
+  "shareQRCode_alt": {
+    "message": "[二维码]"
+  },
+  "shareQRCode_dialogWidth": {
+    "message": "35em"
+  },
+  "shareQRCode_close": {
+    "message": "关闭"
   },
   "syncDeviceDefaultName": {
     "message": "$PLATFORM$ 上的 $BROWSER$",
@@ -559,6 +625,12 @@
   },
   "sentTabsToAllDevices_notification_message_multiple": {
     "message": "标签页已被发送到所有设备"
+  },
+  "sendTabsFailed_notification_title": {
+    "message": "​"
+  },
+  "sendTabsFailed_notification_message": {
+    "message": "发送标签页失败。可能有太多标签页等待接收。"
   },
   "receiveTabs_notification_title": {
     "message": "来自 $DEVICE$ 的标签页",
@@ -670,16 +742,19 @@
   "message_startup_history_after": {
     "message": "了解更多细节。"
   },
-  "message_startup_requestPermissions_bookmarks": { "message": "访问书签项的权限" },
-  "message_startup_requestPermissions_bookmarks_contextMenuItems": { "message": "标签页上下文菜单中的 “将此标签树添加到书签” ，对从其它环境导入、已被添加到书签的那些内部网址的自动迁移，以及从书签项打开的标签页的检测" },
-  "_message_startup_requestPermissions_bookmarks_migrationForImportedBookmarks": { "message": "" },
-  "_message_startup_requestPermissions_bookmarks_detectTabsFromBookmarks": { "message": "" },
-  "_message_startup_requestPermissions_allUrls":   { "message": "" },
-  "_message_startup_requestPermissions_allUrls_tabPreviewPanel":   { "message": "" },
+  "message_startup_requestPermissions_description": { "message": "⚠ 部分功能需要额外权限。如需启用这些功能，请手动授予相应权限。" },
+  "message_startup_requestPermissions_bookmarks": { "message": "读取和修改书签" },
+  "message_startup_requestPermissions_bookmarks_contextMenuItems": { "message": "使用标签页上下文菜单中的“将此标签树添加到书签”命令" },
+  "message_startup_requestPermissions_bookmarks_migrationForImportedBookmarks": { "message": "自动迁移从其他环境导入的书签中的内部网址" },
+  "message_startup_requestPermissions_bookmarks_detectTabsFromBookmarks": { "message": "识别从书签打开的标签页" },
+  "message_startup_requestPermissions_allUrls":   { "message": "在网页上运行脚本" },
+  "message_startup_requestPermissions_allUrls_tabPreviewPanel":   { "message": "鼠标悬停在标签页上时显示预览图" },
   "message_startup_requestPermissions_allUrls_skipCollapsedTabsWithCtrlTab":   { "message": "当通过键盘快捷键切换标签页焦点时，不展开已折叠标签树并跳过已折叠后代项" },
   "message_startup_requestPermissions_allUrls_preventBlankDialogRestoration":   { "message": "在恢复已关闭标签页时，不要恢复那些用于已关闭对话框的空白窗口" },
-  "_message_startup_requestPermissions_clipboardRead": { "message": "" },
-  "message_startup_requestPermissions_clipboardRead_newTabButtonMiddleClick": { "message": "允许在使用中键点击 \"新建标签页 \" 按钮时用新标签页打开剪贴板中的地址（ * 您可能需要开启 \"dom.events.asyncClipboard.clipboardItem\"）" },
+  "message_startup_requestPermissions_clipboardRead": { "message": "读取剪贴板内容" },
+  "message_startup_requestPermissions_clipboardRead_newTabButtonMiddleClick": { "message": "用鼠标中键点击“新建标签页”按钮，在新标签页中打开剪贴板中的网址（可能需要启用“dom.events.asyncClipboard.clipboardItem”）" },
+  "message_startup_requestPermissions_browserSettings": { "message": "读取和修改浏览器设置" },
+  "message_startup_requestPermissions_browserSettings_toolbarIconColor": { "message": "根据浏览器是否启用原生垂直标签页，调整工具栏图标的颜色。" },
   "message_startup_userChromeCss_notify": {
     "message": "如何隐藏顶部的标签栏和侧栏的标题？"
   },
@@ -811,6 +886,24 @@
   "context_unblockAutoplayDescendants_command": {
     "message": "播放后代项"
   },
+  "context_unloadTree_label": {
+    "message": "卸载此标签树(&U)"
+  },
+  "context_unloadTree_label_multiselected": {
+    "message": "卸载所选标签树(&U)"
+  },
+  "context_unloadTree_command": {
+    "message": "卸载此标签树"
+  },
+  "context_unloadDescendants_label": {
+    "message": "卸载后代标签页(&N)"
+  },
+  "context_unloadDescendants_label_multiselected": {
+    "message": "卸载所选标签页的后代标签页(&N)"
+  },
+  "context_unloadDescendants_command": {
+    "message": "卸载后代标签页"
+  },
   "context_closeTree_label": {
     "message": "关闭此标签树(&C)"
   },
@@ -919,6 +1012,24 @@
   "context_sendTreeToDevice_command": {
     "message": "发送此标签树到设备"
   },
+  "context_copyTreeLinks_label": {
+    "message": "复制此标签树的链接(&L)"
+  },
+  "context_copyTreeLinks_label_multiselected": {
+    "message": "复制所选标签树的链接(&L)"
+  },
+  "context_copyTreeLinks_command": {
+    "message": "复制此标签树的链接"
+  },
+  "context_copyDescendantsLinks_label": {
+    "message": "复制后代标签页的链接(&L)"
+  },
+  "context_copyDescendantsLinks_label_multiselected": {
+    "message": "复制所选标签页的后代标签页链接(&L)"
+  },
+  "context_copyDescendantsLinks_command": {
+    "message": "复制后代标签页的链接"
+  },
   "context_topLevel_prefix": {
     "message": "顶层条目："
   },
@@ -976,6 +1087,9 @@
   "config_style_caption": {
     "message": "主题"
   },
+  "config_style_nova": {
+    "message": "Nova"
+  },
   "config_style_proton": {
     "message": "质子"
   },
@@ -992,7 +1106,13 @@
     "message": "无装饰"
   },
   "config_style_none_info": {
-    "message": "（ * 请通过 “高级”=>“User Style Sheet” 自行布置所有相关内容）"
+    "message": "（请在“高级”中的“用户样式表”里自行设置所有样式）"
+  },
+  "config_applyBrowserThemeColors_label": {
+    "message": "将浏览器主题配色应用到侧栏"
+  },
+  "config_applyBrowserThemeColors_description": {
+    "message": "* 如果在深色模式下只有侧栏仍显示为浅色，请关闭此选项。通常扩展会自动检测这种情况。"
   },
   "config_colorScheme_caption": {
     "message": "颜色方案："
@@ -1024,20 +1144,56 @@
   "config_maxPinnedTabsRowsAreaPercentage_label_after": {
     "message": "%"
   },
+  "config_fadeOutPendingTabs_label": {
+    "message": "将等待加载的标签页图标显示为灰色（模拟浏览器启用“browser.tabs.fadeOutUnloadedTabs”时的行为）"
+  },
+  "config_fadeOutDiscardedTabs_label": {
+    "message": "将主动卸载的标签页图标显示为灰色（模拟浏览器启用“browser.tabs.fadeOutExplicitlyUnloadedTabs”时的行为）"
+  },
   "config_animation_label": {
     "message": "启用动画效果"
   },
   "config_animationForce_label": {
     "message": "无视 \"减少动画\" 的平台设置强制启用动画"
   },
+  "config_tabPreviewTooltip_label": {
+    "message": "鼠标悬停在标签页上时，显示预览图以替代传统提示框（需要允许在网页上运行脚本）"
+  },
+  "config_tabPreviewTooltipRenderIn_label_before": {
+    "message": "​"
+  },
+  "config_tabPreviewTooltipRenderIn_content": {
+    "message": "仅在网页内显示（无法显示时跳过）"
+  },
+  "config_tabPreviewTooltipRenderIn_sidebar": {
+    "message": "始终在侧栏中显示"
+  },
+  "config_tabPreviewTooltipRenderIn_anywhere": {
+    "message": "优先在网页内显示，无法显示时改在侧栏中显示"
+  },
+  "config_tabPreviewTooltipRenderIn_label_after": {
+    "message": "​"
+  },
+  "config_inContentUIOffsetTop_label_before": {
+    "message": "如果隐私保护设置（如“privacy.resistFingerprinting”设为 true）导致无法检测侧栏标题栏的高度，将标签页预览垂直偏移 "
+  },
+  "config_inContentUIOffsetTop_label_after": {
+    "message": " 像素"
+  },
   "config_showCollapsedDescendantsByTooltip_label": {
-    "message": "在标签页的悬停提示中显示被折叠的后代项"
+    "message": "在父标签页的悬停提示中显示已折叠的后代标签页"
+  },
+  "config_showCollapsedDescendantsByLegacyTooltipOnSidebar_label": {
+    "message": "必要时使用传统提示框显示这些后代标签页（提示框可以比侧栏更宽）"
+  },
+  "config_requestPermissions_browserSettings": {
+    "message": "根据浏览器是否启用原生垂直标签页，调整工具栏图标的颜色（需要允许读取浏览器设置）"
   },
   "config_shiftTabsForScrollbarDistance_label_before": {
-    "message": "将标签页平移"
+    "message": "将标签页至少平移 "
   },
   "config_shiftTabsForScrollbarDistance_label_after": {
-    "message": "以确保标签页的项内按钮不会被自动显示的滚动条遮挡覆盖，仍然可以进行正常点击"
+    "message": "，以免自动显示的滚动条遮挡标签页内的按钮（设为 0 可停用）"
   },
   "config_shiftTabsForScrollbarDistance_placeholder": {
     "message": "(CSS 长度)"
@@ -1136,7 +1292,7 @@
     "message": "从列表中删除此设备"
   },
   "config_autoAttachOnContextNewTabCommand_before": {
-    "message": "当执行上下文菜单中的 \"新建标签页\" 命令时，将新建空白标签页打开为"
+    "message": "使用上下文菜单中的“新建标签页”命令时，将新建的空白标签页设为"
   },
   "config_autoAttachOnContextNewTabCommand_noControl": {
     "message": "（不进行控制）"
@@ -1145,46 +1301,52 @@
     "message": "独立标签页"
   },
   "config_autoAttachOnContextNewTabCommand_childTop": {
-    "message": "当前标签页的首序子项"
+    "message": "当前标签页的第一个子标签页"
   },
   "config_autoAttachOnContextNewTabCommand_childEnd": {
-    "message": "当前标签页的末序子项"
+    "message": "当前标签页的最后一个子标签页"
   },
   "config_autoAttachOnContextNewTabCommand_sibling": {
-    "message": "当前标签页的同级项"
+    "message": "当前标签页的同级标签页"
   },
   "config_autoAttachOnContextNewTabCommand_nextSibling": {
-    "message": "当前标签页的右邻同级项"
+    "message": "当前标签页的下一个同级标签页"
   },
   "config_autoAttachOnContextNewTabCommand_nextSiblingWithInheritedContainer": {
-    "message": "相同身份的右邻同级项"
+    "message": "下一个同级标签页（身份相同）"
+  },
+  "config_autoAttachOnContextNewTabCommand_after": {
+    "message": "​"
   },
   "config_newTabWithOwner_caption": {
-    "message": "标签页（打开自现有标签页）"
+    "message": "从现有标签页打开的新标签页"
   },
   "config_autoAttachOnOpenedWithOwner_before": {
-    "message": "当从现有标签页打开标签页时，将其打开为"
+    "message": "从现有标签页打开新标签页时，将其设为"
   },
   "config_autoAttachOnOpenedWithOwner_noControl": {
-    "message": "(不进行控制)"
+    "message": "（不进行控制）"
   },
   "config_autoAttachOnOpenedWithOwner_independent": {
     "message": "独立标签页"
   },
   "config_autoAttachOnOpenedWithOwner_childNextToLastRelatedTab": {
-    "message": "父标签页的子项，紧随最近打开的子项"
+    "message": "来源标签页的子标签页，紧跟最近打开的子标签页"
   },
   "config_autoAttachOnOpenedWithOwner_childTop": {
-    "message": "父标签页的首序子项"
+    "message": "来源标签页的第一个子标签页"
   },
   "config_autoAttachOnOpenedWithOwner_childEnd": {
-    "message": "父标签页的末序子项"
+    "message": "来源标签页的最后一个子标签页"
   },
   "config_autoAttachOnOpenedWithOwner_sibling": {
-    "message": "父标签页的同级项"
+    "message": "来源标签页的同级标签页"
   },
   "config_autoAttachOnOpenedWithOwner_nextSibling": {
-    "message": "父标签页的右邻同级项"
+    "message": "来源标签页的下一个同级标签页"
+  },
+  "config_autoAttachOnOpenedWithOwner_after": {
+    "message": "​"
   },
   "config_insertNewTabFromFirefoxViewAt_caption": {
     "message": "来自 Firefox View 的新建子标签页（将会作为根标签页）的插入位置"
@@ -1193,10 +1355,10 @@
     "message": "不进行控制（遵循 Firefox 或其它标签页附加组件的决定）"
   },
   "config_insertNewTabFromFirefoxViewAt_nextToLastRelatedTab": {
-    "message": "紧随最近打开的子项，或者靠近开启页"
+    "message": "紧跟最近打开的子标签页，或靠近来源标签页"
   },
   "config_insertNewTabFromFirefoxViewAt_top": {
-    "message": "标签树的顶部（靠近开启页）"
+    "message": "标签树顶部（靠近来源标签页）"
   },
   "config_insertNewTabFromFirefoxViewAt_end": {
     "message": "标签树的尾部"
@@ -1214,10 +1376,10 @@
     "message": "不进行控制（遵循 Firefox 或其它标签页附加组件的决定）"
   },
   "config_insertNewTabFromPinnedTabAt_nextToLastRelatedTab": {
-    "message": "紧随最近打开的子项，或者靠近开启页"
+    "message": "紧跟最近打开的子标签页，或靠近来源标签页"
   },
   "config_insertNewTabFromPinnedTabAt_top": {
-    "message": "标签树的顶部（靠近开启页）"
+    "message": "标签树顶部（靠近来源标签页）"
   },
   "config_insertNewTabFromPinnedTabAt_end": {
     "message": "标签树的尾部"
@@ -1229,7 +1391,7 @@
     "message": "这些标签页所对应的分组标签页的默认状态："
   },
   "config_newTab_caption": {
-    "message": "新建标签页（不来自现有标签页）"
+    "message": "新标签页（非从现有标签页打开）"
   },
   "config_newTabButton_caption": {
     "message": "“新建标签页” 按钮的特殊操作"
@@ -1250,13 +1412,13 @@
     "message": "\u200b"
   },
   "config_showNewTabActionSelector_label": {
-    "message": "当鼠标指向 “新键标签页” 按钮时，在其上显示选择器按钮，用以指定新标签页打开位置"
+    "message": "鼠标悬停在“新建标签页”按钮上时，显示用于选择新标签页打开位置的按钮"
   },
   "config_showContextualIdentitiesSelector_label": {
-    "message": "当鼠标指向 “新键标签页” 按钮时，在其上显示身份选择器按钮"
+    "message": "鼠标悬停在“新建标签页”按钮上时，显示身份选择按钮"
   },
   "config_newTabAction_caption": {
-    "message": "新建空白标签页基础控制"
+    "message": "新建空白标签页"
   },
   "config_autoAttachOnNewTabCommand_before": {
     "message": "将新建空白标签页打开为"
@@ -1268,28 +1430,28 @@
     "message": "独立标签页"
   },
   "config_autoAttachOnNewTabCommand_childTop": {
-    "message": "当前标签页的首序子项"
+    "message": "当前标签页的第一个子标签页"
   },
   "config_autoAttachOnNewTabCommand_childEnd": {
-    "message": "当前标签页的末序子项"
+    "message": "当前标签页的最后一个子标签页"
   },
   "config_autoAttachOnNewTabCommand_sibling": {
-    "message": "当前标签页的同级项"
+    "message": "当前标签页的同级标签页"
   },
   "config_autoAttachOnNewTabCommand_nextSibling": {
-    "message": "当前标签页的右邻同级项"
+    "message": "当前标签页的下一个同级标签页"
   },
   "config_autoAttachOnNewTabCommand_after": {
     "message": "\u200b"
   },
   "config_guessNewOrphanTabAsOpenedByNewTabCommandTitle_before": {
-    "message": "当一个新打开的标签页的标题为"
+    "message": "如果新标签页的标题为"
   },
   "config_guessNewOrphanTabAsOpenedByNewTabCommandUrl_before": {
-    "message": "或者网址为"
+    "message": "或 Firefox 默认的新标签页标题，或者网址为"
   },
   "config_guessNewOrphanTabAsOpenedByNewTabCommandUrl_after": {
-    "message": "时，将其当作通过 \"新建空白标签页\" 操作打开（ * 您可以通过分隔符 \"|\" 来列出多个值）"
+    "message": "，则视为通过“新建空白标签页”命令打开（多个值可用“|”分隔）"
   },
   "config_autoAttachOnNewTabButtonMiddleClick_before": {
     "message": "当用中键点击时，将新建空白标签页打开为"
@@ -1301,19 +1463,19 @@
     "message": "独立标签页"
   },
   "config_autoAttachOnNewTabButtonMiddleClick_childTop": {
-    "message": "当前标签页的首序子项"
+    "message": "当前标签页的第一个子标签页"
   },
   "config_autoAttachOnNewTabButtonMiddleClick_childEnd": {
-    "message": "当前标签页的末序子项"
+    "message": "当前标签页的最后一个子标签页"
   },
   "config_autoAttachOnNewTabButtonMiddleClick_sibling": {
-    "message": "当前标签页的同级项"
+    "message": "当前标签页的同级标签页"
   },
   "config_autoAttachOnNewTabButtonMiddleClick_nextSibling": {
-    "message": "当前标签页的右邻同级项"
+    "message": "当前标签页的下一个同级标签页"
   },
   "config_autoAttachOnNewTabButtonMiddleClick_nextSiblingWithInheritedContainer": {
-    "message": "等同于按住 Ctrl 后再点击（身份相同的右邻同级项）"
+    "message": "下一个同级标签页（身份相同）"
   },
   "config_autoAttachOnNewTabButtonMiddleClick_after": {
     "message": "\u200b"
@@ -1331,28 +1493,28 @@
     "message": "独立标签页"
   },
   "config_autoAttachOnNewTabButtonAccelClick_childTop": {
-    "message": "当前标签页的首序子项"
+    "message": "当前标签页的第一个子标签页"
   },
   "config_autoAttachOnNewTabButtonAccelClick_childEnd": {
-    "message": "当前标签页的末序子项"
+    "message": "当前标签页的最后一个子标签页"
   },
   "config_autoAttachOnNewTabButtonAccelClick_sibling": {
-    "message": "当前标签页的同级项"
+    "message": "当前标签页的同级标签页"
   },
   "config_autoAttachOnNewTabButtonAccelClick_nextSibling": {
-    "message": "当前标签页的右邻同级项"
+    "message": "当前标签页的下一个同级标签页"
   },
   "config_autoAttachOnNewTabButtonAccelClick_nextSiblingWithInheritedContainer": {
-    "message": "身份相同的右邻同级项"
+    "message": "下一个同级标签页（身份相同）"
   },
   "config_autoAttachOnNewTabButtonAccelClick_after": {
     "message": "\u200b"
   },
   "config_autoAttachWithURL_caption": {
-    "message": "非空白新建标签页"
+    "message": "新建非空白标签页"
   },
   "config_duplicateTabAction_caption": {
-    "message": "复制标签页（中键点击 “刷新” 按钮 等。）"
+    "message": "复制标签页（例如，用鼠标中键点击“重新加载”按钮）"
   },
   "config_autoAttachOnDuplicated_before": {
     "message": "将复制的标签页打开为"
@@ -1364,22 +1526,22 @@
     "message": "独立标签页"
   },
   "config_autoAttachOnDuplicated_childTop": {
-    "message": "当前标签页的首序子项"
+    "message": "当前标签页的第一个子标签页"
   },
   "config_autoAttachOnDuplicated_childEnd": {
-    "message": "当前标签页的末序子项"
+    "message": "当前标签页的最后一个子标签页"
   },
   "config_autoAttachOnDuplicated_sibling": {
-    "message": "当前标签页的同级项"
+    "message": "当前标签页的同级标签页"
   },
   "config_autoAttachOnDuplicated_nextSibling": {
-    "message": "当前标签页的右邻同级项"
+    "message": "当前标签页的下一个同级标签页"
   },
   "config_autoAttachOnDuplicated_after": {
     "message": "\u200b"
   },
   "config_fromExternal_caption": {
-    "message": "对于打开自其它应用的新建标签页"
+    "message": "从其他应用打开的标签页"
   },
   "config_autoAttachOnOpenedFromExternal_before": {
     "message": "将其打开为"
@@ -1391,16 +1553,16 @@
     "message": "独立标签页"
   },
   "config_autoAttachOnOpenedFromExternal_childTop": {
-    "message": "当前标签页的首序子项"
+    "message": "当前标签页的第一个子标签页"
   },
   "config_autoAttachOnOpenedFromExternal_childEnd": {
-    "message": "当前标签页的末序子项"
+    "message": "当前标签页的最后一个子标签页"
   },
   "config_autoAttachOnOpenedFromExternal_sibling": {
-    "message": "当前标签页的同级项"
+    "message": "当前标签页的同级标签页"
   },
   "config_autoAttachOnOpenedFromExternal_nextSibling": {
-    "message": "当前标签页的右邻同级项"
+    "message": "当前标签页的下一个同级标签页"
   },
   "config_autoAttachOnOpenedFromExternal_after": {
     "message": "\u200b"
@@ -1412,13 +1574,13 @@
     "message": "（不进行控制）"
   },
   "config_inheritContextualIdentityToTabsFromExternalMode_parent": {
-    "message": "继承该标签树的父标签页"
+    "message": "继承父标签页的身份"
   },
   "config_inheritContextualIdentityToTabsFromExternalMode_lastActive": {
-    "message": "继承当前标签页"
+    "message": "继承当前标签页的身份"
   },
   "config_sameSiteOrphan_caption": {
-    "message": "对于打开自地址栏、书签、历史或其它情况的新建标签页，当其与当前标签页的域名相同时"
+    "message": "从地址栏、书签、历史记录等处打开且与当前标签页域名相同的标签页"
   },
   "config_autoAttachSameSiteOrphan_before": {
     "message": "将其打开为"
@@ -1430,16 +1592,16 @@
     "message": "独立标签页"
   },
   "config_autoAttachSameSiteOrphan_childTop": {
-    "message": "当前标签页的首序子项"
+    "message": "当前标签页的第一个子标签页"
   },
   "config_autoAttachSameSiteOrphan_childEnd": {
-    "message": "当前标签页的末序子项"
+    "message": "当前标签页的最后一个子标签页"
   },
   "config_autoAttachSameSiteOrphan_sibling": {
-    "message": "当前标签页的同级项"
+    "message": "当前标签页的同级标签页"
   },
   "config_autoAttachSameSiteOrphan_nextSibling": {
-    "message": "当前标签页的右邻同级项"
+    "message": "当前标签页的下一个同级标签页"
   },
   "config_autoAttachSameSiteOrphan_after": {
     "message": "\u200b"
@@ -1451,13 +1613,13 @@
     "message": "（不进行控制）"
   },
   "config_inheritContextualIdentityToSameSiteOrphanMode_parent": {
-    "message": "继承该标签树的父标签页"
+    "message": "继承父标签页的身份"
   },
   "config_inheritContextualIdentityToSameSiteOrphanMode_lastActive": {
-    "message": "继承当前标签页"
+    "message": "继承当前标签页的身份"
   },
   "config_anyOtherTrigger_caption": {
-    "message": "来自其余任意打开方式的标签页"
+    "message": "通过其他方式打开的标签页（含来源不明的标签页）"
   },
   "config_autoAttachOnAnyOtherTrigger_before": {
     "message": "将其打开为"
@@ -1469,22 +1631,22 @@
     "message": "独立标签页"
   },
   "config_autoAttachOnAnyOtherTrigger_childTop": {
-    "message": "当前标签页的首序子项"
+    "message": "当前标签页的第一个子标签页"
   },
   "config_autoAttachOnAnyOtherTrigger_childEnd": {
-    "message": "当前标签页的末序子项"
+    "message": "当前标签页的最后一个子标签页"
   },
   "config_autoAttachOnAnyOtherTrigger_sibling": {
-    "message": "当前标签页的同级项"
+    "message": "当前标签页的同级标签页"
   },
   "config_autoAttachOnAnyOtherTrigger_nextSibling": {
-    "message": "当前标签页的右邻同级项"
+    "message": "当前标签页的下一个同级标签页"
   },
   "config_autoAttachOnAnyOtherTrigger_after": {
     "message": "\u200b"
   },
   "config_autoAttachOnAnyOtherTrigger_caution": {
-    "message": "* 请注意：此选项有破坏其它附加组件行为的风险。"
+    "message": "* 此选项可能影响其他附加组件的正常工作。"
   },
   "config_inheritContextualIdentityToTabsFromAnyOtherTriggerMode_label": {
     "message": "身份："
@@ -1493,10 +1655,10 @@
     "message": "（不进行控制）"
   },
   "config_inheritContextualIdentityToTabsFromAnyOtherTriggerMode_parent": {
-    "message": "继承该标签树的父标签页"
+    "message": "继承父标签页的身份"
   },
   "config_inheritContextualIdentityToTabsFromAnyOtherTriggerMode_lastActive": {
-    "message": "继承当前标签页"
+    "message": "继承当前标签页的身份"
   },
   "config_inheritContextualIdentityToUnopenableURLTabs_label": {
     "message": "即使附加组件没有权限打开标签页的网址，也还是要以继承到的身份将其重新打开"
@@ -1570,6 +1732,9 @@
   "config_groupTabTemporaryStateForOrphanedTabs_label": {
     "message": "父标签页被关闭时替代其位置的打开项："
   },
+  "config_groupTabTemporaryStateForAPI_label": {
+    "message": "其他附加组件通过 API 请求将标签页分组时"
+  },
   "config_inheritContextualIdentityToNewTabMode_label": {
     "message": "身份："
   },
@@ -1577,17 +1742,20 @@
     "message": "（不进行控制）"
   },
   "config_inheritContextualIdentityToNewTabMode_parent": {
-    "message": "继承该标签树的父标签页"
+    "message": "继承父标签页的身份"
   },
   "config_inheritContextualIdentityToNewTabMode_lastActive": {
-    "message": "继承当前标签页"
+    "message": "继承当前标签页的身份"
+  },
+  "config_inheritContextualIdentityToNewTabMode_choose": {
+    "message": "每次新建标签页时选择身份"
   },
   "config_inheritContextualIdentityToNewTabMode_choose_inContainerManager": { "message": "每次新建标签页时选择身份(&S)" },
   "config_treeBehavior_caption": {
     "message": "标签树行为"
   },
   "config_successorTabControlLevel_caption": {
-    "message": "若当前标签页在被关闭时为末序子项，则"
+    "message": "当关闭的当前标签页是最后一个子标签页时"
   },
   "config_successorTabControlLevel_inTree": {
     "message": "聚焦到该标签树的前一个标签页"
@@ -1625,11 +1793,17 @@
   "config_unfocusableCollapsedTab_label": {
     "message": "当一个位于已折叠标签树中的标签页获得焦点时，自动展开其所在的标签树"
   },
+  "config_expandNativeTabGroupByMemberTreeExpansion_label": {
+    "message": "展开已折叠的原生标签页组中的标签树时，也展开该组"
+  },
   "config_autoDiscardTabForUnexpectedFocus_label": {
     "message": "当标签页被意外聚焦且焦点立即转移时，让标签页保持休眠（不加载）状态"
   },
   "config_avoidDiscardedTabToBeActivatedIfPossible_label": {
     "message": "在当前标签页被关闭或标签树被折叠时，不要让处于休眠（不加载）状态的标签页被意外激活"
+  },
+  "config_avoidDiscardedTabToBeActivatedExceptGroupTabs_label": {
+    "message": "分组标签页除外"
   },
   "config_treeDoubleClickBehavior_caption": {
     "message": "双击标签页"
@@ -1641,7 +1815,7 @@
     "message": "固定到标签栏边缘 / 从标签栏边缘解除固定"
   },
   "config_treeDoubleClickBehavior_close": {
-    "message": "关闭标签页（ * 模拟 Firefox 中对应 \"browser.tabs.closeTabByDblclick\"=\"true\" 的内置行为）"
+    "message": "关闭标签页"
   },
   "config_treeDoubleClickBehavior_close_note": {
     "message": "（ * 模拟浏览器中对应于 \"browser.tabs.closeTabByDblclick\"=\"true\" 的内置行为）"
@@ -1725,13 +1899,13 @@
     "message": "用一个分组标签页替代被移动的父项"
   },
   "config_parentTabOperationBehavior_promoteFirst": {
-    "message": "总是将首序子项提升为新的父项"
+    "message": "始终将第一个子标签页提升为新的父标签页"
   },
   "config_closeParentBehavior_promoteFirst": {
-    "message": "总是将首序子项提升为新的父项"
+    "message": "始终将第一个子标签页提升为新的父标签页"
   },
   "config_moveParentBehavior_promoteFirst": {
-    "message": "总是将首序子项提升为新的父项"
+    "message": "始终将第一个子标签页提升为新的父标签页"
   },
   "config_parentTabOperationBehavior_promoteAll": {
     "message": "总是将所有子项提升到父项级别"
@@ -1743,13 +1917,13 @@
     "message": "总是将所有子项提升到父项级别"
   },
   "config_parentTabOperationBehavior_promoteIntelligently": {
-    "message": "如果是根项级别则仅提升首序子项，否则就提升所有子项"
+    "message": "父标签页为根标签页时，只提升第一个子标签页，否则提升所有子标签页"
   },
   "config_closeParentBehavior_promoteIntelligently": {
-    "message": "如果是根项级别则仅提升首序子项，否则就提升所有子项"
+    "message": "父标签页为根标签页时，只提升第一个子标签页，否则提升所有子标签页"
   },
   "config_moveParentBehavior_promoteIntelligently": {
-    "message": "如果是根项级别则仅提升首序子项，否则就提升所有子项"
+    "message": "父标签页为根标签页时，只提升第一个子标签页，否则提升所有子标签页"
   },
   "config_parentTabOperationBehavior_detach": {
     "message": "释放来自该标签树的所有子项"
@@ -1762,6 +1936,12 @@
   },
   "config_warnOnCloseTabs_label": {
     "message": "当我试图关闭多个标签页时警告我"
+  },
+  "config_warnOnCloseTabsThreshold_before": {
+    "message": "一次关闭不超过 "
+  },
+  "config_warnOnCloseTabsThreshold_after": {
+    "message": " 个标签页时不警告"
   },
   "config_warnOnCloseTabsByClosebox_label": {
     "message": "当我试图通过正常点击关闭框来关闭多个标签页时警告我"
@@ -1832,6 +2012,12 @@
   "config_showTabDragBehaviorNotification_label": {
     "message": "在拖动标签页时显示提示，说明当这些标签页被拖放到侧栏之外时会发生的情况。"
   },
+  "config_enlargeDropAreaToCreateNewGroupWithShiftKey_label": {
+    "message": "按住 Shift 将标签页拖到另一个标签页上时，新建标签页组，不将其设为子标签页"
+  },
+  "config_enlargeDropAreaToCreateNewGroupWithShiftKey_description": {
+    "message": "（即使关闭此选项，仍可将标签页拖到另一个标签页的前端区域来新建标签页组。）"
+  },
   "config_dropLinksOnTabBehavior_caption": {
     "message": "当一个链接或网址字符串被拖放到标签页上时"
   },
@@ -1861,6 +2047,9 @@
   },
   "config_insertDroppedTabsAt_end": {
     "message": "该标签树的尾部"
+  },
+  "config_autoCreateFolderForBookmarksFromTree_label": {
+    "message": "如果检测到书签是由标签树中的多个标签页创建的（例如拖放多个选中的标签页），则自动将这些书签放入同一文件夹"
   },
   "config_autoExpandOnLongHoverDelay_before": {
     "message": "在拖动已折叠标签树时，如果悬停超过了 "
@@ -1920,7 +2109,28 @@
     "message": "\u200b"
   },
   "config_bookmarkTreeFolderName_description": {
-    "message": "可用占位符：%TITLE%（第一个标签页的标题）、%URL%（第一个标签页的网址）、%YEAR%（年，四位数）、%MONTH%（月，两位数）、%DATE%（日，两位数）、%HOURS% (时，两位数)、%MINUTES% (分，两位数)、%SECONDS% (秒，两位数)、%MILLISECONDS% (毫秒，三位数)、%GROUP% (如果是标签页分组，则为其第一个标签页的标题 - 如果不是，则为空白)、%ANY(值 1, 值 2, ...)% (给定参数列表中的第一个有效值)"
+    "message": "可用的占位符包括 %TITLE%（第一个标签页的标题）、%URL%（第一个标签页的网址）、%YEAR%（年份，四位数）、%SHORT_YEAR%（年份，两位数）、%MONTH%（月，两位数）、%DATE%（日，两位数）、%HOURS%（时，两位数）、%MINUTES%（分，两位数）、%SECONDS%（秒，两位数）、%MILLISECONDS%（毫秒，三位数）、%GROUP%（若第一个标签页是分组标签页，则使用它的标题，否则留空）、%ANY(value1, value2, ...)%（给定列表中的第一个有效值）"
+  },
+  "config_defaultBookmarkParentId_label": {
+    "message": "新建书签的默认位置"
+  },
+  "config_tabGroupsEnabled_label": {
+    "message": "启用原生标签页组管理（对应浏览器设置“browser.tabs.groups.enabled”设为 true）"
+  },
+  "config_tabGroupMenuPanelRenderIn_label_before": {
+    "message": "标签页组的上下文菜单"
+  },
+  "config_tabGroupMenuPanelRenderIn_content": {
+    "message": "仅在网页内显示（无法显示时跳过）"
+  },
+  "config_tabGroupMenuPanelRenderIn_sidebar": {
+    "message": "始终在侧栏中显示"
+  },
+  "config_tabGroupMenuPanelRenderIn_anywhere": {
+    "message": "优先在网页内显示，无法显示时改在侧栏中显示"
+  },
+  "config_tabGroupMenuPanelRenderIn_label_after": {
+    "message": "​"
   },
   "config_defaultBookmarkParentId_label_before": {
     "message": "将新书签项创建到"
@@ -1930,6 +2140,12 @@
   },
   "config_undoMultipleTabsClose_label": {
     "message": "当通过 \"重新打开已关闭标签页\" 命令来恢复最近关闭的标签页中的一项时，其整个集合都会被恢复"
+  },
+  "config_maxParallelReloadTabsCount_label_before": {
+    "message": "同时最多重新载入 "
+  },
+  "config_maxParallelReloadTabsCount_label_after": {
+    "message": " 个标签页（小于 1 表示不限制数量）"
   },
   "config_scrollLines_label_before": {
     "message": "执行 \"将标签页向上/下按行滚动\" 快捷命令时将会向上或向下滚动"
@@ -1959,13 +2175,13 @@
     "message": "未找到可用于恢复的标签树结构信息。"
   },
   "config_userStyleRules_label": {
-    "message": "User Style Sheet (Tree Style Tab 侧栏相关内容的额外样式规则)"
+    "message": "用户样式表（自定义 Tree Style Tab 侧栏等内容的样式）"
   },
   "config_userStyleRules_description_before": {
     "message": "更多选项还请查看"
   },
   "config_userStyleRules_description_link_label": {
-    "message": "TST wiki 上的代码片段"
+    "message": "TST 维基上的代码片段"
   },
   "config_userStyleRules_description_after": {
     "message": "。"
@@ -2014,6 +2230,9 @@
   },
   "config_addons_caption": {
     "message": "通过其他附加组件提供的额外功能"
+  },
+  "config_APIEnabled_label": {
+    "message": "允许其他附加组件使用 API"
   },
   "config_addons_description_before": {
     "message": "这里有"
@@ -2074,6 +2293,9 @@
   },
   "config_link_tabbarPage_label": {
     "message": "标签栏页面"
+  },
+  "config_link_manageContainersPage_label": {
+    "message": "身份管理页面"
   },
   "config_enableLinuxBehaviors_label": {
     "message": "开启 Linux 专属行为"
@@ -2186,6 +2408,21 @@
   "config_all_caption": {
     "message": "所有配置"
   },
+  "config_all_reset": {
+    "message": "重置"
+  },
+  "config_all_resetAll": {
+    "message": "全部重置"
+  },
+  "config_all_export": {
+    "message": "导出"
+  },
+  "config_all_import": {
+    "message": "导入"
+  },
+  "config_terms_delimiter": {
+    "message": "​"
+  },
   "tabContextMenu_newTab_label": {
     "message": "新建标签页(&W)"
   },
@@ -2198,6 +2435,7 @@
   "tabContextMenu_addToGroup_unnamed_label":       { "message": "未命名群组" },
   "tabContextMenu_removeFromGroup_label":               { "message": "从群组移除(&R)" },
   "tabContextMenu_removeFromGroup_label_multiselected": { "message": "从群组移除(&R)" },
+  "tabContextMenu_swapSplitView_label": { "message": "对调分屏中的标签页(&R)" },
   "tabContextMenu_reload_label": {
     "message": "刷新标签页(&R)"
   },
@@ -2256,7 +2494,8 @@
   "tabContextMenu_shareTabURL_label": {
     "message": "共享(&H)"
   },
-  "tabContextMenu_copyLinks_label":   { "message": "复制 %S 个链接" },
+  "tabContextMenu_copyLinks_label":   { "message": "复制链接(&L)" },
+  "tabContextMenu_generateQRCode_label": { "message": "创建二维码(&Q)" },
   "tabContextMenu_copyLinks_label_multiselected":   { "message": "复制 %S 个链接(&L)" },
   "tabContextMenu_shareTabURL_more_label": {
     "message": "更多选项"
