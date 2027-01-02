@@ -1,6 +1,7 @@
 # 更新履歴
 
  - trunk/HEAD
+   * `zh_CN`ロケールを更新し、設定画面の「すべての設定」にあるボタンも翻訳して表示するようにした（[#4019](https://github.com/piroor/treestyletab/pull/4019) by [IridiumMetal](https://github.com/MegaWall3), thanks!）
    * 別のウィンドウ（Firefoxのミニウィンドウを含む）へ移動したタブが閉じられた後も、サイドバーでタブを選択できるようにした（[#3997](https://github.com/piroor/treestyletab/issues/3997)、[#4016](https://github.com/piroor/treestyletab/pull/4016) by [abhiramasonny](https://github.com/abhiramasonny), thanks!）
  - 4.5.3 (2026.12.26)
    * ピン留めタブとそうでないタブを一緒にドラッグした時は掴んだタブと同じ種類のタブだけを移動するなど、ピン留めタブやタブグループの周りでのドラッグ＆ドロップの動作をFirefoxに合わせた
