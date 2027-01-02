@@ -627,7 +627,7 @@
     "message": "标签页已被发送到所有设备"
   },
   "sendTabsFailed_notification_title": {
-    "message": "​"
+    "message": "\u200b"
   },
   "sendTabsFailed_notification_message": {
     "message": "发送标签页失败。可能有太多标签页等待接收。"
@@ -1160,7 +1160,7 @@
     "message": "鼠标悬停在标签页上时，显示预览图以替代传统提示框（需要允许在网页上运行脚本）"
   },
   "config_tabPreviewTooltipRenderIn_label_before": {
-    "message": "​"
+    "message": "\u200b"
   },
   "config_tabPreviewTooltipRenderIn_content": {
     "message": "仅在网页内显示（无法显示时跳过）"
@@ -1172,7 +1172,7 @@
     "message": "优先在网页内显示，无法显示时改在侧栏中显示"
   },
   "config_tabPreviewTooltipRenderIn_label_after": {
-    "message": "​"
+    "message": "\u200b"
   },
   "config_inContentUIOffsetTop_label_before": {
     "message": "如果隐私保护设置（如“privacy.resistFingerprinting”设为 true）导致无法检测侧栏标题栏的高度，将标签页预览垂直偏移 "
@@ -1316,7 +1316,7 @@
     "message": "下一个同级标签页（身份相同）"
   },
   "config_autoAttachOnContextNewTabCommand_after": {
-    "message": "​"
+    "message": "\u200b"
   },
   "config_newTabWithOwner_caption": {
     "message": "从现有标签页打开的新标签页"
@@ -1346,7 +1346,7 @@
     "message": "来源标签页的下一个同级标签页"
   },
   "config_autoAttachOnOpenedWithOwner_after": {
-    "message": "​"
+    "message": "\u200b"
   },
   "config_insertNewTabFromFirefoxViewAt_caption": {
     "message": "来自 Firefox View 的新建子标签页（将会作为根标签页）的插入位置"
@@ -2130,7 +2130,7 @@
     "message": "优先在网页内显示，无法显示时改在侧栏中显示"
   },
   "config_tabGroupMenuPanelRenderIn_label_after": {
-    "message": "​"
+    "message": "\u200b"
   },
   "config_defaultBookmarkParentId_label_before": {
     "message": "将新书签项创建到"
@@ -2421,7 +2421,7 @@
     "message": "导入"
   },
   "config_terms_delimiter": {
-    "message": "​"
+    "message": "\u200b"
   },
   "tabContextMenu_newTab_label": {
     "message": "新建标签页(&W)"
