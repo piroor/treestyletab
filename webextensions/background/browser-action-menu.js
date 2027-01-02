@@ -838,6 +838,12 @@ const mItems = [
             key:   'autoAttachOnNewTabCommand',
             value: Constants.kNEWTAB_OPEN_AS_NEXT_SIBLING,
             type:  'radio'
+          },
+          {
+            title: browser.i18n.getMessage('config_autoAttachOnNewTabCommand_nextRoot') + delimiter + browser.i18n.getMessage('config_autoAttachOnNewTabCommand_after'),
+            key:   'autoAttachOnNewTabCommand',
+            value: Constants.kNEWTAB_OPEN_AS_NEXT_ROOT,
+            type:  'radio'
           }
         ]
       },
@@ -1173,6 +1179,12 @@ const mItems = [
             value: Constants.kNEWTAB_OPEN_AS_NEXT_SIBLING,
             type:  'radio'
           },
+          {
+            title: browser.i18n.getMessage('config_autoAttachOnOpenedFromExternal_before') + delimiter + browser.i18n.getMessage('config_autoAttachOnOpenedFromExternal_nextRoot') + delimiter + browser.i18n.getMessage('config_autoAttachOnOpenedFromExternal_after'),
+            key:   'autoAttachOnOpenedFromExternal',
+            value: Constants.kNEWTAB_OPEN_AS_NEXT_ROOT,
+            type:  'radio'
+          },
           { type: 'separator' },
           {
             title:    browser.i18n.getMessage('config_inheritContextualIdentityToTabsFromExternalMode_label'),
@@ -1239,6 +1251,12 @@ const mItems = [
             title: browser.i18n.getMessage('config_autoAttachOnAnyOtherTrigger_before') + delimiter + browser.i18n.getMessage('config_autoAttachOnAnyOtherTrigger_nextSibling') + delimiter + browser.i18n.getMessage('config_autoAttachOnAnyOtherTrigger_after'),
             key:   'autoAttachOnAnyOtherTrigger',
             value: Constants.kNEWTAB_OPEN_AS_NEXT_SIBLING,
+            type:  'radio'
+          },
+          {
+            title: browser.i18n.getMessage('config_autoAttachOnAnyOtherTrigger_before') + delimiter + browser.i18n.getMessage('config_autoAttachOnAnyOtherTrigger_nextRoot') + delimiter + browser.i18n.getMessage('config_autoAttachOnAnyOtherTrigger_after'),
+            key:   'autoAttachOnAnyOtherTrigger',
+            value: Constants.kNEWTAB_OPEN_AS_NEXT_ROOT,
             type:  'radio'
           },
           { type: 'separator' },

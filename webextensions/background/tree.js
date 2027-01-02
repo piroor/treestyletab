@@ -567,6 +567,13 @@ export function getReferenceTabsForNewNextSibling(base) {
   return TreeBehavior.sanitizeReferenceTabsForSplitView({ insertBefore, insertAfter });
 }
 
+export function getInsertAfterForNextRoot(base) {
+  const root = (base.$TST.mainSplitViewTab || base).$TST.rootTab;
+  if (root.pinned)
+    return Tab.getLastPinnedTab(root.windowId) || root;
+  return getReferenceTabsForNewNextSibling(root).insertAfter;
+}
+
 export function detachTab(child, options = {}) {
   log('detachTab: ', child.id, options,
       { stack: `${stack()}\n${options.stack && stack(options.stack) || ''}` });
@@ -885,11 +892,25 @@ export async function behaveAutoAttachedTab(
     return false;
 
   baseTab = baseTab || Tab.getActiveTab(TabsStore.getCurrentWindowId() || tab.windowId);
+  if (behavior == Constants.kNEWTAB_OPEN_AS_NEXT_ROOT &&
+      (!TabsStore.ensureLivingItem(baseTab) || tab.pinned || tab == baseTab || tab.windowId != baseTab.windowId))
+    return false;
   log('behaveAutoAttachedTab ', tab.id, baseTab.id, { baseTab, behavior });
 
   if (baseTab?.$TST.ancestors.includes(tab)) {
     log(' => ignore possibly restored ancestor tab to avoid cyclic references');
     return false;
+  }
+
+  if (behavior == Constants.kNEWTAB_OPEN_AS_NEXT_ROOT) {
+    detachTab(tab, { broadcast });
+    const insertAfter = getInsertAfterForNextRoot(baseTab);
+    if (tab == insertAfter)
+      return false;
+    return TabsMove.moveTabAfter(tab, insertAfter, {
+      delayedMove: true,
+      broadcast
+    });
   }
 
   if (baseTab.pinned) {

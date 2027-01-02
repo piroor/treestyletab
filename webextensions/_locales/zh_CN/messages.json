@@ -1441,6 +1441,9 @@
   "config_autoAttachOnNewTabCommand_nextSibling": {
     "message": "当前标签页的下一个同级标签页"
   },
+  "config_autoAttachOnNewTabCommand_nextRoot": {
+    "message": "当前标签树之后的新根标签页"
+  },
   "config_autoAttachOnNewTabCommand_after": {
     "message": "\u200b"
   },
@@ -1564,6 +1567,9 @@
   "config_autoAttachOnOpenedFromExternal_nextSibling": {
     "message": "当前标签页的下一个同级标签页"
   },
+  "config_autoAttachOnOpenedFromExternal_nextRoot": {
+    "message": "当前标签树之后的新根标签页"
+  },
   "config_autoAttachOnOpenedFromExternal_after": {
     "message": "\u200b"
   },
@@ -1641,6 +1647,9 @@
   },
   "config_autoAttachOnAnyOtherTrigger_nextSibling": {
     "message": "当前标签页的下一个同级标签页"
+  },
+  "config_autoAttachOnAnyOtherTrigger_nextRoot": {
+    "message": "当前标签树之后的新根标签页"
   },
   "config_autoAttachOnAnyOtherTrigger_after": {
     "message": "\u200b"

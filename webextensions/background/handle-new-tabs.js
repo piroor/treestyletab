@@ -72,6 +72,11 @@ Tab.onCreating.addListener((tab, info = {}) => {
       TabsStore.addToBeGroupedTab(tab);
   }
   else {
+    const fallbackBehavior = info.fromExternal ? configs.autoAttachOnOpenedFromExternal : configs.autoAttachOnAnyOtherTrigger;
+    if (fallbackBehavior == Constants.kNEWTAB_OPEN_AS_NEXT_ROOT &&
+        (info.positionedBySelf || info.restored || info.duplicated))
+      return true;
+
     let dontMove = false;
     if (!info.maybeOrphan &&
         !info.bypassTabControl &&
@@ -160,6 +165,9 @@ Tab.onCreating.addListener((tab, info = {}) => {
           log(' => handling is canceled by someone');
           return true;
         }
+        if (configs.autoAttach &&
+            configs.autoAttachOnAnyOtherTrigger == Constants.kNEWTAB_OPEN_AS_NEXT_ROOT)
+          tab.$TST.temporaryMetadata.set('openedAsNextRoot', true);
         return Tree.behaveAutoAttachedTab(tab, {
           baseTab:   activeTab,
           behavior:  configs.autoAttachOnAnyOtherTrigger,
@@ -481,6 +489,7 @@ Tab.onUpdated.addListener((tab, changeInfo) => {
       anyOtherTrigger: tab.$TST.temporaryMetadata.has('anyOtherTrigger'),
     });
     tab.$TST.temporaryMetadata.delete('isNewTab');
+    const openedAsNextRoot = tab.$TST.temporaryMetadata.delete('openedAsNextRoot');
     const possibleOpenerTab = Tab.get(tab.$TST.temporaryMetadata.get('possibleOpenerTab'));
     tab.$TST.temporaryMetadata.delete('possibleOpenerTab');
     log('possibleOpenerTab ', dumpTab(possibleOpenerTab));
@@ -543,6 +552,10 @@ Tab.onUpdated.addListener((tab, changeInfo) => {
       });
       return;
     }
+
+    // Keep the new root even if the loaded URL suggests a possible parent.
+    if (openedAsNextRoot)
+      return;
 
     const siteMatcher  = /^\w+:\/\/([^\/]+)(?:$|\/.*$)/;
     const openerTabSite = possibleOpenerTab.url.match(siteMatcher);

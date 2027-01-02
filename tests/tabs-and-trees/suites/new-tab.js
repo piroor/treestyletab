@@ -6,6 +6,7 @@
 
 // Tests of treatments of new tabs.
 import assert from 'assert';
+import http from 'http';
 
 // wait until timeout the special timer which prevents grouping of new tabs
 export const setup = t => t.sleep(t.timings.tabBunchesDetectionDelayOnNewWindow);
@@ -54,6 +55,131 @@ export async function testTryToOpenUnpinnedTabBeforePinnedTab(t) {
   `, { verify: false });
   const [newTab] = await t.newTabs(['new'], () => newTabAs(t, 'A', t.k.kNEWTAB_OPEN_AS_NEXT_SIBLING));
   assert.strictEqual(newTab.index, 2, 'a new tab must be placed after pinned tabs');
+}
+
+async function openAsNextRoot(t, base, sidebar) {
+  if (sidebar) {
+    await t.newTabs(['X'], () => newTabAs(t, base, t.k.kNEWTAB_OPEN_AS_NEXT_ROOT));
+  }
+  else {
+    await t.configure({ autoAttachOnNewTabCommand: t.k.kNEWTAB_OPEN_AS_NEXT_ROOT });
+    await t.open('X');
+  }
+  await t.idle();
+}
+
+export async function testOpenAsNextRoot(t, { base, sidebar }) {
+  await t.openTabs(`
+    A
+      B
+        C
+      D
+    E
+      F
+      G
+  `);
+  await t.activate(base);
+  await openAsNextRoot(t, base, sidebar);
+  const first = ['A', 'A => B', 'A => B => C', 'A => D'];
+  const last  = ['E', 'E => F', 'E => G'];
+  await t.assertTree(base == 'F' ? [...first, ...last, 'X'] : [...first, 'X', ...last]);
+}
+testOpenAsNextRoot.params = {
+  'from a root':                   { base: 'A' },
+  'from a grandchild':             { base: 'C' },
+  'from a child in the last tree': { base: 'F' },
+  'from the sidebar':              { base: 'C', sidebar: true },
+};
+
+export async function testOpenAsNextRootAfterSplitView(t) {
+  await t.openTabs(`
+    A
+      B
+      C
+    D
+  `);
+  await t.split('B', 'C');
+  await openAsNextRoot(t, 'C', true);
+  await t.assertSplits(['B C']);
+  await t.assertTree(['A', 'A => B', 'C', 'X', 'D']);
+}
+
+export async function testOpenAsNextRootWithPinnedTabs(t, { sidebar }) {
+  await t.openTabs(`
+    P pinned active
+    Q pinned
+    A
+  `);
+  await t.configure({
+    autoGroupNewTabsFromPinned:  false,
+    insertNewTabFromPinnedTabAt: t.k.kINSERT_END,
+  });
+  await openAsNextRoot(t, 'P', sidebar);
+  const tab = await t.tab('X');
+  assert.strictEqual(tab.pinned, false);
+  assert.strictEqual(tab.index, 2);
+  await t.open('link', { url: 'about:blank?link', openerTabId: t.id('P'), active: false });
+  await t.idle();
+  await t.assertTree(['P', 'Q', 'X', 'A', 'link']);
+}
+testOpenAsNextRootWithPinnedTabs.params = {
+  'by the new tab command': {},
+  'from the sidebar':       { sidebar: true },
+};
+
+export async function testOpenAsNextRootWithoutOpener(t) {
+  await t.openTabs(`
+    A
+      B active
+      C
+    D
+  `);
+  await t.configure({
+    autoAttachOnAnyOtherTrigger:    t.k.kNEWTAB_OPEN_AS_NEXT_ROOT,
+    autoAttachOnOpenedFromExternal: t.k.kNEWTAB_OPEN_AS_NEXT_ROOT,
+    autoAttachOnOpenedWithOwner:    t.k.kNEWTAB_OPEN_AS_CHILD_END,
+  });
+  await t.open('X', { url: 'about:blank?X', active: false });
+  await t.settle();
+  await t.open('link', { url: 'about:blank?link', openerTabId: t.id('B'), active: false });
+  await t.idle();
+  await t.assertTree(['A', 'A => B', 'A => B => link', 'A => C', 'X', 'D']);
+}
+
+export async function testOpenAsNextRootOnSameSite(t) {
+  let release;
+  const ready = new Promise(resolve => { release = resolve; });
+  const server = http.createServer(async (request, response) => {
+    if (request.url == '/X')
+      await ready;
+    response.writeHead(200, { 'Content-Type': 'text/html' });
+    response.end(`<title>${request.url}</title>`);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const url = name => `http://127.0.0.1:${server.address().port}/${name}`;
+    await t.openTabs(`
+      A
+        B active
+        C
+      D
+    `, { urls: { B: url('B') } });
+    await t.configure({
+      autoAttachOnAnyOtherTrigger: t.k.kNEWTAB_OPEN_AS_NEXT_ROOT,
+      autoAttachSameSiteOrphan:    t.k.kNEWTAB_OPEN_AS_CHILD_END,
+    });
+    await t.open('X', { url: url('X'), active: false });
+    await t.idle();
+    release();
+    await t.waitLoaded();
+    await t.idle();
+    await t.assertTree(['A', 'A => B', 'A => C', 'X', 'D']);
+  }
+  finally {
+    release();
+    server.closeAllConnections();
+    server.close();
+  }
 }
 
 export async function testReopenedWithPositionByAnotherAddonImmediatelyWhileCreating(t) {

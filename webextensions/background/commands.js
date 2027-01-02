@@ -478,6 +478,11 @@ export async function openNewTabAs(options = {}) {
       insertAfter = Tab.getLastTab(baseTab.windowId);
       break;
 
+    case Constants.kNEWTAB_OPEN_AS_NEXT_ROOT:
+      isOrphan    = true;
+      insertAfter = Tree.getInsertAfterForNextRoot(baseTab);
+      break;
+
     case Constants.kNEWTAB_OPEN_AS_CHILD:
     case Constants.kNEWTAB_OPEN_AS_CHILD_TOP:
     case Constants.kNEWTAB_OPEN_AS_CHILD_END: {
