@@ -1316,6 +1316,16 @@ tab-item .contextual-identity-marker {
   top: var(--contextual-identity-marker-margin);
   width: var(--contextual-identity-marker-size);
   z-index: var(--tab-ui-z-index);
+
+  tab-item.faviconized & {
+    --contextual-identity-marker-margin: min(calc((var(--tab-current-size) - var(--favicon-size)) / 2), calc(var(--tab-current-size) * 0.33));
+    bottom: 0;
+    height: var(--contextual-identity-marker-size);
+    inset-inline-start: var(--contextual-identity-marker-margin);
+    inset-inline-end: var(--contextual-identity-marker-margin);
+    top: auto;
+    width: auto;
+  }
 }
 
 
