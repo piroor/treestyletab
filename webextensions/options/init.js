@@ -644,7 +644,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   );
 
   try {
-    options.buildUIForAllConfigs(document.querySelector('#group-allConfigs'));
+    initAllConfigs();
     onConfigChanged('successorTabControlLevel');
     onConfigChanged('showExpertOptions');
     await wait(0);
@@ -876,6 +876,26 @@ function initPermissionOptions() {
         onChanged: (granted) => updateBookmarksUI(granted),
       }
     );
+  }
+}
+
+function initAllConfigs() {
+  const container = document.getElementById('group-allConfigs');
+  options.buildUIForAllConfigs(container);
+
+  // The shared library creates these buttons after the page has been localized.
+  const reset = browser.i18n.getMessage('config_all_reset');
+  for (const button of container.querySelectorAll('#allconfigs-table button[id^="allconfigs-reset-"]')) {
+    button.textContent = reset;
+  }
+  for (const [id, key] of [
+    ['allconfigs-reset-all', 'config_all_resetAll'],
+    ['allconfigs-export', 'config_all_export'],
+    ['allconfigs-import', 'config_all_import'],
+  ]) {
+    const button = container.querySelector(`#${id}`);
+    if (button)
+      button.textContent = browser.i18n.getMessage(key);
   }
 }
 
